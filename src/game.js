@@ -1,6 +1,6 @@
 // ゲーム全体の状態と進行（AIによる自動進行）
 import { R } from './rng.js';
-import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST } from './data.js';
+import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES } from './data.js';
 import { ITEMS, SLOTS, SHOP_BASE, itemName } from './items.js';
 import {
   createCharacter, isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
@@ -320,10 +320,15 @@ export class Game {
     if (!plan) return;
     this.townState = '訓練場';
     const { c, cls, bench } = plan;
-    const lv = c.level;
+    const before = { age: c.age, level: c.level, stats: { ...c.stats } };
     const { from, removed } = changeClass(c, cls);
-    this.log(`訓練場で、${c.name}（Lv${lv}）が${CLASSES[from].name}から${CLASSES[cls].name}に転職した！`, 'good');
-    this.log(`修行に252週を費やし、${c.age}歳になった。レベル1に戻り、能力値はそれぞれ5ずつ下がった。最大HP${c.maxhp}と覚えた呪文はそのまま。`);
+    this.log(`訓練場で、${c.name}が${CLASSES[from].name}から${CLASSES[cls].name}に転職した！`, 'good');
+    // レベルアップのときと同じ形で、変わった値だけを並べる
+    const changes = [];
+    if (c.age !== before.age) changes.push(`年齢 ${before.age}→${c.age}`);
+    if (c.level !== before.level) changes.push(`レベル ${before.level}→${c.level}`);
+    for (const k of Object.keys(STAT_NAMES)) if (c.stats[k] !== before.stats[k]) changes.push(`${STAT_NAMES[k]} ${before.stats[k]}→${c.stats[k]}`);
+    if (changes.length) this.log(changes.join('　'), 'good');
     for (const e of removed) this.bag.push(e);
     if (removed.length) this.log(`${removed.map(e => itemName(e)).join('、')}は装備できなくなり、袋にしまった。`);
     yield 2;
