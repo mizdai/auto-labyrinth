@@ -229,18 +229,19 @@ export function canCast(c, sp) {
   return canAct(c) && c.mp[sp.school][sp.lv - 1] > 0 && knowsSpell(c, sp);
 }
 
-// 転職：レベル1・経験値0に戻り、能力値は種族の基本値まで戻る。ただし転職先の条件値までは残る
-// （転職できた能力は失わない。条件を超えていた分だけ失う）。
+// 転職：レベル1・経験値0に戻り、能力値は5ずつ下がる（種族の基本値が下限）。
 // 最大HPと、それまでに覚えた呪文は残る（呪文の回数は、覚えている呪文の数だけ残る）
 export const CLASS_CHANGE_WEEKS = 252;
+export const CLASS_CHANGE_STAT_LOSS = 5;
 export function changeClass(c, cls) {
   const from = c.cls;
   c.learned = [...new Set([...(c.learned || []), ...knownSpells(c).map(s => s.id)])];
   c.history = [...(c.history || []), from];
   c.cls = cls;
   c.level = 1; c.exp = 0;
-  const base = RACES[c.race].base, req = CLASSES[cls].req || {};
-  c.stats = Object.fromEntries(STATS.map(k => [k, Math.max(base[k], Math.min(c.stats[k], req[k] || 0))]));
+  // 能力値は転職前から5ずつ下がる（種族の基本値より下にはならない。転職先の条件を割ることもある）
+  const base = RACES[c.race].base;
+  c.stats = Object.fromEntries(STATS.map(k => [k, Math.max(base[k], c.stats[k] - CLASS_CHANGE_STAT_LOSS)]));
   c.status = 'ok'; c.hp = c.maxhp;
   passWeeks(c, CLASS_CHANGE_WEEKS);   // 転職の修行で、そのキャラだけ時間が経つ
   const removed = [];
