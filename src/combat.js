@@ -57,6 +57,7 @@ export function* battle(game, groups, opts = {}) {
   const party = game.party;
   const B = { groups, round: 0, partyAC: game.dungeonAC || 0, baseAC: game.dungeonAC || 0, result: null, exp: 0, gold: 0, boss: !!opts.boss, lair: !!opts.lair, noRun: !!opts.noRun || !!opts.boss, ward: game.dungeonWard || 0 };
   game.battle = B;
+  B.order = game.party.map(c => c.id);   // 戦闘開始時の隊列（倒れた仲間が回復したら、この位置に戻す）
   for (const c of party) { c._silenced = false; c._acBuff = 0; }
   game.log(groups.map(groupLabel).join('、') + ' が現れた！', 'enc');
   yield 2;
@@ -120,14 +121,19 @@ export function* battle(game, groups, opts = {}) {
       if (u.afraid > 0) u.afraid--;
       if (g.mon.flags.regen) u.hp = Math.min(u.max, u.hp + Math.max(1, Math.floor(g.mon.lv / 2)));
     }
-    // 死亡・灰・石化・麻痺の仲間はターンの終わりに最後尾へ下げ、動ける仲間を前へ詰める
+    // 死亡・灰・石化・麻痺の仲間はターンの終わりに最後尾へ下げ、動ける仲間を前へ詰める。
+    // 回復した仲間は、戦闘が始まったときの隊列の位置に戻す（並びは常に「戦闘開始時の順」を基準にする）
     {
       const down = (c) => c.status === 'dead' || c.status === 'ash' || c.status === 'stoned' || c.status === 'paralyzed';
-      const before = party.map(c => c.id).join(',');
-      const ordered = [...party.filter(c => !down(c)), ...party.filter(down)];
-      if (ordered.map(c => c.id).join(',') !== before) {
+      const pos = (c) => { const i = B.order.indexOf(c.id); return i < 0 ? 99 : i; };
+      const before = party.map(c => c.id);
+      const byStart = [...party].sort((a, b) => pos(a) - pos(b));
+      const ordered = [...byStart.filter(c => !down(c)), ...byStart.filter(down)];
+      if (ordered.map(c => c.id).join(',') !== before.join(',')) {
+        // 後ろへ下がった仲間がいれば「下げた」、回復して前へ戻った仲間だけなら「戻した」
+        const movedBack = ordered.some((c, i) => down(c) && i > before.indexOf(c.id));
         party.splice(0, party.length, ...ordered);
-        game.log('倒れた仲間を後ろへ下げ、隊列を組み直した。');
+        game.log(movedBack ? '倒れた仲間を後ろへ下げ、隊列を組み直した。' : '立ち直った仲間を、元の隊列に戻した。');
         yield 1;
       }
     }
