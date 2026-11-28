@@ -53,3 +53,12 @@ body { overscroll-behavior: none; }
 #modalBody table.sec td:nth-child(odd) { padding-right: 10px; color: #aab; }
 #modalBody table.sec td:nth-child(even) { padding-right: 22px; }
 #modalBody .slot { display: inline-block; margin-right: 0.75em; }
+/* ステータス画面：文字の大きさと行間はメッセージ欄と同じ */
+#modalBody.charSheet, #modalBody.charSheet table, #modalBody.charSheet h2 { font-size: 13px; line-height: 1.5; }
+#modalBody.charSheet h2 { margin-bottom: 4px; }
+#modalBody.charSheet table.sec { margin-top: 8px; }
+#modalBody.charSheet td.spells { white-space: normal; color: #c8d0d8; padding-right: 0; }
+#modalBody .navRow { display: flex; gap: 8px; margin-top: 12px; }
+#modalBody .navRow button { margin-top: 0; }
+#modalBody .navRow #cPrev, #modalBody .navRow #cNext { flex: 0 0 22%; }
+#modalBody table.sec td:first-child { white-space: nowrap; vertical-align: top; }

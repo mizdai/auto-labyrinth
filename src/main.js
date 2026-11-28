@@ -186,7 +186,7 @@ $('#party tbody').onclick = (e) => {
 };
 $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
 
-function openModal(html) { $('#modalBody').innerHTML = html; $('#modal').classList.remove('hidden'); }
+function openModal(html, cls = '') { const b = $('#modalBody'); b.className = cls; b.innerHTML = html; $('#modal').classList.remove('hidden'); }
 function closeModal() { $('#modal').classList.add('hidden'); }
 
 function options(obj, cur) { return Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v.name || v}</option>`).join(''); }
@@ -297,17 +297,27 @@ function openChar(c) {
   const ms = maxSlots(c);
   // 職業が使える系統は、まだ覚えていないレベルも 0/0 で表示
   const schools = ['mage', 'priest'].filter(sc => cl.spells[sc] || ms[sc].some(v => v > 0));
-  const slots = schools.map(sc => `<tr><td>${SCHOOL_NAMES[sc]}</td><td>${c.mp[sc].map((v, i) => `<span class="slot">${ms[sc][i] ? v : 0}/${ms[sc][i]}</span>`).join('')}</td></tr>`).join('');
-  const spells = knownSpells(c).map(s => s.name).join('、') || 'なし';
+  // 呪文：系統ごとに、残り回数/最大回数の行と、覚えている呪文の行
+  const known = knownSpells(c);
+  const slots = schools.map(sc => {
+    const names = known.filter(s => s.school === sc).map(s => s.name).join('、') || 'なし';
+    return `<tr><td>${SCHOOL_NAMES[sc]}</td><td>${c.mp[sc].map((v, i) => `<span class="slot">${ms[sc][i] ? v : 0}/${ms[sc][i]}</span>`).join('')}</td></tr>`
+      + `<tr><td></td><td class="spells">${names}</td></tr>`;
+  }).join('');
   openModal(`<h2>${c.name}</h2>
   <div>${RACES[c.race].name}・${ALIGN_NAMES[c.align]}・${cl.name}${c.history && c.history.length ? `（元${c.history.map(k => CLASSES[k].name).join('・')}）` : ''}　Lv${c.level}　${c.age}歳</div>
   <div>HP ${c.hp}/${c.maxhp}　AC ${charAC(c)}　${STATUS_NAMES[c.status] || '健康'}${c.poison ? '・毒' : ''}</div>
   <div>経験値 ${c.exp.toLocaleString()}（次まで ${Math.max(0, expNext(c) - c.exp).toLocaleString()}）　倒した数 ${c.kills || 0}</div>
   <table class="sec"><tr>${stats.slice(0, 3).join('')}</tr><tr>${stats.slice(3).join('')}</tr></table>
   <table class="sec">${eq}</table>
-  ${slots ? `<table class="sec">${slots}</table><div class="note">${spells}</div>` : ''}
-  <button id="cClose">閉じる</button>`);
+  ${slots ? `<table class="sec">${slots}</table>` : ''}
+  <div class="navRow"><button id="cPrev">◀</button><button id="cClose">閉じる</button><button id="cNext">▶</button></div>`, 'charSheet');
   $('#cClose').onclick = closeModal;
+  // 前後の仲間に切り替え（パーティの並び順、端から端へは折り返す）
+  const list = game.party.includes(c) ? game.party : game.reserve.includes(c) ? game.reserve : [c];
+  const i = list.indexOf(c);
+  $('#cPrev').onclick = () => openChar(list[(i - 1 + list.length) % list.length]);
+  $('#cNext').onclick = () => openChar(list[(i + 1) % list.length]);
 }
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
