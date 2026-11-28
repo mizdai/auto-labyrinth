@@ -167,10 +167,10 @@ export class Game {
       if (c.status === 'paralyzed' || c.status === 'stoned') {
         c.status = 'ok'; this.log(`寺院で${c.name}を治療した。（${cost}G）`, 'good');
       } else if (c.status === 'dead') {
-        if (R.chance(Math.min(0.95, 0.5 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = 1; this.log(`${c.name}は蘇った！（${cost}G）`, 'good'); }
+        if (R.chance(Math.min(0.95, 0.5 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = 1; passWeeks(c, R.range(1, 52)); this.log(`${c.name}は蘇った！（${cost}G）`, 'good'); }
         else { c.status = 'ash'; this.log(`${c.name}の蘇生に失敗し、灰になってしまった…`, 'bad'); }
       } else if (c.status === 'ash') {
-        if (R.chance(Math.min(0.9, 0.4 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = c.maxhp; this.log(`${c.name}は灰から蘇った！（${cost}G）`, 'good'); }
+        if (R.chance(Math.min(0.9, 0.4 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = c.maxhp; passWeeks(c, R.range(1, 52)); this.log(`${c.name}は灰から蘇った！（${cost}G）`, 'good'); }
         else { c.status = 'lost'; this.log(`${c.name}は失われた…`, 'bad'); this.stats.deaths++; }
       }
       yield 2;
@@ -870,7 +870,7 @@ export class Game {
     else if (sp.effect === 'cure') { t.poison = false; if (t.status === 'paralyzed') t.status = 'ok'; msg += `${t.name}の体が楽になった。`; }
     else if (sp.effect === 'revive') {
       const p = sp.full ? 0.9 : Math.min(0.9, 0.4 + t.stats.vit * 0.025 + caster.level * 0.01);
-      if (R.chance(p)) { t.status = 'ok'; t.hp = sp.full ? t.maxhp : 1; msg += `${t.name}は蘇った！`; }
+      if (R.chance(p)) { t.status = 'ok'; t.hp = sp.full ? t.maxhp : 1; passWeeks(t, R.range(1, 52)); msg += `${t.name}は蘇った！`; }
       else if (t.status === 'dead') { t.status = 'ash'; msg += `${t.name}は灰になってしまった…`; }
       else { t.status = 'lost'; msg += `${t.name}は失われた…`; }
     }
