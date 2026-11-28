@@ -98,10 +98,11 @@ export class Game {
       g.elevators = d.elevators || [];
       for (const f of g.shortcuts) getFloor(g.seed, f).openShortcut();
     } else {
-      // 迷宮の作りが変わった古いセーブ：地図の記録を捨てて城下町から再開
+      // 迷宮の作りが変わった古いセーブ：地図の記録・近道・転移装置の作動を捨てて城下町から再開
       g.lairsCleared = []; g.lairsFled = [];
+      g.shortcuts = []; g.elevators = [];
       if (g.location === 'dungeon') { g.location = 'town'; g.floor = 0; }
-      g.log('迷宮の構造が変わったため、地図の記録を消して城下町から再開します。', 'sys');
+      g.log('迷宮の構造が変わったため、地図の記録・近道・転移装置の作動を消して城下町から再開します。', 'sys');
     }
     setNextId(d.nextId || 1000);
     if (d.rng) R.s = d.rng;
