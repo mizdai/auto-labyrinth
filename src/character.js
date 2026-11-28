@@ -147,7 +147,7 @@ export function createCharacter(cls, opts = {}) {
   let al = alignFor(target, align);
   const ch = {
     id: nextId++, name: randomName(used), race, cls: target, align: al,
-    level: 1, exp: 0, stats, age: RACES[race].age + R.int(4), weeks: 0,
+    level: 1, exp: 0, stats, age: START_AGE + R.int(4), weeks: 0,
     hp: 0, maxhp: 0, status: 'ok', poison: false,
     equip: { weapon: null, armor: null, shield: null, helm: null, gloves: null, acc: null },
     mp: { mage: [0, 0, 0, 0, 0, 0, 0], priest: [0, 0, 0, 0, 0, 0, 0] },
@@ -165,6 +165,12 @@ export function rollMaxHP(c) {
   let t = Math.max(3, hd + R.int(Math.ceil(hd * 0.5)) + vb);
   for (let l = 2; l <= c.level; l++) t += Math.max(1, R.d(hd) + vb);
   return t;
+}
+// 初期年齢は種族によらず16〜19歳
+export const START_AGE = 16;
+// 週を進める（52週ごとに1歳）
+export function passWeeks(c, n) {
+  for (let i = 0; i < n; i++) { c.weeks = (c.weeks || 0) + 1; if (c.weeks % 52 === 0) c.age++; }
 }
 export const vitBonus = (c) => { const v = c.stats.vit; return v <= 3 ? -2 : v <= 5 ? -1 : v >= 18 ? 3 : v >= 17 ? 2 : v >= 16 ? 1 : 0; };
 export const strBonus = (c) => { const v = c.stats.str; return v <= 5 ? -1 : v >= 18 ? 3 : v >= 17 ? 2 : v >= 16 ? 1 : 0; };
@@ -226,6 +232,7 @@ export function canCast(c, sp) {
 // 転職：レベル1・経験値0に戻り、能力値は種族の基本値まで戻る。ただし転職先の条件値までは残る
 // （転職できた能力は失わない。条件を超えていた分だけ失う）。
 // 最大HPと、それまでに覚えた呪文は残る（呪文の回数は、覚えている呪文の数だけ残る）
+export const CLASS_CHANGE_WEEKS = 252;
 export function changeClass(c, cls) {
   const from = c.cls;
   c.learned = [...new Set([...(c.learned || []), ...knownSpells(c).map(s => s.id)])];
@@ -235,6 +242,7 @@ export function changeClass(c, cls) {
   const base = RACES[c.race].base, req = CLASSES[cls].req || {};
   c.stats = Object.fromEntries(STATS.map(k => [k, Math.max(base[k], Math.min(c.stats[k], req[k] || 0))]));
   c.status = 'ok'; c.hp = c.maxhp;
+  passWeeks(c, CLASS_CHANGE_WEEKS);   // 転職の修行で、そのキャラだけ時間が経つ
   const removed = [];
   for (const s of SLOTS) {
     const e = c.equip[s];

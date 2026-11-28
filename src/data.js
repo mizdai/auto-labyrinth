@@ -4,11 +4,11 @@ export const STAT_NAMES = { str: '力', iq: '知恵', pie: '信仰', vit: '生�
 export const ALIGN_NAMES = { G: '善', N: '中立', E: '悪' };
 
 export const RACES = {
-  human:    { name: '人間',         base: { str: 9,  iq: 8,  pie: 6,  vit: 9,  agi: 8,  luk: 8 },  age: 16 },
-  elf:      { name: 'エルフ',       base: { str: 7,  iq: 11, pie: 9,  vit: 6,  agi: 9,  luk: 7 },  age: 22 },
-  dwarf:    { name: 'ドワーフ',     base: { str: 11, iq: 6,  pie: 9,  vit: 11, agi: 5,  luk: 7 },  age: 20 },
-  gnome:    { name: 'ノーム',       base: { str: 7,  iq: 8,  pie: 11, vit: 8,  agi: 9,  luk: 7 },  age: 20 },
-  halfling: { name: 'ハーフリング', base: { str: 6,  iq: 7,  pie: 7,  vit: 7,  agi: 11, luk: 13 }, age: 18 },
+  human:    { name: '人間',         base: { str: 9,  iq: 8,  pie: 6,  vit: 9,  agi: 8,  luk: 8 } },
+  elf:      { name: 'エルフ',       base: { str: 7,  iq: 11, pie: 9,  vit: 6,  agi: 9,  luk: 7 } },
+  dwarf:    { name: 'ドワーフ',     base: { str: 11, iq: 6,  pie: 9,  vit: 11, agi: 5,  luk: 7 } },
+  gnome:    { name: 'ノーム',       base: { str: 7,  iq: 8,  pie: 11, vit: 8,  agi: 9,  luk: 7 } },
+  halfling: { name: 'ハーフリング', base: { str: 6,  iq: 7,  pie: 7,  vit: 7,  agi: 11, luk: 13 } },
 };
 
 // key: 装備可否判定に使う1文字

@@ -4,7 +4,7 @@ import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST } from './data.js'
 import { ITEMS, SLOTS, SHOP_BASE, itemName } from './items.js';
 import {
   createCharacter, isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
-  canCast, roleOf, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell,
+  canCast, roleOf, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
 } from './character.js';
 import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, THEMES, OPEN } from './dungeon.js';
 import { battle, makeEncounter, bossEncounter, damageChar, damageParty } from './combat.js';
@@ -307,12 +307,11 @@ export class Game {
     this.stats.weeks++;
     for (const c of this.party) {
       if (!isAlive(c)) continue;
-      c.weeks = (c.weeks || 0) + 1;
-      if (c.weeks % 52 === 0) c.age++;
+      passWeeks(c, 1);
       restoreMP(c);
       if (room.hp) c.hp = Math.min(c.maxhp, c.hp + Math.max(1, Math.round(c.maxhp * room.hp)));
     }
-    for (const c of this.reserve) { c.weeks = (c.weeks || 0) + 1; if (c.weeks % 52 === 0) c.age++; }
+    for (const c of this.reserve) passWeeks(c, 1);
   }
   // 訓練場：AIが決めた仲間を転職させる（1回の帰還で1人まで）
   *training() {
@@ -323,7 +322,7 @@ export class Game {
     const lv = c.level;
     const { from, removed } = changeClass(c, cls);
     this.log(`訓練場で、${c.name}（Lv${lv}）が${CLASSES[from].name}から${CLASSES[cls].name}に転職した！`, 'good');
-    this.log(`レベル1に戻り、能力値は種族の基本値まで戻った（転職先の条件の値までは残った）。最大HP${c.maxhp}と覚えた呪文はそのまま。`);
+    this.log(`修行に252週を費やし、${c.age}歳になった。レベル1に戻り、能力値は種族の基本値まで戻った（転職先の条件の値までは残った）。最大HP${c.maxhp}と覚えた呪文はそのまま。`);
     for (const e of removed) this.bag.push(e);
     if (removed.length) this.log(`${removed.map(e => itemName(e)).join('、')}は装備できなくなり、袋にしまった。`);
     yield 2;
