@@ -343,7 +343,7 @@ export function drawBattle(ctx, game, w, h, dpr = 1) {
       drawMonster(ctx, g.mon, cx, bottom - size / 2, size * 0.8);
     }
   });
-  // 上：グループごとの名前と数（先頭グループを強調）。絵に重なっても読めるよう縁取りする
+  // 上：グループごとの名前と数。絵に重なっても読めるよう縁取りする
   ctx.font = `${fp}px sans-serif`;
   ctx.lineWidth = Math.max(2, fp * 0.22); ctx.strokeStyle = '#000'; ctx.lineJoin = 'round';
   const text = (t, x, y) => { ctx.strokeText(t, x, y); ctx.fillText(t, x, y); };
@@ -361,7 +361,7 @@ export function drawBattle(ctx, game, w, h, dpr = 1) {
   const x0 = Math.round((w - (nameW + gap + numW + fp * 0.4 + ableW)) / 2);
   rows.forEach((r, i) => {
     const y = pad + fp * (1 + i * 1.45);
-    ctx.fillStyle = i === 0 ? '#ffd070' : '#d8e0e8';
+    ctx.fillStyle = '#d8e0e8';
     ctx.textAlign = 'left'; text(r.name, x0, y);
     ctx.textAlign = 'right'; text(r.n, x0 + nameW + gap + numW, y);
     ctx.textAlign = 'left'; text(r.able, x0 + nameW + gap + numW + fp * 0.4, y);
