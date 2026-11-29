@@ -68,9 +68,16 @@ function frame(now) {
   render();
   requestAnimationFrame(frame);
 }
+// 1手進める。戻り値は次の手までの間（手の数）。
+// ログが出た手は、読む時間を取る：1行につき 1.2手＋文字数÷40手（歩くだけの手はログが出ないので速さは変わらない）
+const LOG_BASE = 1.2, LOG_PER_CHAR = 1 / 40;
 function step() {
+  const before = pendingLogs.length;
   const r = runner.next();
-  return typeof r.value === 'number' ? r.value : 1;
+  const weight = typeof r.value === 'number' ? r.value : 1;
+  let read = 0;
+  for (let i = before; i < pendingLogs.length; i++) read += LOG_BASE + pendingLogs[i][0].length * LOG_PER_CHAR;
+  return Math.max(weight, read);
 }
 
 // ---- 視点アニメーション ----
