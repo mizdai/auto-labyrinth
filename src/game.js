@@ -864,6 +864,12 @@ export class Game {
         if (i >= 0) { const it = ITEMS[this.bag[i].id]; this.bag.splice(i, 1); const h = R.roll(it.dice); c.hp = Math.min(c.maxhp, c.hp + h); this.log(`${c.name}は${it.name}を使った。（HP+${h}）`); did = true; yield 1; }
       }
     }
+    // 治療で麻痺が治ったり蘇生したりした仲間がいれば、隊列を組み直す（戦闘後と同じ並べ方）
+    if (did) {
+      const before = this.party.map(c => c.id).join(',');
+      this.sortParty();
+      if (this.party.map(c => c.id).join(',') !== before) { this.log('治療を終え、隊列を組み直した。'); yield 1; }
+    }
     return did;
   }
 
