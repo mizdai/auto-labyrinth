@@ -393,6 +393,22 @@ export const CC_RULES = { bishopSwap: true };
 
 // ================= 友好的な魔物への対応 =================
 // 性格が変われば就ける職業（転職の条件は満たしているが、性格だけが合わない）がある仲間
+// ---- 目標の職業（プレイヤーが仲間ごとに設定） ----
+// 'auto'（おまかせ：AIが選ぶ）・'none'（転職しない）・職業のキー（その職業の条件を満たしたら転職する）
+export const goalOf = (c) => c.goal || 'auto';
+// 目標に選べる職業か：今の性格で就けるか、善と悪のあいだで性格が変われば就ける（中立は性格が変わらない）
+export function goalReachable(c, k) {
+  if (k === c.cls) return false;
+  const al = CLASSES[k].align;
+  if (al.includes(c.align)) return true;
+  return c.align !== 'N' && al.includes(c.align === 'G' ? 'E' : 'G');
+}
+// 目標の職業に就くために、性格を to に変えたいか
+function goalWantsAlign(c, to) {
+  const g = goalOf(c);
+  if (!CLASSES[g] || !isAlive(c)) return false;
+  return !CLASSES[g].align.includes(c.align) && CLASSES[g].align.includes(to);
+}
 function wantsAlign(c, to) {
   if (c.align === to || !isAlive(c)) return false;
   const held = new Set([c.cls, ...(c.history || [])]);
@@ -426,6 +442,10 @@ export function friendlyChoice(game, group) {
   const cond = partyCondition(game);
   if (game.mode === 'return' || cond.hp < 0.6 || cond.bad) return 'leave';
   if (group.mon.lv > partyLevel(game)) return 'leave';
+  // 目標の職業のために性格を変えたい仲間がいれば、その方向に決める（善にしたい仲間と悪にしたい仲間が両方いれば、いつもどおり）
+  const wantE = al.some(c => goalWantsAlign(c, 'E')), wantG = al.some(c => goalWantsAlign(c, 'G'));
+  if (wantE && !wantG) return 'fight';
+  if (wantG && !wantE) return 'leave';
   const evil = al.filter(c => c.align === 'E').length / Math.max(1, al.length);
   let p = 0.15 + 0.5 * evil;
   if (al.some(c => wantsAlign(c, 'G'))) p -= 0.4;
@@ -439,11 +459,18 @@ export function classChangePlan(game) {
   // パーティに戻したい（平均Lvの8割以上の）仲間が、寺院に安置されたままなら見送る
   if (game.reserve.some(c => SICK.includes(c.status) && c.level >= avg * 0.8)) return null;
   if (game.gold < avg * 300) return null;
-  if (P.some(c => c.history && c.history.length && c.level < 10)) return null;
   const cands = [];
+  // 目標の職業が決まっている仲間：その職業の条件（能力値・性格）を満たしたら、ほかの条件（育ち切ったか・
+  // 転職したばかりの仲間がいるか）を待たずに転職する。立て直し中（上の2つ）と役割の確認（下）は守る
+  for (const c of P) {
+    const g = goalOf(c);
+    if (CLASSES[g] && g !== c.cls && meetsReq(c.stats, g) && CLASSES[g].align.includes(c.align)) cands.push({ c, cls: g, v: 100 });
+  }
+  const retraining = P.some(c => c.history && c.history.length && c.level < 10);
+  if (!retraining) {
   const hasBishop = P.some(x => x.cls === 'bishop');
   for (const c of P) {
-    if (c.cls === 'ninja') continue;
+    if (c.cls === 'ninja' || goalOf(c) !== 'auto') continue;
     const held = new Set([c.cls, ...(c.history || [])]);
     const ok = (k) => !held.has(k) && meetsReq(c.stats, k) && CLASSES[k].align.includes(c.align);
     const allOf = (school) => SPELLS.filter(s => s.school === school).every(s => knowsSpell(c, s));
@@ -468,15 +495,16 @@ export function classChangePlan(game) {
   // その仲間を司教にして、今の司教は控えに回す
   if (CC_RULES.bishopSwap) {
     const knowsAll = (x) => SPELLS.every(s => knowsSpell(x, s));
-    const halfBishop = P.filter(x => x.cls === 'bishop' && !knowsAll(x)).sort((a, b) => a.level - b.level)[0];
+    const halfBishop = P.filter(x => x.cls === 'bishop' && !knowsAll(x) && goalOf(x) === 'auto').sort((a, b) => a.level - b.level)[0];
     if (halfBishop) for (const c of P) {
-      if (c.cls === 'bishop' || (c.history || []).includes('bishop') || !knowsAll(c)) continue;
+      if (goalOf(c) !== 'auto' || c.cls === 'bishop' || (c.history || []).includes('bishop') || !knowsAll(c)) continue;
       if (!meetsReq(c.stats, 'bishop') || !CLASSES.bishop.align.includes(c.align)) continue;
       cands.push({ c, cls: 'bishop', v: 4, bench: halfBishop });
     }
   }
+  }
   cands.sort((a, b) => b.v - a.v || b.c.level - a.c.level);
-  for (const { c, cls, bench } of cands) {
+  for (const { c, cls, bench, v } of cands) {
     const after = (x) => (x === c ? { ...x, cls } : x);
     const P = game.party.filter(x => x !== bench);
     const front = P.filter(x => roleOf(after(x)) === 'front').length;
@@ -484,7 +512,8 @@ export function classChangePlan(game) {
     const trap = P.some(x => ['thief', 'ninja'].includes(after(x).cls));
     const frontBefore = P.filter(x => roleOf(x) === 'front').length;
     const trapBefore = P.some(x => ['thief', 'ninja'].includes(x.cls));
-    if (front >= Math.min(3, frontBefore) && healer && (trap || !trapBefore)) return { c, cls, bench };
+    // 目標の職業への転職（v=100）は、前列の人数は問わない（回復役と罠を外せる仲間だけは守る）
+    if ((v === 100 || front >= Math.min(3, frontBefore)) && healer && (trap || !trapBefore)) return { c, cls, bench };
   }
   return null;
 }

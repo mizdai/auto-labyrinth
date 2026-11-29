@@ -330,6 +330,7 @@ export class Game {
     const before = { age: c.age, level: c.level, stats: { ...c.stats } };
     const { from, removed } = changeClass(c, cls);
     this.log(`訓練場で、${c.name}が${CLASSES[from].name}から${CLASSES[cls].name}に転職した！`, 'good');
+    if (c.goal === cls) c.goal = 'auto';   // 目標の職業に就いたら、目標は「おまかせ」に戻す
     // レベルアップのときと同じ形で、変わった値だけを並べる
     const changes = [];
     if (c.age !== before.age) changes.push(`年齢 ${before.age}→${c.age}`);

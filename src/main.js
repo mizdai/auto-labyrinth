@@ -1,6 +1,6 @@
 // 画面・入力・メインループ
 import { Game, SAVE_KEY, COMPOSITIONS } from './game.js';
-import { POLICIES, SPELL_USE, partyLevel, targetFloor } from './ai.js';
+import { POLICIES, SPELL_USE, partyLevel, targetFloor, goalOf, goalReachable } from './ai.js';
 import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest } from './render.js';
 import { MONSTERS } from './monsters.js';
 import { loadNameOverrides } from './names.js';
@@ -286,6 +286,21 @@ function openVictory() {
   $('#vClose').onclick = () => { closeModal(); paused = false; updateSpeedLabel(); };
 }
 
+// 目標の職業の欄：選択と、条件までの不足（能力値・性格）
+function goalRow(c) {
+  const g = goalOf(c);
+  const opts = [['auto', 'おまかせ'], ['none', '転職しない'],
+    ...Object.keys(CLASSES).filter(k => goalReachable(c, k)).map(k => [k, CLASSES[k].name])];
+  const sel = `<select id="cGoal" class="goal">${opts.map(([v, t]) => `<option value="${v}" ${v === g ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  let note = '';
+  if (CLASSES[g]) {
+    const need = Object.entries(CLASSES[g].req).filter(([k, v]) => c.stats[k] < v).map(([k, v]) => `${STAT_NAMES[k]}+${v - c.stats[k]}`);
+    if (!CLASSES[g].align.includes(c.align)) need.push(`性格が${ALIGN_NAMES[CLASSES[g].align.includes('E') ? 'E' : 'G']}に`);
+    note = need.length ? `あと ${need.join('・')}` : '条件を満たした（次に町へ戻ったときに転職）';
+  }
+  return `<div class="goalRow">目標の職業 ${sel} <span class="goalNote">${note}</span></div>`;
+}
+
 function openChar(c) {
   if (!c) return;
   const cl = CLASSES[c.cls];
@@ -328,11 +343,13 @@ function openChar(c) {
   <div>${RACES[c.race].name}・${ALIGN_NAMES[c.align]}・${cl.name}${c.history && c.history.length ? `（元${c.history.map(k => CLASSES[k].name).join('・')}）` : ''}　Lv${c.level}　${c.age}歳</div>
   <div>HP ${c.hp}/${c.maxhp}　AC ${charAC(c)}　${STATUS_NAMES[c.status] || '健康'}${c.poison ? '・毒' : ''}</div>
   <div>経験値 ${c.exp.toLocaleString()}（次まで ${Math.max(0, expNext(c) - c.exp).toLocaleString()}）　倒した数 ${c.kills || 0}</div>
+  ${goalRow(c)}
   <table class="sec"><tr>${stats.slice(0, 3).join('')}</tr><tr>${stats.slice(3).join('')}</tr></table>
   <table class="sec">${eq}</table>
   ${slots ? `<table class="sec">${slots}</table>` : ''}</div>
   <div class="navRow"><button id="cPrev">◀</button><button id="cClose">閉じる</button><button id="cNext">▶</button></div>`, 'charSheet');
   $('#cClose').onclick = closeModal;
+  $('#cGoal').onchange = (e) => { c.goal = e.target.value; save(); openChar(c); };
   // 前後の仲間に切り替え（パーティの並び順、端から端へは折り返す）
   const list = game.party.includes(c) ? game.party : game.reserve.includes(c) ? game.reserve : [c];
   const i = list.indexOf(c);
