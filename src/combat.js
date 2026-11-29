@@ -8,9 +8,11 @@ import {
   saveChance, drainLevel, maxSlots, shiftAlignment,
 } from './character.js';
 import { chooseActions, friendlyChoice } from './ai.js';
+import { MAX_FLOOR } from './dungeon.js';
 
 // 友好的なことがある魔物の種別（話の通じる相手）
 const FRIENDLY_TYPES = ['human', 'humanoid', 'caster'];
+const FRIENDLY_CHANCE = 0.2;
 
 export function makeEncounter(floor, opts = {}) {
   const pool = monstersForFloor(floor);
@@ -65,8 +67,8 @@ export function* battle(game, groups, opts = {}) {
   // 友好的な相手
   const g0 = groups[0].mon;
   // 襲うか立ち去るかはAIが決め、その選択で仲間の性格が変わることがある。
-  // 判定は先頭のグループだけで行う（複数グループでも、玄室でも起きる。ボス戦では起きない）
-  if (!opts.boss && FRIENDLY_TYPES.includes(g0.type) && R.chance(0.12)) {
+  // 判定は先頭のグループだけで行う（複数グループでも、玄室でも起きる。ボス戦と最下層では起きない）
+  if (!opts.boss && game.floor < MAX_FLOOR && FRIENDLY_TYPES.includes(g0.type) && R.chance(FRIENDLY_CHANCE)) {
     game.log(`${g0.name}たちは友好的なようだ。`);
     yield 1;
     const act = friendlyChoice(game, groups[0]);
