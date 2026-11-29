@@ -16,7 +16,7 @@ const vctx = view.getContext('2d'), mctx = mapC.getContext('2d');
 
 // 速度：「速度×2」「速度×4」の2つのボタンのオン・オフの組み合わせで、×1・×2・×4・×8
 const SPEEDS = [
-  { label: '×1', ms: 420 }, { label: '×2', ms: 210 }, { label: '×4', ms: 105 }, { label: '×8', ms: 50 },
+  { label: '×1', ms: 350 }, { label: '×2', ms: 175 }, { label: '×4', ms: 88 }, { label: '×8', ms: 44 },
 ];
 
 let game = null, runner = null, paused = false;
@@ -69,15 +69,15 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 // 1手進める。戻り値は次の手までの間（手の数）。
-// ログが出た手は、読む時間を取る：1行につき 1.2手＋文字数÷40手（歩くだけの手はログが出ないので速さは変わらない）
-const LOG_BASE = 1.2, LOG_PER_CHAR = 1 / 40;
+// 歩くだけの手（ログなし）は1手。ログが出た手は、1行につき2手、重要なメッセージは3手（複数行なら合計）
+const IMPORTANT = /が現れた|は死んだ|灰になって|は失われた|レベル\d+に上がった|に転職した|全滅した|最深部を制した|老衰/;
 function step() {
   const before = pendingLogs.length;
   const r = runner.next();
   const weight = typeof r.value === 'number' ? r.value : 1;
   let read = 0;
-  for (let i = before; i < pendingLogs.length; i++) read += LOG_BASE + pendingLogs[i][0].length * LOG_PER_CHAR;
-  return Math.max(weight, read);
+  for (let i = before; i < pendingLogs.length; i++) read += IMPORTANT.test(pendingLogs[i][0]) ? 3 : 2;
+  return read || weight;
 }
 
 // ---- 視点アニメーション ----
