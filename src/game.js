@@ -654,7 +654,7 @@ export class Game {
         this.log(forced ? '避けられない玄室だ。覚悟を決めて踏み込んだ。' : '玄室に入った。', 'sys');
         yield 1;
         res = yield* battle(this, makeEncounter(this.floor, { lair: true }), { lair: true, noRun: forced });
-        if (res.result === 'win') this.lairsCleared.push(enteredLair);
+        if (res.result === 'win' || res.result === 'peace') this.lairsCleared.push(enteredLair);
         if (res.result === 'fled' && !this.lairsFled.includes(enteredLair)) {
           this.lairsFled.push(enteredLair);
           this.log('この玄室は避けて進もう。', 'sys');

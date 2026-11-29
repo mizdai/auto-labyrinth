@@ -64,8 +64,9 @@ export function* battle(game, groups, opts = {}) {
 
   // 友好的な相手
   const g0 = groups[0].mon;
-  // 襲うか立ち去るかはAIが決め、その選択で仲間の性格が変わることがある
-  if (!opts.boss && !opts.lair && groups.length === 1 && FRIENDLY_TYPES.includes(g0.type) && R.chance(0.12)) {
+  // 襲うか立ち去るかはAIが決め、その選択で仲間の性格が変わることがある。
+  // 判定は先頭のグループだけで行う（複数グループでも、玄室でも起きる。ボス戦では起きない）
+  if (!opts.boss && FRIENDLY_TYPES.includes(g0.type) && R.chance(0.12)) {
     game.log(`${g0.name}たちは友好的なようだ。`);
     yield 1;
     const act = friendlyChoice(game, groups[0]);
@@ -74,7 +75,8 @@ export function* battle(game, groups, opts = {}) {
     for (const c of party) {
       if (shiftAlignment(c, act)) { game.log(`${c.name}の性格が${ALIGN_NAMES[act === 'fight' ? 'G' : 'E']}から${ALIGN_NAMES[c.align]}に変わった。`, 'sys'); yield 1; }
     }
-    if (act === 'leave') { B.result = 'fled'; game.battle = null; return B; }
+    // 立ち去ったときは、戦わずに済んだ（peace）。逃げたときと違って、1歩下がらず、玄室も片付いた扱い
+    if (act === 'leave') { B.result = 'peace'; game.battle = null; return B; }
   }
 
   // 不意打ち判定
