@@ -61,7 +61,12 @@ function frame(now) {
     } else {
       acc += dt;
       let guard = 0;
-      while (!paused && acc >= sp.ms * Math.max(1, wait) && guard++ < 50) { acc -= sp.ms * Math.max(1, wait); wait = 0; wait = step(); }
+      // 1手で何行もログが出たときは、1行ずつ順に表示する（その間はゲームを進めない）
+      while (!paused && acc >= sp.ms * Math.max(1, wait) && guard++ < 50) {
+        acc -= sp.ms * Math.max(1, wait);
+        if (!logQueue.length) wait = step();
+        if (logQueue.length) { const [t, c, w] = logQueue.shift(); appendLog(t, c); wait = w; }
+      }
     }
   }
   if (Date.now() - lastSave > 20000) { lastSave = Date.now(); save(); }
@@ -73,13 +78,14 @@ function frame(now) {
 // 重要なメッセージ：敵の出現、仲間が倒れた・灰・失われた、全滅、迷宮制覇、戦闘の勝利、
 // レベルアップと転職（数値の変化・覚えた呪文・外した装備の行も含めて全部）
 const IMPORTANT = /が現れた|は死んだ|灰になって|は失われた|全滅した|最深部を制した|老衰|魔物を倒した。経験値|レベル\d+に上がった|^HP \d|の呪文を覚えた|に転職した|^年齢 \d|は装備できなくなり/;
+// ログは表示待ちの列（logQueue）に入れ、メインループが1行ずつ、その行の間をあけて表示する
+const logQueue = [];
 function step() {
   const before = pendingLogs.length;
   const r = runner.next();
   const weight = typeof r.value === 'number' ? r.value : 1;
-  let read = 0;
-  for (let i = before; i < pendingLogs.length; i++) read += IMPORTANT.test(pendingLogs[i][0]) ? 3 : 2;
-  return read || weight;
+  for (const [t, c] of pendingLogs.splice(before)) logQueue.push([t, c, IMPORTANT.test(t) ? 3 : 2]);
+  return weight;
 }
 
 // ---- 視点アニメーション ----
