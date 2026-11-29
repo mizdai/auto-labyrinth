@@ -316,13 +316,13 @@ function openChar(c) {
     return `<tr><td>${SCHOOL_NAMES[sc]}</td><td>${c.mp[sc].map((v, i) => `<span class="slot">${ms[sc][i] ? v : 0}/${ms[sc][i]}</span>`).join('')}</td></tr>`
       + `<tr><td></td><td class="spells">${names}</td></tr>`;
   }).join('');
-  openModal(`<h2>${c.name}</h2>
+  openModal(`<div class="sheetScroll"><h2>${c.name}</h2>
   <div>${RACES[c.race].name}・${ALIGN_NAMES[c.align]}・${cl.name}${c.history && c.history.length ? `（元${c.history.map(k => CLASSES[k].name).join('・')}）` : ''}　Lv${c.level}　${c.age}歳</div>
   <div>HP ${c.hp}/${c.maxhp}　AC ${charAC(c)}　${STATUS_NAMES[c.status] || '健康'}${c.poison ? '・毒' : ''}</div>
   <div>経験値 ${c.exp.toLocaleString()}（次まで ${Math.max(0, expNext(c) - c.exp).toLocaleString()}）　倒した数 ${c.kills || 0}</div>
   <table class="sec"><tr>${stats.slice(0, 3).join('')}</tr><tr>${stats.slice(3).join('')}</tr></table>
   <table class="sec">${eq}</table>
-  ${slots ? `<table class="sec">${slots}</table>` : ''}
+  ${slots ? `<table class="sec">${slots}</table>` : ''}</div>
   <div class="navRow"><button id="cPrev">◀</button><button id="cClose">閉じる</button><button id="cNext">▶</button></div>`, 'charSheet');
   $('#cClose').onclick = closeModal;
   // 前後の仲間に切り替え（パーティの並び順、端から端へは折り返す）
