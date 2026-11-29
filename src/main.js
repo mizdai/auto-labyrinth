@@ -14,14 +14,14 @@ const $ = (s) => document.querySelector(s);
 const view = $('#view'), mapC = $('#map'), logEl = $('#log');
 const vctx = view.getContext('2d'), mctx = mapC.getContext('2d');
 
+// 速度：「速度×2」「速度×4」の2つのボタンのオン・オフの組み合わせで、×1・×2・×4・×8
 const SPEEDS = [
-  { label: '×1', ms: 420 }, { label: '×2', ms: 210 }, { label: '×4', ms: 105 },
-  { label: '×8', ms: 50 }, { label: '×16', ms: 24 }, { label: '最速', ms: 0 },
+  { label: '×1', ms: 420 }, { label: '×2', ms: 210 }, { label: '×4', ms: 105 }, { label: '×8', ms: 50 },
 ];
 
 let game = null, runner = null, paused = false;
 let pendingLogs = [];
-let mapFull = false; // 地図の拡大表示
+let mapZoom = false; // 地図の拡大表示（現在地のまわり）
 
 function boot() {
   const saved = localStorage.getItem(SAVE_KEY);
@@ -120,7 +120,7 @@ function render() {
     const ms = Math.round(mr.width * dpr);
     if (ms > 0) {
       if (mapC.width !== ms) { mapC.width = ms; mapC.height = ms; }
-      drawMap(mctx, game, ms);
+      drawMap(mctx, game, ms, mapZoom ? 9 : 0);
     }
   }
 
@@ -169,15 +169,20 @@ function appendLog(text, cls) {
 
 // ---- 操作 ----
 function updateSpeedLabel() {
-  $('#btnSpeed').textContent = (SPEEDS[game.settings.speed] || SPEEDS[1]).label;
-  $('#btnPause').textContent = paused ? '▶' : '⏸';
+  // 古いセーブの速度（×16・最速）は×8に
+  if (!(game.settings.speed >= 0 && game.settings.speed < SPEEDS.length)) game.settings.speed = SPEEDS.length - 1;
+  const sp = game.settings.speed;
+  $('#btnX2').classList.toggle('on', (sp & 1) !== 0);
+  $('#btnX4').classList.toggle('on', (sp & 2) !== 0);
+  $('#btnPause').textContent = paused ? '▶️' : '⏸️';
+  $('#btnPause').classList.toggle('on', paused);
 }
 $('#btnPause').onclick = () => { paused = !paused; updateSpeedLabel(); };
-$('#btnSpeed').onclick = () => { game.settings.speed = (game.settings.speed + 1) % SPEEDS.length; updateSpeedLabel(); };
-// 地図ボタン・地図のタップで、上段いっぱいの拡大表示と切り替え
-const toggleMap = () => { mapFull = !mapFull; mapC.classList.toggle('full', mapFull); mapC.width = 0; };
-$('#btnMap').onclick = toggleMap;
-mapC.onclick = toggleMap;
+// 速度×2（1の位）と速度×4（2の位）をそれぞれオン・オフ。両方オンで×8、両方オフで×1
+$('#btnX2').onclick = () => { game.settings.speed ^= 1; updateSpeedLabel(); };
+$('#btnX4').onclick = () => { game.settings.speed ^= 2; updateSpeedLabel(); };
+// 地図のタップで、現在地のまわりの拡大表示と、全体の表示を切り替える（地図の枠は右上のまま）
+mapC.onclick = () => { mapZoom = !mapZoom; };
 $('#btnSettings').onclick = openSettings;
 $('#btnInfo').onclick = openInfo;
 $('#party tbody').onclick = (e) => {

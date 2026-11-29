@@ -169,13 +169,16 @@ function drawTown(ctx, size) {
 }
 
 // ミニマップ：既知の区画だけ描く
-export function drawMap(ctx, game, size) {
+// zoom：0なら全体、数を指定するとその区画数の範囲を、現在地を中心に拡大して描く
+export function drawMap(ctx, game, size, zoom = 0) {
   ctx.clearRect(0, 0, size, size);
   ctx.fillStyle = 'rgba(0,0,0,0.78)';
   ctx.fillRect(0, 0, size, size);
   if (game.location !== 'dungeon') return;
   const F = game.F, known = game.knownMap();
-  const cs = size / W;
+  const cs = size / (zoom || W);
+  ctx.save();
+  if (zoom) ctx.translate(Math.round((zoom / 2 - game.x - 0.5) * cs), Math.round((zoom / 2 - game.y - 0.5) * cs));
   const lw = Math.max(1, Math.round(cs / 9));
   ctx.lineWidth = lw;
   ctx.lineCap = 'butt';
@@ -231,6 +234,7 @@ export function drawMap(ctx, game, size) {
   ctx.lineTo(px + Math.cos(a + 2.4) * cs * 0.4, py + Math.sin(a + 2.4) * cs * 0.4);
   ctx.lineTo(px + Math.cos(a - 2.4) * cs * 0.4, py + Math.sin(a - 2.4) * cs * 0.4);
   ctx.fill();
+  ctx.restore();
 }
 
 // 魔物の簡易スプライト（IDから決まる左右対称のドット絵）
