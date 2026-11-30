@@ -79,7 +79,7 @@ export class Game {
     return JSON.stringify({
       v: 1, mapVersion: MAP_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
       location: this.location, floor: this.floor, x: this.x, y: this.y, dir: this.dir, known, lairsCleared: this.lairsCleared, lairsFled: this.lairsFled,
-      deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
+      deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
       logs: this.logs.slice(-60), nextId: getNextId(), rng: R.s,
     });
   }
@@ -89,7 +89,7 @@ export class Game {
     Object.assign(g, {
       seed: d.seed, party: d.party, reserve: d.reserve || [], gold: d.gold, bag: d.bag, stock: d.stock || {},
       location: d.location, floor: d.floor, x: d.x, y: d.y, dir: d.dir, lairsCleared: d.lairsCleared || [], lairsFled: d.lairsFled || [],
-      deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, mode: d.mode || 'explore', cleared: !!d.cleared,
+      deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, tripTarget: d.tripTarget || null, cycleFloor: d.cycleFloor || 0, mode: d.mode || 'explore', cleared: !!d.cleared,
       settings: { ...DEFAULT_SETTINGS, ...d.settings }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
     });
     if (d.mapVersion === MAP_VERSION) {
@@ -142,7 +142,12 @@ export class Game {
     yield* this.shop();
     this.sortParty();
     if (this.onSave) this.onSave();
-    // 出発
+    // 出発：行き先がランダム・巡回なら、この探索の目標の階を決める
+    const dest = this.settings.dest || 'auto';
+    const deepest = this.deepest || 1;
+    if (dest === 'random') this.tripTarget = R.range(1, deepest);
+    else if (dest === 'cycle') { this.cycleFloor = ((this.cycleFloor || 0) % deepest) + 1; this.tripTarget = this.cycleFloor; }
+    else this.tripTarget = null;
     const tf = targetFloor(this);
     this.townState = '';
     this.log(`迷宮へ向かう。（目標：地下${tf}階・平均Lv${partyLevel(this).toFixed(1)}）`, 'sys');
@@ -780,7 +785,8 @@ export class Game {
       return { goal: (x, y) => x === F.down.x && y === F.down.y, label: 'down', avoidBoss: true };
     }
     // ボス
-    const bossReady = this.floor === MAX_FLOOR && !this.bossBeaten && partyLevel(this) >= recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin && partyCondition(this).hp > 0.9;
+    // ラスボスに挑むのは、行き先が「おまかせ」のときだけ
+    const bossReady = (this.settings.dest || 'auto') === 'auto' && this.floor === MAX_FLOOR && !this.bossBeaten && partyLevel(this) >= recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin && partyCondition(this).hp > 0.9;
     if (bossReady && F.boss && isKnown(F.boss.x, F.boss.y)) return { goal: (x, y) => x === F.boss.x && y === F.boss.y, label: 'boss', avoidBoss: false };
     // 未踏の区画
     const unexplored = (x, y) => !isKnown(x, y);

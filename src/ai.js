@@ -256,7 +256,13 @@ export function readyFor(game, floor) {
   const weakest = al.length ? Math.min(...al.map(c => c.level)) : 0;
   return partyLevel(game) >= recommendedLevel(floor) + margin && weakest >= minimumLevel(floor) + Math.min(0, margin);
 }
+// 行き先の設定（game.settings.dest）：'auto'（おまかせ：安全に行ける最深部）・'random'（到達済みの階からランダム）・
+// 'cycle'（1階から順に巡回）・数字（その階。安全かどうかに関係なく指定どおり行く）
 export function targetFloor(game) {
+  const dest = game.settings.dest || 'auto';
+  const deepest0 = game.deepest || 1;
+  if (/^\d+$/.test(dest)) return Math.max(1, Math.min(+dest, deepest0));
+  if ((dest === 'random' || dest === 'cycle') && game.tripTarget) return Math.min(game.tripTarget, deepest0);
   let f = 1;
   const deepest = game.deepest || 1;
   while (f < Math.min(10, deepest + 1) && readyFor(game, f + 1)) f++;

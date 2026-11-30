@@ -142,9 +142,9 @@ function render() {
   // 地図の下の情報欄
   const town = game.location === 'town';
   $('#infoFloor').textContent = town ? '城下町' : `地下${game.floor}階`;
-  $('#infoName').textContent = town ? (game.townState && game.townState !== '城下町' ? game.townState : '') : '';
   $('#infoPos').textContent = town ? '' : `(${game.x},${game.y}) ${DIR_NAMES[game.dir]}向き`;
   $('#infoGold').textContent = `${game.gold.toLocaleString()}G`;
+  $('#infoName').textContent = town ? (game.townState && game.townState !== '城下町' ? game.townState : '') : `目標 地下${targetFloor(game)}階`;
   $('#infoState').textContent = [game.mode === 'return' && !town ? '帰還中' : '', game.cleared ? '★迷宮制覇★' : ''].filter(Boolean).join(' ');
 
   // ログ
@@ -211,6 +211,13 @@ function closeModal() { $('#modal').classList.add('hidden'); }
 
 function options(obj, cur) { return Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v.name || v}</option>`).join(''); }
 
+// 行き先の選択肢：おまかせ・ランダム・巡回・到達済みの各階
+function destOptions(cur) {
+  const opts = [['auto', 'おまかせ（安全に行ける最深部）'], ['random', 'ランダム（到達済みの階から）'], ['cycle', '巡回（地下1階から順に）']];
+  for (let f = 1; f <= (game.deepest || 1); f++) opts.push([String(f), `地下${f}階`]);
+  return opts.map(([v, t]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`).join('');
+}
+
 function openSettings() {
   const s = game.settings;
   openModal(`<h2>方針の設定</h2>
@@ -218,6 +225,8 @@ function openSettings() {
   <select id="sPolicy">${options(POLICIES, s.policy)}</select>
   <label>呪文の使い方</label>
   <select id="sSpell">${options(SPELL_USE, s.spellUse)}</select>
+  <label>行き先</label>
+  <select id="sDest">${destOptions(s.dest || 'auto')}</select>
   <label>宝箱</label>
   <select id="sChest">${options({ auto: '罠を調べられるときだけ開ける', always: '常に開ける', never: '開けない' }, s.chest)}</select>
   <label>パーティ構成（新しい冒険・欠員補充に使用）</label>
@@ -227,7 +236,7 @@ function openSettings() {
   <p class="note">現在の冒険を破棄し、上の構成で新しいパーティを作ります。</p>
   <button id="sNew" class="danger">新しい冒険を始める</button>`);
   const bind = (id, key) => { $(id).onchange = (e) => { game.settings[key] = e.target.value; save(); }; };
-  bind('#sPolicy', 'policy'); bind('#sSpell', 'spellUse'); bind('#sChest', 'chest'); bind('#sComp', 'composition');
+  bind('#sDest', 'dest'); bind('#sPolicy', 'policy'); bind('#sSpell', 'spellUse'); bind('#sChest', 'chest'); bind('#sComp', 'composition');
   $('#sClose').onclick = closeModal;
   $('#sNew').onclick = () => {
     if (!confirm('本当に最初からやり直しますか？（今の冒険は消えます）')) return;
