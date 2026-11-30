@@ -44,6 +44,7 @@ export const SPELLS = [
   { id: 'shizuka',  name: 'シズカ',   school: 'mage', lv: 3, target: 'group', effect: 'silence', combat: true, desc: '敵1グループの呪文を封じる' },
   { id: 'hyouga',   name: 'ヒョウガ', school: 'mage', lv: 4, target: 'group', effect: 'damage', dice: [6, 6, 0], combat: true, desc: '敵1グループを凍てつかせる' },
   { id: 'tsuranuki', name: 'ツラヌキ', school: 'mage', lv: 4, target: 'enemy', effect: 'damage', dice: [20, 3, 0], combat: true, desc: '敵1体を魔力の槍で貫く' },
+  { id: 'ukimi',    name: 'ウキミ',   school: 'mage', lv: 4, target: 'none', effect: 'floatLong', camp: true, desc: '迷宮にいるあいだパーティが少し浮き、落とし穴にかからない' },
   { id: 'ishikure', name: 'イシクレ', school: 'mage', lv: 4, target: 'group', effect: 'stone', combat: true, desc: '敵1グループを石に変える' },
   { id: 'raimei',   name: 'ライメイ', school: 'mage', lv: 5, target: 'group', effect: 'damage', dice: [8, 6, 0], combat: true, desc: '敵1グループに雷を落とす' },
   { id: 'ugachi',   name: 'ウガチ',   school: 'mage', lv: 5, target: 'enemy', effect: 'damage', dice: [10, 10, 0], combat: true, desc: '敵1体を魔力の奔流で穿つ' },

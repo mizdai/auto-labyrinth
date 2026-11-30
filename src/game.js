@@ -79,7 +79,7 @@ export class Game {
     return JSON.stringify({
       v: 1, mapVersion: MAP_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
       location: this.location, floor: this.floor, x: this.x, y: this.y, dir: this.dir, known, lairsCleared: this.lairsCleared, lairsFled: this.lairsFled,
-      deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
+      deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
       logs: this.logs.slice(-60), nextId: getNextId(), rng: R.s,
     });
   }
@@ -89,7 +89,7 @@ export class Game {
     Object.assign(g, {
       seed: d.seed, party: d.party, reserve: d.reserve || [], gold: d.gold, bag: d.bag, stock: d.stock || {},
       location: d.location, floor: d.floor, x: d.x, y: d.y, dir: d.dir, lairsCleared: d.lairsCleared || [], lairsFled: d.lairsFled || [],
-      deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, mode: d.mode || 'explore', cleared: !!d.cleared,
+      deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, mode: d.mode || 'explore', cleared: !!d.cleared,
       settings: { ...DEFAULT_SETTINGS, ...d.settings }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
     });
     if (d.mapVersion === MAP_VERSION) {
@@ -122,6 +122,7 @@ export class Game {
     this.townState = '城下町';
     this.dungeonWard = 0;   // 迷宮にいるあいだ続く障壁・守りは、地上に戻ると消える
     this.dungeonAC = 0;
+    this.dungeonFloat = false;   // ウキミ（落とし穴にかからない）も地上に戻ると切れる
     this.bossBeaten = false;   // ラスボスは1回の探索につき1度まで（制覇後も、町に戻ればまた戦える）
     this.battle = null;
     this.log('―― 城下町 ――', 'sys');
@@ -486,6 +487,12 @@ export class Game {
         if (caster) { this.applyCampSpell(caster, SPELL_BY_ID.matoi, null); yield 1; }
       }
 
+      // 迷宮にいるあいだ浮く：落とし穴の出る地下2階以上で、魔術Lv4の回数に余裕があれば唱える
+      if (!this.dungeonFloat && this.floor >= 2 && this.mode !== 'return') {
+        const caster = this.party.find(c => canCast(c, SPELL_BY_ID.ukimi) && c.mp.mage[3] >= 2);
+        if (caster) { this.applyCampSpell(caster, SPELL_BY_ID.ukimi, null); yield 1; }
+      }
+
       // 撤退判断
       if (this.mode !== 'return') {
         const why = shouldReturn(this);
@@ -528,7 +535,7 @@ export class Game {
         if (!known[y * W + x]) return false;
         const lid = this.lairIdAt(F, x, y);
         if (lid !== null && !this.lairsCleared.includes(lid) && (weak || this.lairsFled.includes(lid))) return true;
-        return c.type === 'pit' || c.type === 'teleport' || c.type === 'alarm' || (avoidBoss && c.type === 'boss' && !this.bossBeaten);
+        return (c.type === 'pit' && !this.dungeonFloat) || c.type === 'teleport' || c.type === 'alarm' || (avoidBoss && c.type === 'boss' && !this.bossBeaten);
       };
       let path = findPath(F, known, this.x, this.y, goal, avoid, this.dir);
       // 罠を踏む道しか見つからないときは、罠を通らずに行ける未踏の区画を先に探す（迂回路が見つかるかもしれない）
@@ -634,7 +641,10 @@ export class Game {
       const fromOutside = lairHere !== null && lairHere !== this.lairIdAt(F, px, py);
       const enteredLair = lairHere !== null && (fromOutside || !this.lairsFled.includes(lairHere)) ? lairHere : null;
       let res = null;
-      if (cell.type === 'pit') {
+      if (cell.type === 'pit' && this.dungeonFloat) {
+        this.log('落とし穴の上を、ふわりと浮いて通り過ぎた。');
+        yield 1;
+      } else if (cell.type === 'pit') {
         this.log('落とし穴だ！', 'bad');
         const hits = this.party.filter(c => isAlive(c) && !R.chance(c.stats.agi * 0.03)).map(c => [c, R.dice(Math.max(1, this.floor), 4)]);
         if (hits.length) damageParty(this, hits); else this.log('全員うまくかわした。');
@@ -877,6 +887,10 @@ export class Game {
   applyCampSpell(caster, sp, t, quiet = false) {
     caster.mp[sp.school][sp.lv - 1]--;
     let msg = `${caster.name}は${sp.name}を唱えた。`;
+    if (sp.effect === 'floatLong') {
+      this.dungeonFloat = true;
+      msg += 'パーティの体がふわりと浮いた（迷宮にいるあいだ落とし穴にかからない）。';
+    }
     if (sp.effect === 'acLong') {
       this.dungeonAC = sp.amount;
       msg += `パーティの守りが固くなった（迷宮にいるあいだAC-${sp.amount}）。`;
