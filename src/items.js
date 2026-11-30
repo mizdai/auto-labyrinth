@@ -46,7 +46,8 @@ const RAW = [
   ['shadowgarb',  '闇の装束',     '衣',   'armor', 12000, 'TN',      { ac: 6 }, 7],
   ['dragonmail',  '竜鱗の鎧',     '鎧',   'armor', 70000, 'FSL',     { ac: 9 }, 9],
   // 盾
-  ['smallshield', '小盾',         '盾',   'shield', 20,    'FPBSL', { ac: 1 }, 0],
+  ['smallshield', '小盾',         '盾',   'shield', 20,    'FPTBSL', { ac: 1 }, 0],
+  ['shoulder',    '肩当て',       '盾',   'shield', 1500,  'FTSLN', { ac: 2 }, 3],
   ['largeshield', '大盾',         '盾',   'shield', 40,    'FPSL',  { ac: 2 }, 0],
   ['shield1',     '大盾+1',       '盾',   'shield', 1500,  'FPSL',  { ac: 3 }, 3],
   ['shield2',     '大盾+2',       '盾',   'shield', 8000,  'FPSL',  { ac: 4 }, 6],
@@ -56,6 +57,7 @@ const RAW = [
   ['helm1',       '鉄兜+1',       '兜',   'helm', 3000,  'FPSL', { ac: 2 }, 4],
   ['helm2',       '鉄兜+2',       '兜',   'helm', 15000, 'FPSL', { ac: 3 }, 8],
   // 籠手
+  ['leatherglove', '革の籠手',    '籠手', 'gloves', 300,   'FPTBSLN', { ac: 1 }, 0],
   ['gauntlet',    '鉄の籠手',     '籠手', 'gloves', 2000,  'FPSL',  { ac: 1 }, 3],
   ['silverglove', '銀の籠手',     '籠手', 'gloves', 20000, 'FPSLN', { ac: 3 }, 7],
   // 装身具
