@@ -7,7 +7,12 @@ export const W = 20, H = 20;
 export const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 export const DIR_NAMES = ['北', '東', '南', '西'];
 export const OPEN = 0, WALL = 1, DOOR = 2, SEAL = 3;  // SEAL: 近道の扉（開通するまで通れない）
-export const MAP_VERSION = 9;
+// 一方通行の扉：ONEWAY_POS は南・東へ（d=2,1）、ONEWAY_NEG は北・西へ（d=0,3）向かうときだけ通れる。反対側からは壁
+export const ONEWAY_POS = 4, ONEWAY_NEG = 5;
+export const isOneWay = (w) => w === ONEWAY_POS || w === ONEWAY_NEG;
+// 壁の値 w を、向き d に進むとき通れるか
+export const wallPassable = (w, d) => w === OPEN || w === DOOR || (w === ONEWAY_POS && (d === 1 || d === 2)) || (w === ONEWAY_NEG && (d === 0 || d === 3));
+export const MAP_VERSION = 10;
 export const MAX_FLOOR = 10;
 
 export class Floor {
@@ -40,8 +45,10 @@ export class Floor {
   passable(x, y, d) {
     const nx = x + DX[d], ny = y + DY[d];
     const w = this.wall(x, y, d);
-    return this.inside(nx, ny) && w !== WALL && w !== SEAL;
+    return this.inside(nx, ny) && wallPassable(w, d);
   }
+  // (x,y) から向き d へだけ通れる一方通行の扉にする
+  setOneWay(x, y, d) { this.setWall(x, y, d, d === 1 || d === 2 ? ONEWAY_POS : ONEWAY_NEG); }
   // 近道を開通させる（封印扉を普通の扉に）
   openShortcut() {
     if (!this.shortcut) return false;
@@ -570,7 +577,16 @@ function tryGenerate(rng, floor, up, theme, needShortcut) {
       F.openShortcut();
       const open = F.distances(up.x, up.y)[idx(target.x, target.y)];
       F.setWall(sealed.x, sealed.y, sealed.d, SEAL);
-      if (open >= 0 && open <= closedD - 6) { made = true; break; }
+      if (open >= 0 && open <= closedD - 6) {
+        made = true;
+        if (floor >= MAX_FLOOR) {
+          // 最下層：最後の部屋から最初の部屋へだけ通れる一方通行の扉（最初の部屋の側からは壁に見える）。
+          // かんぬきを外す近道ではないので F.shortcut は持たない（通り道 F.oneWayPath は、ボスを倒すと地図に載る）
+          F.setOneWay(sealed.x, sealed.y, sealed.d);
+          F.oneWayPath = p; F.shortcut = null; F.shortcutPath = null;
+        }
+        break;
+      }
       F.shortcut = null; F.shortcutPath = null;
     }
     F.h.set(saveH); F.v.set(saveV);
@@ -1254,7 +1270,7 @@ function decorate(F, rng, floor, up, rooms, order, startRoom) {
   // 6. 罠：通路の区画のうち、そこを通らなくても迷宮全体がつながっている（迂回できる）区画に。
   //    近道の通路には置かない。罠どうしで迂回路をふさがないよう、置くたびに確かめる
   const allOpen = F.openCells();
-  const onShortcut = new Set(F.shortcut ? (F.shortcutPath || []).map(p => p.y * W + p.x) : []);
+  const onShortcut = new Set((F.shortcut ? (F.shortcutPath || []) : (F.oneWayPath || [])).map(p => p.y * W + p.x));
   const blocked = new Set();
   // 罠のマスは「通り抜けない」として、上り階段から全部の区画（罠のマス自体も含む）に行けるか。
   // 罠のマスには、別の罠を通らずに入れなければならない（罠の奥の袋小路に罠を置かない）

@@ -1,5 +1,5 @@
 // 描画：ワイヤーフレームの疑似3D視点、ミニマップ、魔物の簡易スプライト
-import { W, H, DX, DY, WALL, DOOR, SEAL } from './dungeon.js';
+import { W, H, DX, DY, WALL, DOOR, SEAL, ONEWAY_POS, ONEWAY_NEG, isOneWay } from './dungeon.js';
 
 const LINE = '#d8e0e8';
 const DOORC = '#e8c060';
@@ -67,7 +67,13 @@ export function drawView(ctx, game, size, cam = poseOf(game), height = size) {
         // 壁の両端点
         const [x1, y1, x2, y2] = d === 0 ? [x, y, x + 1, y] : d === 2 ? [x, y + 1, x + 1, y + 1] : d === 3 ? [x, y, x, y + 1] : [x + 1, y, x + 1, y + 1];
         let kind = null;
-        if (w !== 0) kind = (dark && otherDark) ? null : (w === DOOR ? 'door' : w === SEAL ? 'seal' : 'wall');
+        // 一方通行の扉は、通れる側から見たときだけ扉、反対側からは壁
+        let ww = w;
+        if (isOneWay(w)) {
+          const viewerMinus = (d === 0 || d === 2) ? cam.y < y1 : cam.x < x1;   // 北側・西側から見ている
+          ww = (w === ONEWAY_POS) === viewerMinus ? DOOR : WALL;
+        }
+        if (w !== 0) kind = (dark && otherDark) ? null : (ww === DOOR ? 'door' : ww === SEAL ? 'seal' : 'wall');
         else if (dark !== isDark(nx, ny) && F.inside(nx, ny)) kind = 'fog';   // 暗闇との境目
         if (!kind) continue;
         items.push({ kind, x1, y1, x2, y2, dist: dist2((x1 + x2) / 2, (y1 + y2) / 2, ex, ey) });
@@ -207,6 +213,7 @@ export function drawMap(ctx, game, size, zoom = 0) {
       if (d === 2) { ctx.moveTo(x0, y0 + cs); ctx.lineTo(x0 + cs, y0 + cs); }
       if (d === 3) { ctx.moveTo(x0, y0); ctx.lineTo(x0, y0 + cs); }
       if (w === DOOR || w === SEAL) doors.push([x, y, d, w]);
+      else if (isOneWay(w) && F.passable(x, y, d)) doors.push([x, y, d, DOOR]);   // 一方通行は通れる側の区画から
     }
   }
   ctx.stroke();

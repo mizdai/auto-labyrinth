@@ -607,7 +607,7 @@ export class Game {
         yield 1;
       }
       // 前進
-      const wasDoor = F.wall(this.x, this.y, d) === 2;
+      const wasDoor = F.wall(this.x, this.y, d) === 2 || F.wall(this.x, this.y, d) >= 4;
       const px = this.x, py = this.y;
       this.x += DX[d]; this.y += DY[d];
       this.stats.steps++;
@@ -1071,6 +1071,9 @@ export class Game {
 
   *victory() {
     this.bossBeaten = true;
+    // 最後の部屋の一方通行の扉の向こう（最初の部屋への通り道）が見えるので、地図に載せる（帰り道に使う）
+    const known = this.knownMap();
+    for (const p of this.F.oneWayPath || []) known[p.y * W + p.x] = 1;
     this.stats.bossKills = (this.stats.bossKills || 0) + 1;
     if (this.cleared) {
       // 制覇後の再戦
