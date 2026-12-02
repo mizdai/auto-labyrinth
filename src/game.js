@@ -79,7 +79,7 @@ export class Game {
     return JSON.stringify({
       v: 1, mapVersion: MAP_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
       location: this.location, floor: this.floor, x: this.x, y: this.y, dir: this.dir, known, lairsCleared: this.lairsCleared, lairsFled: this.lairsFled,
-      deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
+      deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, victoryPending: !!this.victoryPending, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
       logs: this.logs.slice(-60), nextId: getNextId(), rng: R.s,
     });
   }
@@ -89,7 +89,7 @@ export class Game {
     Object.assign(g, {
       seed: d.seed, party: d.party, reserve: d.reserve || [], gold: d.gold, bag: d.bag, stock: d.stock || {},
       location: d.location, floor: d.floor, x: d.x, y: d.y, dir: d.dir, lairsCleared: d.lairsCleared || [], lairsFled: d.lairsFled || [],
-      deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, tripTarget: d.tripTarget || null, cycleFloor: d.cycleFloor || 0, mode: d.mode || 'explore', cleared: !!d.cleared,
+      deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, victoryPending: !!d.victoryPending, tripTarget: d.tripTarget || null, cycleFloor: d.cycleFloor || 0, mode: d.mode || 'explore', cleared: !!d.cleared,
       settings: { ...DEFAULT_SETTINGS, ...d.settings }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
     });
     if (d.mapVersion === MAP_VERSION) {
@@ -126,6 +126,7 @@ export class Game {
     this.bossBeaten = false;   // ラスボスは1回の探索につき1度まで（制覇後も、町に戻ればまた戦える）
     this.battle = null;
     this.log('―― 城下町 ――', 'sys');
+    if (this.victoryPending && !this.cleared) yield* this.arriveVictorious();
     for (const c of this.party) c.poison = false;
     yield 2;
     yield* this.temple();
@@ -1066,6 +1067,7 @@ export class Game {
 
   *wipe() {
     this.stats.wipes++;
+    this.victoryPending = false;   // ラスボスを倒しても、城下町に帰り着く前に全滅したら制覇にならない
     this.log('パーティは全滅した…', 'bad');
     yield 3;
     const lost = Math.floor(this.gold / 4);
@@ -1089,12 +1091,19 @@ export class Game {
       this.mode = 'return';
       return;
     }
-    this.cleared = true;
-    this.stats.clearedAt = Date.now();
+    // 初めて倒したとき：迷宮制覇は、城下町に生きて帰り着いた時点（arriveVictorious）で決まる
+    this.victoryPending = true;
     this.log('深淵の主ザル=ガドラは崩れ落ちた！', 'good');
     yield 3;
-    this.log('迷宮を覆っていた瘴気が晴れていく…。', 'good');
+    this.log('迷宮を覆っていた瘴気が晴れていく…。城下町へ帰ろう。', 'good');
     yield 3;
+    this.mode = 'return';
+  }
+  // ラスボスを倒して城下町に帰り着いたとき：ここで迷宮制覇（おめでとう画面を出す）
+  *arriveVictorious() {
+    this.victoryPending = false;
+    this.cleared = true;
+    this.stats.clearedAt = Date.now();
     this.log('★ パーティは迷宮の最深部を制した！ ★', 'good');
     yield 3;
     for (const c of this.party) if (isAlive(c)) c.exp += 50000;
@@ -1102,6 +1111,5 @@ export class Game {
     this.log('城下町から褒賞として50000Gが贈られた。冒険はまだ続く…。', 'sys');
     yield 2;
     if (this.onVictory) this.onVictory();
-    this.mode = 'return';
   }
 }
