@@ -995,27 +995,43 @@ export class Game {
     const weights = [3, 2, 2, 1.5, 1 + floor * 0.2, 1 + floor * 0.15, floor >= 3 ? 1 : 0, floor >= 4 ? 0.8 : 0, floor >= 2 ? 1 : 0];
     let ti = 0; { let tot = weights.reduce((a, b) => a + b, 0), r = R.next() * tot; for (let i = 0; i < traps.length; i++) { r -= weights[i]; if (r < 0) { ti = i; break; } } }
     const trap = traps[ti];
-    // 罠を外す腕前（盗賊・忍者。忍者は盗賊の85%）。罠を扱うのは、動ける盗賊・忍者のうち、外す成功率がいちばん高い仲間
-    const disarmSkill = (c) => Math.min(0.95, 0.55 + c.level * 0.04 - floor * 0.03 + (c.stats.agi - 10) * 0.02) * (c.cls === 'ninja' ? 0.85 : 1);
-    const thief = this.party.filter(c => canAct(c) && (c.cls === 'thief' || c.cls === 'ninja')).sort((a, b) => disarmSkill(b) - disarmSkill(a))[0];
+    // 罠の識別・解除（初代の仕様が基準。素早さと運の両方を反映）
+    //  基準値＝（素早さ＋運）÷2（切り捨て）
+    //  識別：基準値×職業倍率（盗賊6・忍者4・ほか1）％、上限95％。ミヌキは95％
+    //  解除：解除能力値＝レベル−階＋（盗賊・忍者は50）。0〜69の乱数がこれ未満なら成功（70以上は必ず成功、0以下は必ず失敗）
+    //  解除に失敗したとき（罠の種類は正しい）：基準値×5％（上限95％）で発動を避け、もう一度挑戦できる
+    //  罠の種類を間違えていたら、必ず発動する
+    const base = (c) => Math.floor((c.stats.agi + c.stats.luk) / 2);
+    const identifyRate = (c) => Math.min(95, base(c) * (c.cls === 'thief' ? 6 : c.cls === 'ninja' ? 4 : 1));
+    const disarmAbility = (c) => c.level - floor + (c.cls === 'thief' || c.cls === 'ninja' ? 50 : 0);
+    const able = this.party.filter(canAct);
+    const trapper = able.filter(c => c.cls === 'thief' || c.cls === 'ninja');
+    const identifier = [...able].sort((a, b) => identifyRate(b) - identifyRate(a))[0];
+    const disarmer = [...(trapper.length ? trapper : able)].sort((a, b) => disarmAbility(b) - disarmAbility(a))[0];
     const detector = this.party.find(c => canCast(c, SPELL_BY_ID.minuki));
-    const actor = thief || this.party.find(canAct);
+    const actor = disarmer;
 
-    // 1. 罠を調べる
+    // 1. 罠を調べる：識別の得意な仲間（盗賊・忍者）がいればその仲間、識別率がミヌキより低ければミヌキも使う
     let guess = null;
-    if (thief) {
-      this.log(`${thief.name}が罠を調べた。`);
+    const bestRate = identifier ? identifyRate(identifier) : 0;
+    if (trapper.length && bestRate >= 80) {
+      this.log(`${identifier.name}が罠を調べた。`);
       yield 1;
-      const p = Math.min(0.95, 0.6 + thief.level * 0.03 + (thief.stats.agi - 10) * 0.02);
-      guess = R.chance(p) ? trap : R.pick(traps);
+      guess = R.int(100) < bestRate ? trap : R.pick(traps);
       this.log(guess === 'なし' ? '罠はないようだ。' : `罠は「${guess}」のようだ。`);
       yield 1;
     } else if (detector && (floor >= 2 || setting === 'always')) {
       detector.mp.priest[1]--;
       this.log(`${detector.name}はミヌキを唱えた。`, 'spell');
       yield 1;
-      guess = R.chance(0.95) ? trap : R.pick(traps);
+      guess = R.int(100) < 95 ? trap : R.pick(traps);
       this.log(guess === 'なし' ? '罠はないようだ。' : `罠は「${guess}」だ。`);
+      yield 1;
+    } else if (trapper.length) {
+      this.log(`${identifier.name}が罠を調べた。`);
+      yield 1;
+      guess = R.int(100) < bestRate ? trap : R.pick(traps);
+      this.log(guess === 'なし' ? '罠はないようだ。' : `罠は「${guess}」のようだ。`);
       yield 1;
     } else if (setting !== 'always' && floor > 2) {
       this.log('罠を調べる手段がない。宝箱は諦めた。'); yield 1; return;
@@ -1028,21 +1044,28 @@ export class Game {
       yield 1;
       triggered = trap !== 'なし';
     } else {
-      const skill = thief ? disarmSkill(thief) : 0.2;
       let done = false;
-      for (let attempt = 0; attempt < 3 && !done && !triggered; attempt++) {
+      for (let attempt = 0; attempt < 5 && !done && !triggered; attempt++) {
         this.log(`${actor.name}が罠を外そうとした。`);
         yield 1;
         if (trap === 'なし') {                       // 見立て違いで、実は罠がなかった
           this.log('……罠はなかったようだ。');
           done = true;
-        } else if (guess === trap && R.chance(skill)) {
-          this.log(`${actor.name}は罠を外した！`, 'good');
-          done = true;
+        } else if (guess !== trap) {                // 罠の種類を間違えていたら、必ず発動する
+          triggered = true;
         } else {
-          this.log('失敗した。');
-          yield 1;
-          if (R.chance(guess === trap ? 0.5 : 0.7)) triggered = true;
+          const ab = disarmAbility(actor);
+          if (ab >= 70 || (ab > 0 && R.int(70) < ab)) {
+            this.log(`${actor.name}は罠を外した！`, 'good');
+            done = true;
+          } else if (R.int(100) < Math.min(95, base(actor) * 5)) {
+            this.log('失敗した。……罠は作動しなかった。');
+            yield 1;
+          } else {
+            this.log('失敗した。');
+            yield 1;
+            triggered = true;
+          }
         }
       }
       if (!done && !triggered) { this.log('罠を外せなかった。宝箱は諦めた。'); yield 1; return; }
