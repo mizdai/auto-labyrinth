@@ -550,7 +550,12 @@ function tryGenerate(rng, floor, up, theme, needShortcut) {
   let target = null;
   for (const c of roomCells(dr)) if (!target || dist[idx(c.x, c.y)] > dist[idx(target.x, target.y)]) target = c;
   if (floor < MAX_FLOOR) { F.down = target; F.cell(target.x, target.y).type = 'down'; }
-  else { F.boss = target; F.cell(target.x, target.y).type = 'boss'; }
+  else {
+    // ラスボスは最後の部屋の入口を入ってすぐ（上り階段からいちばん近い区画）。部屋に入るには必ずボスのいる区画を通る
+    let entry = null;
+    for (const c of roomCells(dr)) if (!entry || dist[idx(c.x, c.y)] < dist[idx(entry.x, entry.y)]) entry = c;
+    F.boss = entry; F.cell(entry.x, entry.y).type = 'boss';
+  }
 
   // 4. 近道：上り階段の部屋から下り階段の部屋へ、岩盤だけを通る通路。下り階段の部屋の入口に封印扉
   const closedD = dist[idx(target.x, target.y)];

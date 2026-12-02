@@ -788,8 +788,25 @@ export class Game {
     // ラスボスに挑むのは、行き先が「おまかせ」のときだけ
     const bossReady = (this.settings.dest || 'auto') === 'auto' && this.floor === MAX_FLOOR && !this.bossBeaten && partyLevel(this) >= recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin && partyCondition(this).hp > 0.9;
     if (bossReady && F.boss && isKnown(F.boss.x, F.boss.y)) return { goal: (x, y) => x === F.boss.x && y === F.boss.y, label: 'boss', avoidBoss: false };
+    // ラスボスに挑めないうちは、ボスのいる区画の向こう（最後の部屋）は探索しない。
+    // ボスの区画を通らずに行ける既知の区画（reach）から先の未踏の区画だけを目指す
+    let reach = null;
+    if (F.boss && !bossReady && !this.bossBeaten) {
+      reach = new Uint8Array(W * H);
+      const q = [[this.x, this.y]]; reach[this.y * W + this.x] = 1;
+      while (q.length) {
+        const [x, y] = q.pop();
+        for (let d = 0; d < 4; d++) {
+          if (!F.passable(x, y, d)) continue;
+          const nx = x + DX[d], ny = y + DY[d];
+          if (reach[ny * W + nx] || !isKnown(nx, ny) || (nx === F.boss.x && ny === F.boss.y)) continue;
+          reach[ny * W + nx] = 1; q.push([nx, ny]);
+        }
+      }
+    }
+    const reachable = (x, y) => !reach || [0, 1, 2, 3].some(d => { const px = x - DX[d], py = y - DY[d]; return F.inside(px, py) && reach[py * W + px] && F.passable(px, py, d); });
     // 未踏の区画
-    const unexplored = (x, y) => !isKnown(x, y);
+    const unexplored = (x, y) => !isKnown(x, y) && reachable(x, y);
     if (findPath(F, known, this.x, this.y, unexplored)) {
       this.lastWander = null;
       return { goal: unexplored, label: 'explore', avoidBoss: !bossReady };
@@ -802,7 +819,7 @@ export class Game {
     if (lairT.length) return { goal: (x, y) => lairT.some(l => l.id === this.lairIdAt(F, x, y)), label: 'lair', avoidBoss: true };
     if (!this.lastWander || (this.lastWander.x === this.x && this.lastWander.y === this.y)) {
       // 地上へ戻ってレベルアップが必要か
-      const knownCells = F.openCells().filter(p => isKnown(p.x, p.y));
+      const knownCells = F.openCells().filter(p => isKnown(p.x, p.y) && (!reach || reach[p.y * W + p.x]));
       this.lastWander = knownCells.length ? R.pick(knownCells) : { x: F.up.x, y: F.up.y };
       // 全玄室を掃除したら玄室を復活させる（いったん階を離れる代わり）
       this.lairsCleared = [];
