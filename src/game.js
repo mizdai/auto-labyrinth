@@ -764,6 +764,13 @@ export class Game {
     }
     // 上へ戻るとき：上り階段か、上へ転移できる転移装置の近い方
     const upOrLift = (x, y) => (x === F.up.x && y === F.up.y) || (F.elevator && this.warpUpDest() !== null && x === F.elevator.x && y === F.elevator.y);
+    // ラスボスを倒したあとの帰り：最後の部屋のもう1つの扉（一方通行）の先がまだ未探索なら、そこを通って帰る。
+    // 一度通れば地図に残るので、2回目からはそのまま帰り道として使われる
+    if (this.mode === 'return' && this.bossBeaten && F.oneWayPath) {
+      const onPath = new Set(F.oneWayPath.map(p => p.y * W + p.x));
+      const beyond = (x, y) => !isKnown(x, y) && onPath.has(y * W + x);
+      if (findPath(F, known, this.x, this.y, beyond)) return { goal: beyond, label: 'explore', avoidBoss: true };
+    }
     if (this.mode === 'return') return { goal: upOrLift, label: 'up', avoidBoss: true };
     const tf = targetFloor(this);
     if (this.floor > tf) return { goal: upOrLift, label: 'up', avoidBoss: true };
@@ -1071,9 +1078,6 @@ export class Game {
 
   *victory() {
     this.bossBeaten = true;
-    // 最後の部屋の一方通行の扉の向こう（最初の部屋への通り道）が見えるので、地図に載せる（帰り道に使う）
-    const known = this.knownMap();
-    for (const p of this.F.oneWayPath || []) known[p.y * W + p.x] = 1;
     this.stats.bossKills = (this.stats.bossKills || 0) + 1;
     if (this.cleared) {
       // 制覇後の再戦
