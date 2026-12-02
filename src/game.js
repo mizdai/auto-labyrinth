@@ -21,7 +21,37 @@ export const COMPOSITIONS = {
   magic:   { name: '呪文重視', slots: [['fighter', null, 'G'], ['fighter', null, 'G'], ['priest', null, 'G'], ['mage', null, 'G'], ['mage', null, 'G'], ['bishop', null, 'G']] },
 };
 
-export const DEFAULT_SETTINGS = { policy: 'normal', spellUse: 'normal', chest: 'auto', composition: 'good', speed: 2 };
+export const DEFAULT_SETTINGS = { policy: 'normal', spellUse: 'normal', chest: 'auto', composition: 'good', speed: 2, friendly: 'auto', alignPolicy: 'auto' };
+
+// キャラ加入時の性格方針
+export const ALIGN_POLICIES = {
+  auto: { name: 'おまかせ（パーティに合わせる）' },
+  G: { name: '善のみ', w: { G: 1, N: 0, E: 0 } },
+  Gish: { name: '善寄り', w: { G: 0.7, N: 0.15, E: 0.15 } },
+  Eish: { name: '悪寄り', w: { G: 0.15, N: 0.15, E: 0.7 } },
+  E: { name: '悪のみ', w: { G: 0, N: 0, E: 1 } },
+  random: { name: 'ランダム', w: { G: 1 / 3, N: 1 / 3, E: 1 / 3 } },
+};
+// 性格方針で新人の性格を決める（おまかせなら null）。職業の条件でなれない性格なら、なれる性格の中から中立を優先
+export function policyAlign(cls, key) {
+  const P = ALIGN_POLICIES[key];
+  if (!P || !P.w) return null;
+  const allowed = CLASSES[cls].align;
+  let r = R.next(), want = 'G';
+  for (const a of ['G', 'N', 'E']) { r -= P.w[a]; if (r < 0) { want = a; break; } }
+  if (allowed.includes(want)) return want;
+  if (allowed.includes('N')) return 'N';
+  // 方針で選べる性格（重みのある性格）で就けない職業（「善のみ」の忍者など）は、なれないことを示す
+  return allowed.split('').some(a => P.w[a] > 0) ? allowed.split('').find(a => P.w[a] > 0) : 'X';
+}
+// 性格方針に合わせて、雇う職業と性格を決める。方針の性格では就けない職業なら、代わりの職業（戦士など）にする
+function recruitPlan(cls, fb, key) {
+  const a = policyAlign(cls, key);
+  if (a === 'X' && fb) return { cls: fb, align: policyAlign(fb, key) };
+  return { cls, align: a === 'X' ? null : a };
+}
+// 友好的な相手への対応
+export const FRIENDLY_POLICIES = { auto: 'おまかせ', fight: '襲いかかる', leave: '立ち去る', random: 'ランダム' };
 
 export class Game {
   constructor() {
@@ -49,8 +79,10 @@ export class Game {
     g.settings = { ...DEFAULT_SETTINGS, ...settings };
     const comp = COMPOSITIONS[g.settings.composition] || COMPOSITIONS.good;
     const used = new Set();
-    for (const [cls, fb, al] of comp.slots) {
-      const c = createCharacter(cls, { align: al, fallback: fb, used });
+    for (const [cls0, fb, al] of comp.slots) {
+      const plan = recruitPlan(cls0, fb, g.settings.alignPolicy);
+      const cls = plan.cls;
+      const c = createCharacter(cls, { align: plan.align || al, fallback: cls === fb ? null : fb, used });
       used.add(c.name);
       g.party.push(c);
       g.gold += R.range(100, 200);
@@ -90,7 +122,8 @@ export class Game {
       seed: d.seed, party: d.party, reserve: d.reserve || [], gold: d.gold, bag: d.bag, stock: d.stock || {},
       location: d.location, floor: d.floor, x: d.x, y: d.y, dir: d.dir, lairsCleared: d.lairsCleared || [], lairsFled: d.lairsFled || [],
       deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, victoryPending: !!d.victoryPending, tripTarget: d.tripTarget || null, cycleFloor: d.cycleFloor || 0, mode: d.mode || 'explore', cleared: !!d.cleared,
-      settings: { ...DEFAULT_SETTINGS, ...d.settings }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
+      // 宝箱と呪文の使い方は設定からなくした（固定）
+      settings: { ...DEFAULT_SETTINGS, ...d.settings, chest: 'auto', spellUse: 'normal' }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
     });
     if (d.mapVersion === MAP_VERSION) {
       for (const [f, s] of Object.entries(d.known || {})) g.known[f] = Uint8Array.from(s.split('').map(Number));
@@ -255,8 +288,11 @@ export class Game {
       // 別の性格なら上位職に手が届く新人だけ、その性格にする（recruitAlign）
       const nG = this.party.filter(p => p.align === 'G').length, nE = this.party.filter(p => p.align === 'E').length;
       const pref = nG > nE ? 'G' : nE > nG ? 'E' : al;
-      const c = createCharacter(cls, { align: CLASSES[cls].align.includes(pref) ? pref : al, fallback: fb, used, tries: 60 });
-      c.align = recruitAlign(c, pref);
+      // 性格方針が「おまかせ」以外なら、その方針で決める
+      const plan = recruitPlan(cls, fb, this.settings.alignPolicy);
+      const byPolicy = plan.align;
+      const c = createCharacter(plan.cls, { align: byPolicy || (CLASSES[plan.cls].align.includes(pref) ? pref : al), fallback: plan.cls === fb ? null : fb, used, tries: 60 });
+      if (!byPolicy) c.align = recruitAlign(c, pref);
       used.add(c.name);
       // 新人は支度金を持ってくる
       this.gold += R.range(100, 200);

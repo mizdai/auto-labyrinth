@@ -448,6 +448,11 @@ export function friendlyChoice(game, group) {
   const cond = partyCondition(game);
   if (game.mode === 'return' || cond.hp < 0.6 || cond.bad) return 'leave';
   if (group.mon.lv > partyLevel(game)) return 'leave';
+  // 設定で対応を決めていれば、それに従う（目標の職業のための性格変更より優先）
+  const fp = game.settings.friendly || 'auto';
+  if (fp === 'fight') return 'fight';
+  if (fp === 'leave') return 'leave';
+  if (fp === 'random') return R.chance(0.5) ? 'fight' : 'leave';
   // 目標の職業のために性格を変えたい仲間がいれば、その方向に決める（善にしたい仲間と悪にしたい仲間が両方いれば、いつもどおり）
   const wantE = al.some(c => goalWantsAlign(c, 'E')), wantG = al.some(c => goalWantsAlign(c, 'G'));
   if (wantE && !wantG) return 'fight';

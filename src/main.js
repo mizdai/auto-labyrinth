@@ -1,5 +1,5 @@
 // 画面・入力・メインループ
-import { Game, SAVE_KEY, COMPOSITIONS } from './game.js';
+import { Game, SAVE_KEY, COMPOSITIONS, ALIGN_POLICIES, FRIENDLY_POLICIES } from './game.js';
 import { POLICIES, SPELL_USE, partyLevel, targetFloor, goalOf, goalReachable } from './ai.js';
 import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest } from './render.js';
 import { MONSTERS } from './monsters.js';
@@ -223,12 +223,12 @@ function openSettings() {
   openModal(`<h2>方針の設定</h2>
   <label>探索方針（撤退の早さ・挑む階の深さ）</label>
   <select id="sPolicy">${options(POLICIES, s.policy)}</select>
-  <label>呪文の使い方</label>
-  <select id="sSpell">${options(SPELL_USE, s.spellUse)}</select>
   <label>行き先</label>
   <select id="sDest">${destOptions(s.dest || 'auto')}</select>
-  <label>宝箱</label>
-  <select id="sChest">${options({ auto: '罠を調べられるときだけ開ける', always: '常に開ける', never: '開けない' }, s.chest)}</select>
+  <label>友好的な相手への対応</label>
+  <select id="sFriendly">${options(FRIENDLY_POLICIES, s.friendly || 'auto')}</select>
+  <label>キャラ加入時の性格方針</label>
+  <select id="sAlign">${options(ALIGN_POLICIES, s.alignPolicy || 'auto')}</select>
   <label>パーティ構成（新しい冒険・欠員補充に使用）</label>
   <select id="sComp">${options(COMPOSITIONS, s.composition)}</select>
   <button id="sClose">閉じる</button>
@@ -236,7 +236,7 @@ function openSettings() {
   <p class="note">現在の冒険を破棄し、上の構成で新しいパーティを作ります。</p>
   <button id="sNew" class="danger">新しい冒険を始める</button>`);
   const bind = (id, key) => { $(id).onchange = (e) => { game.settings[key] = e.target.value; save(); }; };
-  bind('#sDest', 'dest'); bind('#sPolicy', 'policy'); bind('#sSpell', 'spellUse'); bind('#sChest', 'chest'); bind('#sComp', 'composition');
+  bind('#sDest', 'dest'); bind('#sPolicy', 'policy'); bind('#sFriendly', 'friendly'); bind('#sAlign', 'alignPolicy'); bind('#sComp', 'composition');
   $('#sClose').onclick = closeModal;
   $('#sNew').onclick = () => {
     if (!confirm('本当に最初からやり直しますか？（今の冒険は消えます）')) return;
