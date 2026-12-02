@@ -1235,8 +1235,50 @@ function finishOpen(F, rng, floor, up, rooms, sealedFront, extraRange, needShort
   }
 
   F.rooms = rooms;
+  addOneWayDoors(F, rng, floor, up);
   decorate(F, rng, floor, up, rooms, null, startRoom);
   return F;
+}
+
+// 一方通行の扉：地下2階以降、扉のうち1〜3か所を一方通行にする。
+// どの区画にも上り階段から行けて、どの区画からも上り階段へ戻れる（行ったきりで戻れない場所を作らない）向きだけを選ぶ
+function addOneWayDoors(F, rng, floor, up) {
+  if (floor < 2) return;
+  const want = rng.range(1, 3);
+  const idx = (x, y) => y * W + x;
+  const total = F.openCells().length;
+  const reachAll = (reverse) => {
+    const seen = new Uint8Array(W * H);
+    const q = [[up.x, up.y]]; seen[idx(up.x, up.y)] = 1; let n = 1;
+    while (q.length) {
+      const [x, y] = q.pop();
+      for (let d = 0; d < 4; d++) {
+        const nx = x + DX[d], ny = y + DY[d];
+        if (!F.inside(nx, ny) || seen[idx(nx, ny)]) continue;
+        // 逆向き：となりの区画からこちらへ来られるか
+        if (reverse ? !F.passable(nx, ny, (d + 2) % 4) : !F.passable(x, y, d)) continue;
+        seen[idx(nx, ny)] = 1; n++; q.push([nx, ny]);
+      }
+    }
+    return n === total;
+  };
+  const near = (x, y) => [[x, y], ...[0, 1, 2, 3].map(d => [x + DX[d], y + DY[d]])].some(([a, b]) => F.inside(a, b) && ['elevator', 'up', 'down', 'boss'].includes(F.cell(a, b).type));
+  const cands = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (const d of [1, 2]) {
+    if (F.wall(x, y, d) !== DOOR || near(x, y) || near(x + DX[d], y + DY[d])) continue;
+    cands.push([x, y, d]);
+  }
+  rng.shuffle(cands);
+  let made = 0;
+  for (const [x, y, d] of cands) {
+    if (made >= want) break;
+    for (const dir of rng.shuffle([d, (d + 2) % 4])) {
+      const [sx, sy] = dir === d ? [x, y] : [x + DX[d], y + DY[d]];
+      F.setOneWay(sx, sy, dir);
+      if (reachAll(false) && reachAll(true)) { made++; break; }
+      F.setWall(x, y, d, DOOR);
+    }
+  }
 }
 
 // 玄室・罠・暗闇を置く（どの生成方式でも共通）。startRoom は上り階段のある部屋（なければ -1）
