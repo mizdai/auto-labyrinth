@@ -995,7 +995,9 @@ export class Game {
     const weights = [3, 2, 2, 1.5, 1 + floor * 0.2, 1 + floor * 0.15, floor >= 3 ? 1 : 0, floor >= 4 ? 0.8 : 0, floor >= 2 ? 1 : 0];
     let ti = 0; { let tot = weights.reduce((a, b) => a + b, 0), r = R.next() * tot; for (let i = 0; i < traps.length; i++) { r -= weights[i]; if (r < 0) { ti = i; break; } } }
     const trap = traps[ti];
-    const thief = this.party.find(c => canAct(c) && (c.cls === 'thief' || c.cls === 'ninja'));
+    // 罠を外す腕前（盗賊・忍者。忍者は盗賊の85%）。罠を扱うのは、動ける盗賊・忍者のうち、外す成功率がいちばん高い仲間
+    const disarmSkill = (c) => Math.min(0.95, 0.55 + c.level * 0.04 - floor * 0.03 + (c.stats.agi - 10) * 0.02) * (c.cls === 'ninja' ? 0.85 : 1);
+    const thief = this.party.filter(c => canAct(c) && (c.cls === 'thief' || c.cls === 'ninja')).sort((a, b) => disarmSkill(b) - disarmSkill(a))[0];
     const detector = this.party.find(c => canCast(c, SPELL_BY_ID.minuki));
     const actor = thief || this.party.find(canAct);
 
@@ -1026,9 +1028,7 @@ export class Game {
       yield 1;
       triggered = trap !== 'なし';
     } else {
-      const skill = thief
-        ? Math.min(0.95, 0.55 + thief.level * 0.04 - floor * 0.03 + (thief.stats.agi - 10) * 0.02) * (thief.cls === 'ninja' ? 0.85 : 1)
-        : 0.2;
+      const skill = thief ? disarmSkill(thief) : 0.2;
       let done = false;
       for (let attempt = 0; attempt < 3 && !done && !triggered; attempt++) {
         this.log(`${actor.name}が罠を外そうとした。`);
