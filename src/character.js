@@ -219,6 +219,29 @@ export function charValue(c) {
   v += Math.max(0, c.maxhp - expected) / perLv * 0.7;
   return v;
 }
+// 役割の点数（0〜1）：今そのキャラが実際にできること。レベルは見ない（補充したばかりの新人も同じ点数）
+//  直接戦闘：前衛向きの職業は1、僧侶は0.5
+//  攻撃呪文：魔術の攻撃呪文を使えれば1（まだ覚えていなければ0。侍などが覚えるまでは呪文職の代わりにならない）
+//  回復呪文：僧侶の回復呪文を使えれば1（同上）
+//  罠解除：盗賊・忍者は1
+export const ROLES = ['melee', 'attack', 'heal', 'trap'];
+export const ROLE_NAMES = { melee: '直接戦闘', attack: '攻撃呪文', heal: '回復呪文', trap: '罠解除' };
+export function roleScores(c) {
+  const can = (pred) => SPELLS.some(s => pred(s) && knowsSpell(c, s));
+  const attack = can(s => s.school === 'mage' && s.effect === 'damage') ? 1 : 0;
+  const heal = can(s => s.school === 'priest' && s.effect === 'heal') ? 1 : 0;
+  const melee = ['fighter', 'samurai', 'lord', 'ninja'].includes(c.cls) ? 1 : c.cls === 'priest' ? 0.5 : 0;
+  const trap = c.cls === 'thief' || c.cls === 'ninja' ? 1 : 0;
+  return { melee, attack, heal, trap };
+}
+// 仲間たちの役割の合計
+export function roleTotals(list) {
+  const t = { melee: 0, attack: 0, heal: 0, trap: 0 };
+  for (const c of list) { const r = roleScores(c); for (const k of ROLES) t[k] += r[k]; }
+  return t;
+}
+// 職業のLv1の新人の役割の点数（補充で雇う職業を選ぶとき・編成方針の目標を作るときに使う）
+export const classRoleScores = (cls) => roleScores({ cls, level: 1, learned: [] });
 export const knowsSpell = (c, sp) => classSlots(c)[sp.school][sp.lv - 1] > 0 || !!(c.learned && c.learned.includes(sp.id));
 export function restoreMP(c) { const m = maxSlots(c); c.mp = { mage: [...m.mage], priest: [...m.priest] }; }
 export function knownSpells(c) {

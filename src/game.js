@@ -5,6 +5,7 @@ import { ITEMS, SLOTS, SHOP_BASE, itemName } from './items.js';
 import {
   createCharacter, isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
   canCast, roleOf, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
+  ROLES, roleTotals, classRoleScores,
 } from './character.js';
 import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, THEMES, OPEN } from './dungeon.js';
 import { battle, makeEncounter, bossEncounter, damageChar, damageParty } from './combat.js';
@@ -20,6 +21,15 @@ export const COMPOSITIONS = {
   warrior: { name: '戦士重視', slots: [['samurai', 'fighter', 'G'], ['fighter', null, 'G'], ['lord', 'fighter', 'G'], ['priest', null, 'G'], ['thief', null, 'N'], ['mage', null, 'G']] },
   magic:   { name: '呪文重視', slots: [['fighter', null, 'G'], ['fighter', null, 'G'], ['priest', null, 'G'], ['mage', null, 'G'], ['mage', null, 'G'], ['bishop', null, 'G']] },
 };
+
+// 枠の役割：上級職の枠（侍・君主・忍者、代わりの職業つき）は、作れずに代わりの職業になることが多いので、代わりの職業の役割で数える
+const slotRoles = ([cls, fb]) => classRoleScores(fb || cls);
+// 編成方針の目標：構成の6人（Lv1の新人として）の役割の合計
+export function compTargets(comp) {
+  const t = { melee: 0, attack: 0, heal: 0, trap: 0 };
+  for (const sl of comp.slots) { const r = slotRoles(sl); for (const k of ROLES) t[k] += r[k]; }
+  return t;
+}
 
 export const DEFAULT_SETTINGS = { policy: 'normal', spellUse: 'normal', chest: 'auto', composition: 'good', speed: 2, friendly: 'auto', alignPolicy: 'auto' };
 
@@ -237,6 +247,12 @@ export class Game {
       const trapper = (x) => x.cls === 'thief' || x.cls === 'ninja';
       const lastTrapper = (p) => trapper(p) && !trapper(r) && this.party.filter(trapper).length === 1;
       const weaker = this.party.filter(p => !retraining(p) && !lastTrapper(p) && charValue(p) < charValue(r) - 1 && (p.cls === r.cls || (roleOf(p) === roleOf(r) && (p.cls === 'thief') === (r.cls === 'thief')))).sort((a, b) => (a.cls === r.cls ? -1 : 0) - (b.cls === r.cls ? -1 : 0) || charValue(a) - charValue(b))[0];
+      // 編成方針の役割を崩す入れ替えはしない（どの役割も、目標を下回る分が入れ替え前より増えないこと）
+      if (weaker) {
+        const target = compTargets(COMPOSITIONS[this.settings.composition] || COMPOSITIONS.good);
+        const before = roleTotals(this.party), after = roleTotals(this.party.map(p => p === weaker ? r : p));
+        if (ROLES.some(k => Math.max(0, target[k] - after[k]) > Math.max(0, target[k] - before[k]) + 1e-9)) continue;
+      }
       if (weaker) {
         this.party[this.party.indexOf(weaker)] = r;
         this.reserve.splice(this.reserve.indexOf(r), 1);
@@ -267,8 +283,11 @@ export class Game {
     }
     const used = new Set([...this.party, ...this.reserve].map(c => c.name));
     while (this.party.length < 6) {
-      // 足りない役割を補充：今の仲間を構成の枠に当てはめ、空いた枠の職業を加える。
-      // 枠の職業 → 代わりの職業（例：忍者の枠の戦士）→ 同じ役割（転職した仲間など）の順に当てはめる
+      // 足りない役割を補充：編成方針の目標（構成の6人の役割の合計）と今の仲間の合計を比べ、
+      // 足りない役割をいちばん埋められる職業を、構成の枠から選んで雇う（同点なら構成の枠の順）
+      const target = compTargets(comp), have = roleTotals(this.party);
+      const deficit = Object.fromEntries(ROLES.map(k => [k, Math.max(0, target[k] - have[k])]));
+      // 同点（役割がもう足りているときなど）は、今の仲間で埋まっていない枠を優先する（同じ職業・代わりの職業で当てはめる）
       const pool = [...this.party];
       const filled = comp.slots.map(() => false);
       const take = (test) => comp.slots.forEach((sl, i) => {
@@ -276,13 +295,18 @@ export class Game {
         const j = pool.findIndex(p => test(p, sl));
         if (j >= 0) { pool.splice(j, 1); filled[i] = true; }
       });
-      // 盗賊の枠は、罠を外せる仲間（盗賊・忍者）でしか埋まらない（魔術師や司教が余っていても盗賊を補充する）。
-      // 逆に、盗賊が呪文職の枠を埋めることもない
       take((p, [c]) => p.cls === c);
       take((p, [, fb]) => !!fb && p.cls === fb);
       take((p, [c]) => c === 'thief' && p.cls === 'ninja');
       take((p, [c]) => c !== 'thief' && p.cls !== 'thief' && roleOf(p) === roleOf({ cls: c }));
-      const slot = comp.slots[filled.indexOf(false)] || comp.slots[this.party.length];
+      // 基本は空いている枠の職業。ただし、役割が目標を下回っていて、空いている枠ではそれを埋められないなら、
+      // 足りない役割をいちばん埋められる枠を選ぶ
+      let slot = comp.slots[filled.indexOf(false)] || comp.slots[0], best = -1;
+      comp.slots.forEach((sl, i) => {
+        const r = slotRoles(sl);
+        const v = ROLES.reduce((t, k) => t + Math.min(r[k], deficit[k]), 0) * 10 + (filled[i] ? 0 : 1);
+        if (v > best + 1e-9) { best = v; slot = sl; }
+      });
       const [cls, fb, al] = slot;
       // 新人の性格：善悪混合のパーティも組める。基本は今の仲間で多いほうの性格（同数なら構成の性格）に合わせ、
       // 別の性格なら上位職に手が届く新人だけ、その性格にする（recruitAlign）
