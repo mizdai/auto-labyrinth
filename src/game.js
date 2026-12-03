@@ -705,13 +705,13 @@ export class Game {
       } else if (cell.type === 'alarm') {
         this.log('警報の罠だ！ 魔物が集まってきた。', 'bad');
         yield 1;
-        res = yield* battle(this, makeEncounter(this.floor));
+        res = yield* battle(this, makeEncounter(this.floor, { seed: this.seed }));
       } else if (enteredLair !== null && !this.lairsCleared.includes(enteredLair)) {
         // 一度逃げた玄室に再び入るのは避けられない場合だけ。今度は退かずに全力で戦う
         const forced = fromOutside && this.lairsFled.includes(enteredLair);
         this.log(forced ? '避けられない玄室だ。覚悟を決めて踏み込んだ。' : '玄室に入った。', 'sys');
         yield 1;
-        res = yield* battle(this, makeEncounter(this.floor, { lair: true }), { lair: true, noRun: forced });
+        res = yield* battle(this, makeEncounter(this.floor, { lair: true, seed: this.seed }), { lair: true, noRun: forced });
         if (res.result === 'win' || res.result === 'peace') this.lairsCleared.push(enteredLair);
         if (res.result === 'fled' && !this.lairsFled.includes(enteredLair)) {
           this.lairsFled.push(enteredLair);
@@ -725,7 +725,7 @@ export class Game {
         res = yield* battle(this, bossEncounter(), { boss: true });
         if (res.result === 'win' && res.bossKilled) yield* this.victory();
       } else if (sinceBattle > 2 && R.chance(this.encounterRate(cell))) {
-        res = yield* battle(this, makeEncounter(this.floor));
+        res = yield* battle(this, makeEncounter(this.floor, { seed: this.seed }));
       }
       sinceBattle++;
       if (res) {
@@ -1098,7 +1098,7 @@ export class Game {
         case 'しびれ針': opener.status = 'paralyzed'; this.log(`${opener.name}は麻痺した。`, 'bad'); break;
         case 'テレポーター': { const p = R.pick(this.F.openCells()); this.x = p.x; this.y = p.y; } this.knownMap()[this.y * W + this.x] = 1; this.log('どこかへ飛ばされた！', 'bad'); yield 1; return;
         case '術者殺し': for (const c of all) if ((maxSlots(c).mage[0] || maxSlots(c).priest[0]) && !R.chance(c.stats.luk * 0.03)) { c.status = 'paralyzed'; this.log(`${c.name}は麻痺した。`, 'bad'); } break;
-        case '警報': { yield 1; const res = yield* battle(this, makeEncounter(floor)); if (res.result === 'wipe') { yield* this.wipe(); return; } break; }
+        case '警報': { yield 1; const res = yield* battle(this, makeEncounter(floor, { seed: this.seed })); if (res.result === 'wipe') { yield* this.wipe(); return; } break; }
       }
       yield 1;
     }

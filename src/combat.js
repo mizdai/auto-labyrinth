@@ -15,7 +15,7 @@ const FRIENDLY_TYPES = ['human', 'humanoid', 'caster'];
 const FRIENDLY_CHANCE = 0.2;
 
 export function makeEncounter(floor, opts = {}) {
-  const pool = monstersForFloor(floor);
+  const pool = monstersForFloor(floor, opts.seed);
   let nGroups = 1;
   if (R.chance(floor <= 2 ? 0.08 : 0.15 + floor * 0.04)) nGroups++;
   if (floor >= 3 && R.chance(floor * 0.03)) nGroups++;
