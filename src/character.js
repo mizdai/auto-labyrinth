@@ -219,29 +219,65 @@ export function charValue(c) {
   v += Math.max(0, c.maxhp - expected) / perLv * 0.7;
   return v;
 }
-// 役割の点数（0〜1）：今そのキャラが実際にできること。レベルは見ない（補充したばかりの新人も同じ点数）
-//  直接戦闘：前衛向きの職業は1、僧侶は0.5
-//  攻撃呪文：魔術の攻撃呪文を使えれば1（まだ覚えていなければ0。侍などが覚えるまでは呪文職の代わりにならない）
-//  回復呪文：僧侶の回復呪文を使えれば1（同上）
-//  罠解除：盗賊・忍者は1
-export const ROLES = ['melee', 'attack', 'heal', 'trap'];
-export const ROLE_NAMES = { melee: '直接戦闘', attack: '攻撃呪文', heal: '回復呪文', trap: '罠解除' };
-export function roleScores(c) {
-  const can = (pred) => SPELLS.some(s => pred(s) && knowsSpell(c, s));
-  const attack = can(s => s.school === 'mage' && s.effect === 'damage') ? 1 : 0;
-  const heal = can(s => s.school === 'priest' && s.effect === 'heal') ? 1 : 0;
-  const melee = ['fighter', 'samurai', 'lord', 'ninja'].includes(c.cls) ? 1 : c.cls === 'priest' ? 0.5 : 0;
-  const trap = c.cls === 'thief' || c.cls === 'ninja' ? 1 : 0;
-  return { melee, attack, heal, trap };
+// ---- 編成の系統（戦士系・僧侶系・魔術師系・盗賊系） ----
+// 1人は1人分として数え、何役も兼ねる仲間はその1人分を分け合う。
+//  戦士・侍・君主は戦士系1、忍者は戦士系0.5＋盗賊系0.5、司教は僧侶系0.5＋魔術師系0.5。
+//  転職前に覚えた呪文で、今の職業にない役割も担える仲間（元僧侶の魔術師など）は、その分も入れて1人分を分ける
+export const KINDS = ['W', 'P', 'M', 'T'];
+export const KIND_NAMES = { W: '戦士系', P: '僧侶系', M: '魔術師系', T: '盗賊系' };
+const CLASS_KIND = {
+  fighter: { W: 1 }, samurai: { W: 1 }, lord: { W: 1 }, ninja: { W: 0.5, T: 0.5 },
+  priest: { P: 1 }, mage: { M: 1 }, bishop: { P: 0.5, M: 0.5 }, thief: { T: 1 },
+};
+export function headcount(c) {
+  const v = { W: 0, P: 0, M: 0, T: 0, ...CLASS_KIND[c.cls] };
+  const learned = (c.learned || []).map(id => SPELL_BY_ID[id]).filter(Boolean);
+  if (!v.P && learned.some(s => s.school === 'priest' && s.effect === 'heal')) v.P = 1;
+  if (!v.M && learned.some(s => s.school === 'mage' && s.effect === 'damage')) v.M = 1;
+  const sum = KINDS.reduce((t, k) => t + v[k], 0);
+  for (const k of KINDS) v[k] /= sum;
+  return v;
 }
-// 仲間たちの役割の合計
-export function roleTotals(list) {
-  const t = { melee: 0, attack: 0, heal: 0, trap: 0 };
-  for (const c of list) { const r = roleScores(c); for (const k of ROLES) t[k] += r[k]; }
+export function headcountTotals(list) {
+  const t = { W: 0, P: 0, M: 0, T: 0 };
+  for (const c of list) { const v = headcount(c); for (const k of KINDS) t[k] += v[k]; }
   return t;
 }
-// 職業のLv1の新人の役割の点数（補充で雇う職業を選ぶとき・編成方針の目標を作るときに使う）
-export const classRoleScores = (cls) => roleScores({ cls, level: 1, learned: [] });
+// 系統ごとの職業の候補（上から順に、なれるいちばん上の職業）。B は司教（僧侶系0.5＋魔術師系0.5）
+const KIND_CLASSES = { W: ['ninja', 'lord', 'samurai', 'fighter'], T: ['ninja', 'thief'], P: ['priest'], M: ['mage'], B: ['bishop', 'priest'] };
+const KIND_RACE = { W: 'fighter', T: 'thief', P: 'priest', M: 'mage', B: 'bishop' };
+// 系統で新人を作る。ボーナスは10回振って最良を使い、能力値と性格でなれる職業のうち、候補のいちばん上に就く。
+// alignOf(cls)：その職業に就くときの性格（就けない性格方針なら null）
+export function createRecruit(kind, alignOf, used = new Set()) {
+  const race = pickRace(KIND_RACE[kind]);
+  let bonus = 0;
+  for (let i = 0; i < 10; i++) bonus = Math.max(bonus, rollBonus());
+  let cls = null, stats = null, align = null;
+  for (const k of KIND_CLASSES[kind]) {
+    const a = alignOf(k);
+    if (!a) continue;
+    const st = allocate(race, k, bonus, a);
+    if (st) { cls = k; stats = st; align = a; break; }
+  }
+  if (!cls) {   // どの候補にもなれない（性格方針と合わないなど）：候補の最後の職業で作る
+    cls = KIND_CLASSES[kind][KIND_CLASSES[kind].length - 1];
+    align = alignOf(cls) || alignFor(cls, null);
+    stats = allocate(race, cls, Math.max(bonus, 40), align) || { ...RACES[race].base };
+  }
+  const c = CLASSES[cls];
+  const ch = {
+    id: nextId++, name: randomName(used), race, cls, align,
+    level: 1, exp: 0, stats, age: START_AGE + R.int(4), weeks: 0,
+    hp: 0, maxhp: 0, status: 'ok', poison: false,
+    equip: { weapon: null, armor: null, shield: null, helm: null, gloves: null, acc: null },
+    mp: { mage: [0, 0, 0, 0, 0, 0, 0], priest: [0, 0, 0, 0, 0, 0, 0] },
+    kills: 0,
+  };
+  ch.maxhp = Math.max(3, c.hd + R.int(Math.ceil(c.hd * 0.5)) + vitBonus(ch));
+  ch.hp = ch.maxhp;
+  restoreMP(ch);
+  return ch;
+}
 export const knowsSpell = (c, sp) => classSlots(c)[sp.school][sp.lv - 1] > 0 || !!(c.learned && c.learned.includes(sp.id));
 export function restoreMP(c) { const m = maxSlots(c); c.mp = { mage: [...m.mage], priest: [...m.priest] }; }
 export function knownSpells(c) {

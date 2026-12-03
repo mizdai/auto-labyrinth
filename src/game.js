@@ -3,9 +3,9 @@ import { R } from './rng.js';
 import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES } from './data.js';
 import { ITEMS, SLOTS, SHOP_BASE, itemName } from './items.js';
 import {
-  createCharacter, isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
+  isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
   canCast, roleOf, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
-  ROLES, roleTotals, classRoleScores,
+  KINDS, headcountTotals, createRecruit,
 } from './character.js';
 import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, THEMES, OPEN } from './dungeon.js';
 import { battle, makeEncounter, bossEncounter, damageChar, damageParty } from './combat.js';
@@ -15,23 +15,19 @@ import {
 
 export const SAVE_KEY = 'autoLabyrinth.save.v1';
 
-export const COMPOSITIONS = {
-  good:    { name: '善のパーティ（標準）', slots: [['samurai', 'fighter', 'G'], ['fighter', null, 'G'], ['priest', null, 'G'], ['thief', null, 'N'], ['mage', null, 'G'], ['bishop', null, 'G']] },
-  evil:    { name: '悪のパーティ（忍者狙い）', slots: [['ninja', 'fighter', 'E'], ['fighter', null, 'E'], ['priest', null, 'E'], ['thief', null, 'E'], ['mage', null, 'E'], ['bishop', null, 'E']] },
-  warrior: { name: '戦士重視', slots: [['samurai', 'fighter', 'G'], ['fighter', null, 'G'], ['lord', 'fighter', 'G'], ['priest', null, 'G'], ['thief', null, 'N'], ['mage', null, 'G']] },
-  magic:   { name: '呪文重視', slots: [['fighter', null, 'G'], ['fighter', null, 'G'], ['priest', null, 'G'], ['mage', null, 'G'], ['mage', null, 'G'], ['bishop', null, 'G']] },
+// 編成方針：系統ごとに何人ほしいか（戦士系 W・僧侶系 P・魔術師系 M・盗賊系 T。司教は僧侶系と魔術師系に0.5ずつ）。
+// slots は新しい冒険の最初の6人の系統（B は司教）
+export const FORMATIONS = {
+  standard: { name: '標準', slots: ['W', 'W', 'P', 'T', 'M', 'B'], target: { W: 2, P: 1.5, M: 1.5, T: 1 } },
+  melee:    { name: '直接戦闘重視', slots: ['W', 'W', 'W', 'P', 'T', 'M'], target: { W: 3, P: 1, M: 1, T: 1 } },
+  heal:     { name: '回復呪文重視', slots: ['W', 'W', 'P', 'P', 'T', 'M'], target: { W: 2, P: 2, M: 1, T: 1 } },
+  attack:   { name: '攻撃呪文重視', slots: ['W', 'W', 'P', 'T', 'M', 'M'], target: { W: 2, P: 1, M: 2, T: 1 } },
 };
+// 前の「パーティ構成」の設定からの読み替え
+const OLD_COMPOSITION = { good: 'standard', evil: 'standard', warrior: 'melee', magic: 'attack' };
+export const formationOf = (settings) => FORMATIONS[OLD_COMPOSITION[settings.composition] || settings.composition] || FORMATIONS.standard;
 
-// 枠の役割：上級職の枠（侍・君主・忍者、代わりの職業つき）は、作れずに代わりの職業になることが多いので、代わりの職業の役割で数える
-const slotRoles = ([cls, fb]) => classRoleScores(fb || cls);
-// 編成方針の目標：構成の6人（Lv1の新人として）の役割の合計
-export function compTargets(comp) {
-  const t = { melee: 0, attack: 0, heal: 0, trap: 0 };
-  for (const sl of comp.slots) { const r = slotRoles(sl); for (const k of ROLES) t[k] += r[k]; }
-  return t;
-}
-
-export const DEFAULT_SETTINGS = { policy: 'normal', spellUse: 'normal', chest: 'auto', composition: 'good', speed: 2, friendly: 'auto', alignPolicy: 'auto' };
+export const DEFAULT_SETTINGS = { policy: 'normal', spellUse: 'normal', chest: 'auto', composition: 'standard', speed: 2, friendly: 'auto', alignPolicy: 'auto' };
 
 // キャラ加入時の性格方針
 export const ALIGN_POLICIES = {
@@ -54,11 +50,26 @@ export function policyAlign(cls, key) {
   // 方針で選べる性格（重みのある性格）で就けない職業（「善のみ」の忍者など）は、なれないことを示す
   return allowed.split('').some(a => P.w[a] > 0) ? allowed.split('').find(a => P.w[a] > 0) : 'X';
 }
-// 性格方針に合わせて、雇う職業と性格を決める。方針の性格では就けない職業なら、代わりの職業（戦士など）にする
-function recruitPlan(cls, fb, key) {
-  const a = policyAlign(cls, key);
-  if (a === 'X' && fb) return { cls: fb, align: policyAlign(fb, key) };
-  return { cls, align: a === 'X' ? null : a };
+// 新人がその職業に就くときの性格を返す関数を作る（就けなければ null）。
+//  性格方針がおまかせ：pref（パーティで多い性格）。その職業になれなければ中立、それもだめなら就けない
+//  それ以外：方針で性格を1つ決め（全部の職業で同じ）、その職業になれなければ中立、方針で選べる別の性格、それもだめなら就けない
+function recruitAlignOf(key, pref) {
+  const P = ALIGN_POLICIES[key];
+  let want = pref;
+  if (P && P.w) { let r = R.next(); want = 'G'; for (const a of ['G', 'N', 'E']) { r -= P.w[a]; if (r < 0) { want = a; break; } } }
+  return (cls) => {
+    const allowed = CLASSES[cls].align;
+    if (allowed.includes(want)) return want;
+    if (allowed.includes('N')) return 'N';
+    if (P && P.w) { const alt = allowed.split('').find(a => P.w[a] > 0); return alt || null; }
+    return null;
+  };
+}
+// 系統ごとの不足から、次に雇う系統を決める（司教 B は、僧侶系と魔術師系がどちらも0.5以上1未満足りないとき）
+function nextKind(target, have) {
+  const d = Object.fromEntries(KINDS.map(k => [k, target[k] - have[k]]));
+  if (d.P >= 0.5 && d.M >= 0.5 && d.P < 1 && d.M < 1) return 'B';
+  return KINDS.reduce((best, k) => d[k] > d[best] + 1e-9 ? k : best, KINDS[0]);
 }
 // 友好的な相手への対応
 export const FRIENDLY_POLICIES = { auto: 'おまかせ', fight: '襲いかかる', leave: '立ち去る', random: 'ランダム' };
@@ -87,12 +98,11 @@ export class Game {
   static newGame(settings = {}) {
     const g = new Game();
     g.settings = { ...DEFAULT_SETTINGS, ...settings };
-    const comp = COMPOSITIONS[g.settings.composition] || COMPOSITIONS.good;
+    const form = formationOf(g.settings);
     const used = new Set();
-    for (const [cls0, fb, al] of comp.slots) {
-      const plan = recruitPlan(cls0, fb, g.settings.alignPolicy);
-      const cls = plan.cls;
-      const c = createCharacter(cls, { align: plan.align || al, fallback: cls === fb ? null : fb, used });
+    for (const kind of form.slots) {
+      const nG = g.party.filter(p => p.align === 'G').length, nE = g.party.filter(p => p.align === 'E').length;
+      const c = createRecruit(kind, recruitAlignOf(g.settings.alignPolicy, nE > nG ? 'E' : 'G'), used);
       used.add(c.name);
       g.party.push(c);
       g.gold += R.range(100, 200);
@@ -249,9 +259,9 @@ export class Game {
       const weaker = this.party.filter(p => !retraining(p) && !lastTrapper(p) && charValue(p) < charValue(r) - 1 && (p.cls === r.cls || (roleOf(p) === roleOf(r) && (p.cls === 'thief') === (r.cls === 'thief')))).sort((a, b) => (a.cls === r.cls ? -1 : 0) - (b.cls === r.cls ? -1 : 0) || charValue(a) - charValue(b))[0];
       // 編成方針の役割を崩す入れ替えはしない（どの役割も、目標を下回る分が入れ替え前より増えないこと）
       if (weaker) {
-        const target = compTargets(COMPOSITIONS[this.settings.composition] || COMPOSITIONS.good);
-        const before = roleTotals(this.party), after = roleTotals(this.party.map(p => p === weaker ? r : p));
-        if (ROLES.some(k => Math.max(0, target[k] - after[k]) > Math.max(0, target[k] - before[k]) + 1e-9)) continue;
+        const target = formationOf(this.settings).target;
+        const before = headcountTotals(this.party), after = headcountTotals(this.party.map(p => p === weaker ? r : p));
+        if (KINDS.some(k => Math.max(0, target[k] - after[k]) > Math.max(0, target[k] - before[k]) + 1e-9)) continue;
       }
       if (weaker) {
         this.party[this.party.indexOf(weaker)] = r;
@@ -271,7 +281,6 @@ export class Game {
   }
 
   *fillParty() {
-    const comp = COMPOSITIONS[this.settings.composition] || COMPOSITIONS.good;
     // 治せなかった仲間は控えへ
     for (const c of [...this.party]) {
       if (c.status !== 'ok') {
@@ -283,40 +292,14 @@ export class Game {
     }
     const used = new Set([...this.party, ...this.reserve].map(c => c.name));
     while (this.party.length < 6) {
-      // 足りない役割を補充：編成方針の目標（構成の6人の役割の合計）と今の仲間の合計を比べ、
-      // 足りない役割をいちばん埋められる職業を、構成の枠から選んで雇う（同点なら構成の枠の順）
-      const target = compTargets(comp), have = roleTotals(this.party);
-      const deficit = Object.fromEntries(ROLES.map(k => [k, Math.max(0, target[k] - have[k])]));
-      // 同点（役割がもう足りているときなど）は、今の仲間で埋まっていない枠を優先する（同じ職業・代わりの職業で当てはめる）
-      const pool = [...this.party];
-      const filled = comp.slots.map(() => false);
-      const take = (test) => comp.slots.forEach((sl, i) => {
-        if (filled[i]) return;
-        const j = pool.findIndex(p => test(p, sl));
-        if (j >= 0) { pool.splice(j, 1); filled[i] = true; }
-      });
-      take((p, [c]) => p.cls === c);
-      take((p, [, fb]) => !!fb && p.cls === fb);
-      take((p, [c]) => c === 'thief' && p.cls === 'ninja');
-      take((p, [c]) => c !== 'thief' && p.cls !== 'thief' && roleOf(p) === roleOf({ cls: c }));
-      // 基本は空いている枠の職業。ただし、役割が目標を下回っていて、空いている枠ではそれを埋められないなら、
-      // 足りない役割をいちばん埋められる枠を選ぶ
-      let slot = comp.slots[filled.indexOf(false)] || comp.slots[0], best = -1;
-      comp.slots.forEach((sl, i) => {
-        const r = slotRoles(sl);
-        const v = ROLES.reduce((t, k) => t + Math.min(r[k], deficit[k]), 0) * 10 + (filled[i] ? 0 : 1);
-        if (v > best + 1e-9) { best = v; slot = sl; }
-      });
-      const [cls, fb, al] = slot;
-      // 新人の性格：善悪混合のパーティも組める。基本は今の仲間で多いほうの性格（同数なら構成の性格）に合わせ、
-      // 別の性格なら上位職に手が届く新人だけ、その性格にする（recruitAlign）
+      // 足りない系統を補充：編成方針の目標と今の仲間の系統の合計を比べ、いちばん足りない系統の新人を雇う。
+      // 職業は、新人の能力値と性格でなれる、その系統のいちばん上の職業（戦士系なら忍者→君主→侍→戦士）
+      const form = formationOf(this.settings);
+      const kind = nextKind(form.target, headcountTotals(this.party));
       const nG = this.party.filter(p => p.align === 'G').length, nE = this.party.filter(p => p.align === 'E').length;
-      const pref = nG > nE ? 'G' : nE > nG ? 'E' : al;
-      // 性格方針が「おまかせ」以外なら、その方針で決める
-      const plan = recruitPlan(cls, fb, this.settings.alignPolicy);
-      const byPolicy = plan.align;
-      const c = createCharacter(plan.cls, { align: byPolicy || (CLASSES[plan.cls].align.includes(pref) ? pref : al), fallback: plan.cls === fb ? null : fb, used, tries: 60 });
-      if (!byPolicy) c.align = recruitAlign(c, pref);
+      const pref = nG > nE ? 'G' : nE > nG ? 'E' : 'G';
+      const c = createRecruit(kind, recruitAlignOf(this.settings.alignPolicy, pref), used);
+      if ((this.settings.alignPolicy || 'auto') === 'auto') c.align = recruitAlign(c, pref);
       used.add(c.name);
       // 新人は支度金を持ってくる
       this.gold += R.range(100, 200);

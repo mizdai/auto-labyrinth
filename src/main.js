@@ -1,5 +1,5 @@
 // 画面・入力・メインループ
-import { Game, SAVE_KEY, COMPOSITIONS, ALIGN_POLICIES, FRIENDLY_POLICIES } from './game.js';
+import { Game, SAVE_KEY, FORMATIONS, formationOf, ALIGN_POLICIES, FRIENDLY_POLICIES } from './game.js';
 import { POLICIES, SPELL_USE, partyLevel, targetFloor, goalOf, goalReachable } from './ai.js';
 import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest } from './render.js';
 import { MONSTERS } from './monsters.js';
@@ -229,8 +229,8 @@ function openSettings() {
   <select id="sFriendly">${options(FRIENDLY_POLICIES, s.friendly || 'auto')}</select>
   <label>キャラ加入時の性格方針</label>
   <select id="sAlign">${options(ALIGN_POLICIES, s.alignPolicy || 'auto')}</select>
-  <label>パーティ構成（新しい冒険・欠員補充に使用）</label>
-  <select id="sComp">${options(COMPOSITIONS, s.composition)}</select>
+  <label>編成方針（新しい冒険・欠員補充に使用）</label>
+  <select id="sComp">${options(FORMATIONS, Object.keys(FORMATIONS).find(k => FORMATIONS[k] === formationOf(s)))}</select>
   <button id="sClose">閉じる</button>
   <h3>やり直し</h3>
   <p class="note">現在の冒険を破棄し、上の構成で新しいパーティを作ります。</p>
