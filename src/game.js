@@ -143,7 +143,7 @@ export class Game {
       location: d.location, floor: d.floor, x: d.x, y: d.y, dir: d.dir, lairsCleared: d.lairsCleared || [], lairsFled: d.lairsFled || [],
       deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, victoryPending: !!d.victoryPending, tripTarget: d.tripTarget || null, cycleFloor: d.cycleFloor || 0, mode: d.mode || 'explore', cleared: !!d.cleared,
       // 宝箱と呪文の使い方は設定からなくした（固定）
-      settings: { ...DEFAULT_SETTINGS, ...d.settings, chest: 'auto', spellUse: 'normal' }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
+      settings: { ...DEFAULT_SETTINGS, ...d.settings, chest: 'auto', spellUse: 'normal', ...(d.settings && d.settings.dest === 'cycle' ? { dest: 'auto' } : {}) }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
     });
     if (d.mapVersion === MAP_VERSION) {
       for (const [f, s] of Object.entries(d.known || {})) g.known[f] = Uint8Array.from(s.split('').map(Number));
@@ -199,9 +199,7 @@ export class Game {
     // 出発：行き先がランダム・巡回なら、この探索の目標の階を決める
     const dest = this.settings.dest || 'auto';
     const deepest = this.deepest || 1;
-    if (dest === 'random') this.tripTarget = R.range(1, deepest);
-    else if (dest === 'cycle') { this.cycleFloor = ((this.cycleFloor || 0) % deepest) + 1; this.tripTarget = this.cycleFloor; }
-    else this.tripTarget = null;
+    this.tripTarget = dest === 'random' ? R.range(1, deepest) : null;
     const tf = targetFloor(this);
     this.townState = '';
     this.log(`迷宮へ向かう。（目標：地下${tf}階・平均Lv${partyLevel(this).toFixed(1)}）`, 'sys');
@@ -832,12 +830,16 @@ export class Game {
     }
     // 階を探索し尽くしてから下りる（転移装置や玄室を取りこぼさないため）
     const fullyExplored = !findPath(F, known, this.x, this.y, (x, y) => !isKnown(x, y));
-    if (this.floor < tf && F.down && isKnown(F.down.x, F.down.y) && fullyExplored) {
+    // 行き先が「開始の階を指定」のときは、開始の階から下の各階で、玄室も回ってから下りる
+    const startFloor = /^\d+$/.test(this.settings.dest || '') ? +this.settings.dest : 0;
+    const lairsLeft = startFloor && this.floor >= startFloor
+      && F.lairs.some(l => !this.lairsCleared.includes(l.id) && !this.lairsFled.includes(l.id) && isKnown(l.x, l.y));
+    if (this.floor < tf && F.down && isKnown(F.down.x, F.down.y) && fullyExplored && !lairsLeft) {
       return { goal: (x, y) => x === F.down.x && y === F.down.y, label: 'down', avoidBoss: true };
     }
     // ボス
-    // ラスボスに挑むのは、行き先が「おまかせ」のときだけ
-    const bossReady = (this.settings.dest || 'auto') === 'auto' && this.floor === MAX_FLOOR && !this.bossBeaten && partyLevel(this) >= recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin && partyCondition(this).hp > 0.9;
+    // ラスボスに挑むのは、行き先が「おまかせ」か「開始の階を指定」のとき（ランダムでは挑まない）
+    const bossReady = (this.settings.dest || 'auto') !== 'random' && this.floor === MAX_FLOOR && !this.bossBeaten && partyLevel(this) >= recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin && partyCondition(this).hp > 0.9;
     if (bossReady && F.boss && isKnown(F.boss.x, F.boss.y)) return { goal: (x, y) => x === F.boss.x && y === F.boss.y, label: 'boss', avoidBoss: false };
     // ラスボスに挑めないうちは、ボスのいる区画の向こう（最後の部屋）は探索しない。
     // ボスの区画を通らずに行ける既知の区画（reach）から先の未踏の区画だけを目指す
@@ -899,7 +901,10 @@ export class Game {
   // 下へ向かうときの転移先（目標の階を超えない、今より深い一番深い階。使えなければ null）
   warpDownDest() {
     if (this.mode === 'return' || !this.elevators.includes(this.floor)) return null;
-    const tf = targetFloor(this);
+    let tf = targetFloor(this);
+    // 開始の階を指定しているときは、開始の階までは転移してよいが、そこから先は階段で1階ずつ下りる
+    const startFloor = /^\d+$/.test(this.settings.dest || '') ? +this.settings.dest : 0;
+    if (startFloor) { if (this.floor >= startFloor) return null; tf = Math.min(tf, startFloor); }
     const dest = Math.max(0, ...this.elevators.filter(f => f > this.floor && f <= tf));
     return dest > this.floor ? dest : null;
   }

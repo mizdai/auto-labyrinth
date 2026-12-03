@@ -213,8 +213,8 @@ function options(obj, cur) { return Object.entries(obj).map(([k, v]) => `<option
 
 // 行き先の選択肢：おまかせ・ランダム・巡回・到達済みの各階
 function destOptions(cur) {
-  const opts = [['auto', 'おまかせ（安全に行ける最深部）'], ['random', 'ランダム（到達済みの階から）'], ['cycle', '巡回（地下1階から順に）']];
-  for (let f = 1; f <= (game.deepest || 1); f++) opts.push([String(f), `地下${f}階`]);
+  const opts = [['auto', 'おまかせ（安全に行ける最深部）'], ['random', 'ランダム（到達済みの階から）']];
+  for (let f = 1; f <= (game.deepest || 1); f++) opts.push([String(f), `地下${f}階から下りていく`]);
   return opts.map(([v, t]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`).join('');
 }
 
