@@ -12,7 +12,7 @@ export const ONEWAY_POS = 4, ONEWAY_NEG = 5;
 export const isOneWay = (w) => w === ONEWAY_POS || w === ONEWAY_NEG;
 // 壁の値 w を、向き d に進むとき通れるか
 export const wallPassable = (w, d) => w === OPEN || w === DOOR || (w === ONEWAY_POS && (d === 1 || d === 2)) || (w === ONEWAY_NEG && (d === 0 || d === 3));
-export const MAP_VERSION = 13;
+export const MAP_VERSION = 14;
 export const MAX_FLOOR = 10;
 
 export class Floor {
@@ -56,6 +56,39 @@ export class Floor {
     if (this.wall(x, y, d) !== SEAL) return false;
     this.setWall(x, y, d, DOOR);
     return true;
+  }
+  // テレポートの門（テレポートでしか進めない階の、奥へ通じる罠）。踏むと決まった飛び先へ
+  isGate(x, y) { return !!this.gate && this.gate.x === x && this.gate.y === y; }
+  // 上り階段から全部の区画へ行けるか（reverse: 全部の区画から上り階段へ戻れるか）。
+  // テレポートの門は「踏むと飛び先へ」として扱う。stop(x,y) が真のマス（罠）には入れるが、そこを通り抜けない（行きも帰りも）
+  reachesAll(reverse = false, stop = null) {
+    const idx = (x, y) => y * W + x;
+    const total = this.openCells().length;
+    const seen = new Uint8Array(W * H);
+    const g = this.gate;
+    const q = [[this.up.x, this.up.y]]; seen[idx(this.up.x, this.up.y)] = 1; let n = 1;
+    const mark = (x, y) => { if (!seen[idx(x, y)]) { seen[idx(x, y)] = 1; n++; q.push([x, y]); } };
+    while (q.length) {
+      const [x, y] = q.pop();
+      if (!reverse) {
+        if (g && x === g.x && y === g.y) { mark(g.dest.x, g.dest.y); continue; }
+        if (stop && stop(x, y)) continue;
+      } else {
+        if (g && x === g.dest.x && y === g.dest.y) mark(g.x, g.y);
+        // 逆向き：stop のマス（罠）からは戻れるが、そこを通り抜けて戻る道にはしない
+        if (stop && stop(x, y)) continue;
+      }
+      for (let d = 0; d < 4; d++) {
+        const nx = x + DX[d], ny = y + DY[d];
+        if (!this.inside(nx, ny) || seen[idx(nx, ny)]) continue;
+        if (reverse) {
+          // 逆向き：となりの区画からこちらへ来られるか（門のマスからは歩いて出られない）
+          if (!this.passable(nx, ny, (d + 2) % 4) || (g && nx === g.x && ny === g.y)) continue;
+        } else if (!this.passable(x, y, d)) continue;
+        mark(nx, ny);
+      }
+    }
+    return n === total;
   }
   // 通路か部屋になっている（壁に囲まれた岩盤でない）区画
   isOpenCell(x, y) { for (let d = 0; d < 4; d++) if (this.passable(x, y, d)) return true; return false; }
@@ -1235,9 +1268,54 @@ function finishOpen(F, rng, floor, up, rooms, sealedFront, extraRange, needShort
   }
 
   F.rooms = rooms;
+  makeGate(F, rng, floor, downRoom);
   addOneWayDoors(F, rng, floor, up);
   decorate(F, rng, floor, up, rooms, null, startRoom);
   return F;
+}
+
+// テレポートでしか進めない階：地下3〜9階の GATE_FLOOR_CHANCE。下り階段の部屋を閉じ、
+// 入口は部屋の外のテレポートの罠（門）1つだけ、出口は部屋から外へ出る一方通行の扉1つ（近道の扉があればそれを使う）。
+// 閉じたあとも、門を通れば全部の区画へ行けて、どこからでも上り階段へ戻れるときだけ採用する
+const GATE_FLOOR_CHANCE = 0.075;   // テレポートの階（合計約15%）のおよそ半分
+function makeGate(F, rng, floor, downRoom) {
+  F.gate = null; F.gateFloor = false;
+  if (floor < 3 || floor >= MAX_FLOOR || !rng.chance(GATE_FLOOR_CHANCE)) return;
+  const inRoom = (x, y) => F.inside(x, y) && F.cell(x, y).room === downRoom;
+  const area = F.openCells().filter(p => inRoom(p.x, p.y));
+  if (area.length < 2) return;
+  // 部屋の外へ通じる壁
+  const exits = [];
+  for (const p of area) for (let d = 0; d < 4; d++) {
+    const nx = p.x + DX[d], ny = p.y + DY[d];
+    if (!F.inside(nx, ny) || inRoom(nx, ny) || F.wall(p.x, p.y, d) === WALL) continue;
+    exits.push({ x: p.x, y: p.y, d, w: F.wall(p.x, p.y, d) });
+  }
+  if (!exits.length) return;
+  const saveH = F.h.slice(), saveV = F.v.slice(), saveSc = [F.shortcut, F.shortcutPath];
+  // 出口：近道の扉（上り階段の近くへ出られる）があればそれ、なければどれか1つ
+  const out = exits.find(e => e.w === SEAL) || rng.pick(exits);
+  for (const e of exits) F.setWall(e.x, e.y, e.d, WALL);
+  F.setOneWay(out.x, out.y, out.d);
+  F.shortcut = null; F.shortcutPath = null;
+  // 門：部屋の外の、何もない区画。上り階段・転移装置の近くは避ける
+  const near = (x, y) => [[x, y], ...[0, 1, 2, 3].map(d => [x + DX[d], y + DY[d]])].some(([a, b]) => F.inside(a, b) && ['elevator', 'up', 'down'].includes(F.cell(a, b).type));
+  const dests = area.filter(p => !F.cell(p.x, p.y).type);
+  const spots = rng.shuffle(F.openCells().filter(p => !inRoom(p.x, p.y) && !F.cell(p.x, p.y).type && !near(p.x, p.y)
+    && Math.abs(p.x - F.up.x) + Math.abs(p.y - F.up.y) >= 4));
+  for (const p of spots.slice(0, 30)) {
+    const dest = rng.pick(dests);
+    F.gate = { x: p.x, y: p.y, dest: { x: dest.x, y: dest.y } };
+    if (F.reachesAll(false) && F.reachesAll(true)) {
+      const c = F.cell(p.x, p.y);
+      c.type = 'teleport'; c.gate = true; c.dest = F.gate.dest;
+      F.gateFloor = true; F.gateExit = { x: out.x, y: out.y, d: out.d };
+      F.gateArea = area.map(q => q.y * W + q.x);
+      return;
+    }
+  }
+  // 条件を満たす門が置けなければ元に戻す
+  F.gate = null; F.h.set(saveH); F.v.set(saveV); [F.shortcut, F.shortcutPath] = saveSc;
 }
 
 // 一方通行の扉：地下2階以降、ふだんは扉のうち0〜3か所を一方通行にする。
@@ -1245,29 +1323,15 @@ function finishOpen(F, rng, floor, up, rooms, sealedFront, extraRange, needShort
 // （一本の通路のテーマは、どこを一方通行にしても戻れなくなるので対象外）。
 // どの区画にも上り階段から行けて、どの区画からも上り階段へ戻れる（行ったきりで戻れない場所を作らない）向きだけを選ぶ
 const ONEWAY_FLOOR_CHANCE = 0.15;
-const TELEPORT_FLOOR_CHANCE = 0.15, TELEPORT_NORMAL_MAX = 2;
+const TELEPORT_FLOOR_CHANCE = 0.11, TELEPORT_NORMAL_MAX = 2;   // 門のある階とあわせて、テレポートの階は約15%
 function addOneWayDoors(F, rng, floor, up) {
   if (floor < 2) return;
-  const special = floor >= 3 && floor < MAX_FLOOR && F.theme !== 'E' && rng.chance(ONEWAY_FLOOR_CHANCE);
+  const special = floor >= 3 && floor < MAX_FLOOR && F.theme !== 'E' && !F.gateFloor && rng.chance(ONEWAY_FLOOR_CHANCE);
   const want = special ? rng.range(10, 15) : rng.range(0, 3);
   F.oneWayFloor = special;
   const idx = (x, y) => y * W + x;
   const total = F.openCells().length;
-  const reachAll = (reverse) => {
-    const seen = new Uint8Array(W * H);
-    const q = [[up.x, up.y]]; seen[idx(up.x, up.y)] = 1; let n = 1;
-    while (q.length) {
-      const [x, y] = q.pop();
-      for (let d = 0; d < 4; d++) {
-        const nx = x + DX[d], ny = y + DY[d];
-        if (!F.inside(nx, ny) || seen[idx(nx, ny)]) continue;
-        // 逆向き：となりの区画からこちらへ来られるか
-        if (reverse ? !F.passable(nx, ny, (d + 2) % 4) : !F.passable(x, y, d)) continue;
-        seen[idx(nx, ny)] = 1; n++; q.push([nx, ny]);
-      }
-    }
-    return n === total;
-  };
+  const reachAll = (reverse) => F.reachesAll(reverse);
   const near = (x, y) => [[x, y], ...[0, 1, 2, 3].map(d => [x + DX[d], y + DY[d]])].some(([a, b]) => F.inside(a, b) && ['elevator', 'up', 'down', 'boss'].includes(F.cell(a, b).type));
   // 近道の通り道には置かない（帰り道が近道でなくなるのを避ける）
   const onShortcut = new Set((F.shortcutPath || []).map(p => idx(p.x, p.y)));
@@ -1317,7 +1381,7 @@ function decorate(F, rng, floor, up, rooms, order, startRoom) {
     let best = null, bestScore = 1e9;
     for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) {
       if (F.cell(xx, yy).room !== i) continue;
-      if (F.cell(xx, yy).type) continue;
+      if (F.cell(xx, yy).type || (F.gate && F.gate.dest.x === xx && F.gate.dest.y === yy)) continue;
       const sc = doorCount(xx, yy) * 10 + rng.next();
       if (sc < bestScore) { bestScore = sc; best = { x: xx, y: yy }; }
     }
@@ -1334,21 +1398,10 @@ function decorate(F, rng, floor, up, rooms, order, startRoom) {
   const blocked = new Set();
   // 罠のマスは「通り抜けない」として、上り階段から全部の区画（罠のマス自体も含む）に行けるか。
   // 罠のマスには、別の罠を通らずに入れなければならない（罠の奥の袋小路に罠を置かない）
+  // 行きだけでなく帰り（どの区画からも罠を通らずに上り階段へ戻れる）も確かめる。一方通行の扉があると、行きだけでは足りない
   const connectedWithout = (bx, by) => {
-    const seen = new Uint8Array(W * H);
-    const isTrap = (x, y) => (x === bx && y === by) || blocked.has(y * W + x);
-    const q = [[up.x, up.y]]; seen[up.y * W + up.x] = 1; let n = 1;
-    while (q.length) {
-      const [x, y] = q.pop();
-      if (isTrap(x, y)) continue;   // 罠のマスには入れるが、そこから先へは進まない
-      for (let d = 0; d < 4; d++) {
-        if (!F.passable(x, y, d)) continue;
-        const nx = x + DX[d], ny = y + DY[d];
-        if (seen[ny * W + nx]) continue;
-        seen[ny * W + nx] = 1; n++; q.push([nx, ny]);
-      }
-    }
-    return n === allOpen.length;
+    const stop = (x, y) => (x === bx && y === by) || blocked.has(y * W + x);
+    return F.reachesAll(false, stop) && F.reachesAll(true, stop);
   };
   const corridor = allOpen.filter(p => F.cell(p.x, p.y).room < 0 && !F.cell(p.x, p.y).type
     && !onShortcut.has(p.y * W + p.x) && Math.abs(p.x - up.x) + Math.abs(p.y - up.y) >= 3);
@@ -1356,7 +1409,8 @@ function decorate(F, rng, floor, up, rooms, order, startRoom) {
   // テレポートの罠：ふだんは多くても TELEPORT_NORMAL_MAX 個。地下3〜9階は TELEPORT_FLOOR_CHANCE の確率で「テレポートの階」になり、
   // ふつうの罠に加えて、テレポートの罠を合計10〜15個にする（一方通行の階とは重ねない）。
   // テレポートの階では、通路だけでなく部屋の中（玄室は除く）にも置く。どの罠も 6. と同じ条件（迂回できる・罠の奥に置かない）で確かめる
-  F.teleportFloor = floor >= 3 && floor < MAX_FLOOR && !F.oneWayFloor && rng.chance(TELEPORT_FLOOR_CHANCE);
+  F.teleportFloor = !!F.gateFloor || (floor >= 3 && floor < MAX_FLOOR && !F.oneWayFloor && rng.chance(TELEPORT_FLOOR_CHANCE));
+  const inGateArea = new Set(F.gateArea || []);
   let nTele = 0;
   rng.shuffle(corridor);
   for (const p of corridor) {
@@ -1372,7 +1426,7 @@ function decorate(F, rng, floor, up, rooms, order, startRoom) {
     const want = rng.range(10, 15);
     const spots = allOpen.filter(p => {
       const c = F.cell(p.x, p.y);
-      return !c.type && !onShortcut.has(p.y * W + p.x) && Math.abs(p.x - up.x) + Math.abs(p.y - up.y) >= 3;
+      return !c.type && !onShortcut.has(p.y * W + p.x) && !inGateArea.has(p.y * W + p.x) && Math.abs(p.x - up.x) + Math.abs(p.y - up.y) >= 3;
     });
     // 通路を先に（よく通るので踏みやすい）、足りなければ部屋の中
     rng.shuffle(spots);
@@ -1401,10 +1455,11 @@ function decorate(F, rng, floor, up, rooms, order, startRoom) {
   // 8. テレポートの罠の飛び先：罠ごとに決まった場所（ランダムではない）。
   //    罠のない普通の区画で、罠から離れた場所。罠を通らなくても迷宮全体がつながっている（6.で確認済み）ので、
   //    飛ばされた先からも、どこへでも歩いて行ける
-  const plain = allOpen.filter(p => { const c = F.cell(p.x, p.y); return !c.type && !onShortcut.has(p.y * W + p.x); });
+  //    テレポートでしか進めない階では、門のほかの罠で奥の部屋へ飛ばない
+  const plain = allOpen.filter(p => { const c = F.cell(p.x, p.y); return !c.type && !onShortcut.has(p.y * W + p.x) && !inGateArea.has(p.y * W + p.x); });
   for (const p of allOpen) {
     const c = F.cell(p.x, p.y);
-    if (c.type !== 'teleport') continue;
+    if (c.type !== 'teleport' || c.gate) continue;
     const far = plain.filter(q => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) >= 8);
     const q = rng.pick(far.length ? far : plain);
     c.dest = { x: q.x, y: q.y };
@@ -1412,7 +1467,7 @@ function decorate(F, rng, floor, up, rooms, order, startRoom) {
 }
 
 // 既知情報に基づく経路探索。visited された区画の壁だけを知っているものとする。
-// goal(x,y) を満たす最寄り区画への経路（方向の配列）を返す
+// goal(x,y) を満たす最寄り区画への経路（方向の配列）を返す。avoid(x,y) が真なら避ける（他に道がなければ通る）、'block' なら通らない
 export function findPath(F, known, sx, sy, goal, avoid = null, startDir = -1) {
   // 歩数＋曲がる回数（90度で1、180度で2）が最小の経路。避けたいマスは大きな手間として扱い、
   // 他に道がないときだけ通る。未踏の区画の先は分からないので、そこからは広げない
@@ -1464,7 +1519,9 @@ export function findPath(F, known, sx, sy, goal, avoid = null, startDir = -1) {
       const nx = x + DX[d], ny = y + DY[d], n = ny * W + nx;
       const turn = Math.min(Math.abs(d - dir), 4 - Math.abs(d - dir));
       let nc = c + 1 + turn;
-      if (avoid && avoid(nx, ny) && !goal(nx, ny)) nc += 1000;
+      // avoid が 'block' を返すマスは通れない（踏むと飛ばされるテレポートの罠など）。行き先そのものなら入れる
+      const av = avoid ? avoid(nx, ny) : false;
+      if (av && !goal(nx, ny)) { if (av === 'block') continue; nc += 1000; }
       const ns = n * 4 + d;
       if (nc < cost[ns]) { cost[ns] = nc; prev[ns] = st; push(nc, ns); }
     }

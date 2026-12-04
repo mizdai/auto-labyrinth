@@ -83,6 +83,7 @@ export class Game {
     this.location = 'town'; this.floor = 0; this.x = 0; this.y = H - 1; this.dir = 0;
     this.known = {}; this.lairsCleared = []; this.lairsFled = []; this.deepest = 1;
     this.shortcuts = [];   // 近道を開通させた階
+    this.teleTried = {};   // 階ごとの、踏んだことのあるテレポートの罠（区画の番号）
     this.elevators = [];   // 転移装置が作動している階（セーブ互換のため名前は elevators のまま）
     this.mode = 'explore';
     this.cleared = false;
@@ -130,7 +131,7 @@ export class Game {
     const known = {};
     for (const [f, arr] of Object.entries(this.known)) known[f] = Array.from(arr).join('');
     return JSON.stringify({
-      v: 1, mapVersion: MAP_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
+      v: 1, mapVersion: MAP_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
       location: this.location, floor: this.floor, x: this.x, y: this.y, dir: this.dir, known, lairsCleared: this.lairsCleared, lairsFled: this.lairsFled,
       deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, victoryPending: !!this.victoryPending, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
       logs: this.logs.slice(-60), nextId: getNextId(), rng: R.s,
@@ -150,6 +151,7 @@ export class Game {
       for (const [f, s] of Object.entries(d.known || {})) g.known[f] = Uint8Array.from(s.split('').map(Number));
       g.shortcuts = d.shortcuts || [];
       g.elevators = d.elevators || [];
+      g.teleTried = d.teleTried || {};
       for (const f of g.shortcuts) getFloor(g.seed, f).openShortcut();
     } else {
       // 迷宮の作りが変わった古いセーブ：地図の記録・近道・転移装置の作動を捨てて城下町から再開
@@ -584,7 +586,9 @@ export class Game {
         if (!known[y * W + x]) return false;
         const lid = this.lairIdAt(F, x, y);
         if (lid !== null && !this.lairsCleared.includes(lid) && (weak || this.lairsFled.includes(lid))) return true;
-        return (c.type === 'pit' && !this.dungeonFloat) || c.type === 'teleport' || c.type === 'alarm' || (avoidBoss && c.type === 'boss' && !this.bossBeaten);
+        // テレポートの罠は踏むと飛ばされるので、通り抜ける道にはならない
+        if (c.type === 'teleport') return 'block';
+        return (c.type === 'pit' && !this.dungeonFloat) || c.type === 'alarm' || (avoidBoss && c.type === 'boss' && !this.bossBeaten);
       };
       let path = findPath(F, known, this.x, this.y, goal, avoid, this.dir);
       // 罠を踏む道しか見つからないときは、罠を通らずに行ける未踏の区画を先に探す（迂回路が見つかるかもしれない）
@@ -597,6 +601,14 @@ export class Game {
         if (trapOnPath(path)) {
           const alt = findPath(F, known, this.x, this.y, (x, y) => !known[y * W + x], avoid, this.dir);
           if (alt && alt.length && !trapOnPath(alt)) path = alt;
+        }
+      }
+      // テレポートでしか進めない階：歩いては行けない行き先でも、踏んだことのある門の飛び先から行けるなら、門を踏みに行く
+      if ((!path || !path.length) && F.gate && (this.teleTried[this.floor] || []).includes(F.gate.y * W + F.gate.x) && !F.isGate(this.x, this.y)) {
+        const g = F.gate;
+        if (goal(g.dest.x, g.dest.y) || findPath(F, known, g.dest.x, g.dest.y, goal, avoid)) {
+          const toGate = findPath(F, known, this.x, this.y, (x, y) => F.isGate(x, y), (x, y) => !F.isGate(x, y) && avoid(x, y), this.dir);
+          if (toGate && toGate.length) path = toGate;
         }
       }
       if (!path || !path.length) {
@@ -700,6 +712,7 @@ export class Game {
         yield 2;
       } else if (cell.type === 'teleport') {
         this.log('床の魔法陣が光った！ 別の場所へ飛ばされた。', 'bad');
+        { const tr = (this.teleTried[this.floor] ||= []); const k = this.y * W + this.x; if (!tr.includes(k)) tr.push(k); }
         { const p = cell.dest || R.pick(F.openCells()); this.x = p.x; this.y = p.y; }
         known[this.y * W + this.x] = 1;
         yield 2;
@@ -794,6 +807,8 @@ export class Game {
   chooseGoal() {
     const F = this.F, known = this.knownMap();
     const isKnown = (x, y) => known[y * W + x];
+    // 知っているテレポートの罠は通り抜けられない（踏むと飛ばされる）
+    const noTele = (x, y) => isKnown(x, y) && F.cell(x, y).type === 'teleport' ? 'block' : false;
     // 安全装置が働いたあとは、しばらく決めた場所へ向かう
     if (this.forceWander > 0 && this.lastWander && this.mode !== 'return') {
       this.forceWander--;
@@ -813,7 +828,7 @@ export class Game {
     if (this.mode === 'return' && this.bossBeaten && F.oneWayPath) {
       const onPath = new Set(F.oneWayPath.map(p => p.y * W + p.x));
       const beyond = (x, y) => !isKnown(x, y) && onPath.has(y * W + x);
-      if (findPath(F, known, this.x, this.y, beyond)) return { goal: beyond, label: 'explore', avoidBoss: true };
+      if (findPath(F, known, this.x, this.y, beyond, noTele)) return { goal: beyond, label: 'explore', avoidBoss: true };
     }
     if (this.mode === 'return') return { goal: upOrLift, label: 'up', avoidBoss: true };
     const tf = targetFloor(this);
@@ -821,21 +836,33 @@ export class Game {
     if (F.elevator && !this.elevators.includes(this.floor)) {
       const E = F.elevator;
       const toLift = (x, y) => x === E.x && y === E.y;
-      if (findPath(F, known, this.x, this.y, toLift)) return { goal: toLift, label: 'elevator', avoidBoss: true };
+      if (findPath(F, known, this.x, this.y, toLift, noTele)) return { goal: toLift, label: 'elevator', avoidBoss: true };
     }
     // 下へ向かうとき：この階の転移装置から、目標の階により近い階へ転移できるなら使う
     if (F.elevator && this.warpDownDest() !== null) {
       const E = F.elevator;
       const toLift = (x, y) => x === E.x && y === E.y;
       // すでに転移装置の上にいれば、そのまま転移する（経路探索は自分の区画を目的地にできないため）
-      if ((this.x === E.x && this.y === E.y) || findPath(F, known, this.x, this.y, toLift)) return { goal: toLift, label: 'warp', avoidBoss: true };
+      if ((this.x === E.x && this.y === E.y) || findPath(F, known, this.x, this.y, toLift, noTele)) return { goal: toLift, label: 'warp', avoidBoss: true };
     }
     // 階を探索し尽くしてから下りる（転移装置や玄室を取りこぼさないため）
-    const fullyExplored = !findPath(F, known, this.x, this.y, (x, y) => !isKnown(x, y));
+    const fullyExplored = !findPath(F, known, this.x, this.y, (x, y) => !isKnown(x, y), noTele);
     // 行き先が「開始の階を指定」のときは、開始の階から下の各階で、玄室も回ってから下りる
     const startFloor = /^\d+$/.test(this.settings.dest || '') ? +this.settings.dest : 0;
     const lairsLeft = startFloor && this.floor >= startFloor
       && F.lairs.some(l => !this.lairsCleared.includes(l.id) && !this.lairsFled.includes(l.id) && isKnown(l.x, l.y));
+    // 歩いて行ける所を探索し尽くしても下り階段へ歩いて行けない（テレポートでしか進めない階）：
+    // 見つけてあるテレポートの罠のうち、まだ踏んでいないものを踏んでみる。奥へ通じる罠（門）を踏めば、以後は道として使う
+    if (this.floor < tf && F.down && fullyExplored) {
+      const tried = this.teleTried[this.floor] || [];
+      const gateKnown = F.gate && tried.includes(F.gate.y * W + F.gate.x);
+      const toDown = (x, y) => x === F.down.x && y === F.down.y;
+      const onDown = this.x === F.down.x && this.y === F.down.y;   // 経路探索は自分の区画を行き先にできない
+      if (!gateKnown && !onDown && !(isKnown(F.down.x, F.down.y) && findPath(F, known, this.x, this.y, toDown, noTele))) {
+        const untried = (x, y) => isKnown(x, y) && F.cell(x, y).type === 'teleport' && !tried.includes(y * W + x);
+        if (findPath(F, known, this.x, this.y, untried, noTele)) return { goal: untried, label: 'teleport', avoidBoss: true };
+      }
+    }
     if (this.floor < tf && F.down && isKnown(F.down.x, F.down.y) && fullyExplored && !lairsLeft) {
       return { goal: (x, y) => x === F.down.x && y === F.down.y, label: 'down', avoidBoss: true };
     }
@@ -862,7 +889,7 @@ export class Game {
     const reachable = (x, y) => !reach || [0, 1, 2, 3].some(d => { const px = x - DX[d], py = y - DY[d]; return F.inside(px, py) && reach[py * W + px] && F.passable(px, py, d); });
     // 未踏の区画
     const unexplored = (x, y) => !isKnown(x, y) && reachable(x, y);
-    if (findPath(F, known, this.x, this.y, unexplored)) {
+    if (findPath(F, known, this.x, this.y, unexplored, noTele)) {
       this.lastWander = null;
       return { goal: unexplored, label: 'explore', avoidBoss: !bossReady };
     }
