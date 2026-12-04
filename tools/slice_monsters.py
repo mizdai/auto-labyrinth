@@ -5,6 +5,7 @@
 
 --native : 等倍のドット絵（1ドット=1ピクセル、背景は正確な #FF00FF）。
            切り出して背景を透明にするだけで、縮小・減色はしない。
+--out=N  : 拡大画像のときの出力サイズ（既定88。今のゲームの絵は96）
 --fly    : 飛んでいる魔物。絵をマスの上の方（上端から FLY_TOP ドット）へ移動する。
 指定なし : 拡大・にじみのある画像。背景の透明化と縁の色補正 → 正方形に整える
            → 88×88に縮小 → 32色に減色。
@@ -57,7 +58,7 @@ def is_bg(a):
     return (r > 170) & (b > 170) & (g < 110) & (np.abs(r - b) < 70)
 
 
-def process_scaled(cell):
+def process_scaled(cell, OUT=OUT):
     a = np.asarray(cell.convert('RGB')).astype(np.float32)
     bg = is_bg(a)
     alpha = np.where(bg, 0.0, 1.0)
@@ -97,6 +98,10 @@ def process_scaled(cell):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     native = '--native' in sys.argv
+    out = OUT
+    for a in sys.argv[1:]:
+        if a.startswith('--out='):
+            out = int(a[len('--out='):])
     fly = set()
     for a in sys.argv[1:]:
         if a.startswith('--fly='):
@@ -119,7 +124,7 @@ def main():
             else:
                 x0, x1 = cols[c][1] + 3, cols[c + 1][0] - 2
                 y0, y1 = rows[r][1] + 3, rows[r + 1][0] - 2
-                img = process_scaled(im.crop((x0, y0, x1, y1)))
+                img = process_scaled(im.crop((x0, y0, x1, y1)), out)
             if ids[k] in fly:
                 img = lift(img, FLY_TOP)
             sizes.add(img.size)

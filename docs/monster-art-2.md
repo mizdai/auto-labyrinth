@@ -99,11 +99,9 @@
 
 ## 受け取った後の取り込み
 
-シートを `assets/src/monsters-sheet-2.png` として置き、次のコマンドで切り出します（浮遊の6体はマスの上の方へ移動します）。
+シートを `assets/src/monsters-sheet-2.png` として置き、次のコマンドで切り出します。
+生成AIの出力は、S・Mの区分が指定より大きめになりがちです。そのため、区分ごとの高さの上限（96px中、S 40px・M 70px）を超える絵は、縮めて最初の45体と揃えます。浮遊の6体はマスの上の方へ移動します。
 
 ```bash
-python3 tools/slice_monsters.py assets/src/monsters-sheet-2.png assets/monsters "mosshopper cavecrab greenooze pickpocket skullmoth streetseer deserter ratman centipede wanderbone mudman hedgewitch lizardman crow jar bogshade ironhound cultist banditchief hagspider mummy dustdevil ogre ghostwolf mercenary witchdoctor gorgon manticore stoneroach icesprite bonegiant hydra blackknight wyvern banshee nightmare warlock highpriest chaosbeast nightmaiden titan colossus deathknight firedrake phantom" --native --fly=skullmoth,crow,bogshade,dustdevil,icesprite,banshee
+python3 tools/slice_monsters_fit.py assets/src/monsters-sheet-2.png assets/monsters docs/monster-art-2.md --fly=skullmoth,crow,bogshade,dustdevil,icesprite,banshee
 ```
-
-- 生成AIの出力が等倍でない（拡大されている、にじみがある）場合は、`--native` を外して切り出します。この場合は自動で縮小・減色されます。
-- マスの区切り線がうまく検出できない場合は、シートを渡してもらえれば、こちらで調整します。
