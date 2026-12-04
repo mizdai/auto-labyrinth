@@ -1,8 +1,9 @@
 // 階の名前：「修飾語＋テーマに応じた単語」。ゲームのシードで決まり、同じゲームの中では修飾語も単語も重複しない。
-// 修飾語は深さ（浅い・中ほど・深い）で変わり、階に目立つ特徴（一方通行の扉・テレポートの罠など）があれば、それを表す修飾語を優先する。
+// 修飾語は深さ（浅い・中ほど・深い）で変わり、階に目立つ特徴（テレポートの罠など）があれば、それを表す修飾語を優先する。
+// 一方通行の階は必ず「戻らずの」などの修飾語にする。
 // 最下層だけは専用の修飾語と単語の組み合わせ。
 import { Rng } from './rng.js';
-import { getFloor, W, H, MAX_FLOOR, isOneWay } from './dungeon.js';
+import { getFloor, W, H, MAX_FLOOR } from './dungeon.js';
 
 // テーマごとの単語（THEMES のキーに対応）
 const NOUNS = {
@@ -24,7 +25,7 @@ const MODS = [
 ];
 // 階の特徴を表す修飾語（条件を満たす階でだけ使う）
 const FEATURE_MODS = {
-  oneway: ['戻らずの', '還らずの'],      // 一方通行の扉が3つ
+  oneway: ['戻らずの', '還らずの', '片道の', '引き返せぬ'],   // 一方通行の階（必ずこの修飾語）
   teleport: ['惑いの', '歪みの'],        // テレポートの罠が2つ以上
   pit: ['底抜けの', '穴だらけの'],       // 落とし穴が4つ以上
   alarm: ['鳴子の', '警鐘の'],           // 警報の罠が3つ以上
@@ -37,16 +38,14 @@ const LAST_NOUNS = ['玉座', '王座の間', '祭壇', '霊廟', '神殿', '御
 const MAX_LEN = 9;
 
 function features(F) {
-  const n = { oneway: 0, teleport: 0, pit: 0, alarm: 0, dark: 0 };
+  const n = { teleport: 0, pit: 0, alarm: 0, dark: 0 };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const c = F.cell(x, y);
     if (c.type in n) n[c.type]++;
     if (c.dark) n.dark++;
-    // 一方通行の扉は両側から数えるので、東・南の壁だけ数える
-    for (const d of [1, 2]) if (isOneWay(F.wall(x, y, d))) n.oneway++;
   }
   const f = [];
-  if (n.oneway >= 3) f.push('oneway');
+  if (F.oneWayFloor) f.push('oneway');
   if (n.teleport >= 2) f.push('teleport');
   if (n.pit >= 4) f.push('pit');
   if (n.alarm >= 3) f.push('alarm');
@@ -71,7 +70,8 @@ function namesFor(seed) {
     const nouns = NOUNS[F.theme] || NOUNS.A;
     let mods = MODS[floor <= 3 ? 0 : floor <= 6 ? 1 : 2];
     const feats = features(F).filter(k => FEATURE_MODS[k].some(w => !usedMod.has(w)));
-    if (feats.length && rng.chance(FEATURE_CHANCE)) mods = FEATURE_MODS[rng.pick(feats)];
+    if (feats.includes('oneway')) mods = FEATURE_MODS.oneway;
+    else if (feats.length && rng.chance(FEATURE_CHANCE)) mods = FEATURE_MODS[rng.pick(feats)];
     let mod, noun;
     for (let t = 0; t < 20; t++) {
       mod = pickFree(mods, usedMod); noun = pickFree(nouns, usedNoun);
