@@ -12,7 +12,7 @@ export const ONEWAY_POS = 4, ONEWAY_NEG = 5;
 export const isOneWay = (w) => w === ONEWAY_POS || w === ONEWAY_NEG;
 // 壁の値 w を、向き d に進むとき通れるか
 export const wallPassable = (w, d) => w === OPEN || w === DOOR || (w === ONEWAY_POS && (d === 1 || d === 2)) || (w === ONEWAY_NEG && (d === 0 || d === 3));
-export const MAP_VERSION = 12;
+export const MAP_VERSION = 13;
 export const MAX_FLOOR = 10;
 
 export class Floor {
@@ -1245,6 +1245,7 @@ function finishOpen(F, rng, floor, up, rooms, sealedFront, extraRange, needShort
 // （一本の通路のテーマは、どこを一方通行にしても戻れなくなるので対象外）。
 // どの区画にも上り階段から行けて、どの区画からも上り階段へ戻れる（行ったきりで戻れない場所を作らない）向きだけを選ぶ
 const ONEWAY_FLOOR_CHANCE = 0.15;
+const TELEPORT_FLOOR_CHANCE = 0.15, TELEPORT_NORMAL_MAX = 2;
 function addOneWayDoors(F, rng, floor, up) {
   if (floor < 2) return;
   const special = floor >= 3 && floor < MAX_FLOOR && F.theme !== 'E' && rng.chance(ONEWAY_FLOOR_CHANCE);
@@ -1352,12 +1353,37 @@ function decorate(F, rng, floor, up, rooms, order, startRoom) {
   const corridor = allOpen.filter(p => F.cell(p.x, p.y).room < 0 && !F.cell(p.x, p.y).type
     && !onShortcut.has(p.y * W + p.x) && Math.abs(p.x - up.x) + Math.abs(p.y - up.y) >= 3);
   const nTraps = floor === 1 ? 0 : rng.range(3, 4 + Math.floor(floor / 2));
+  // テレポートの罠：ふだんは多くても TELEPORT_NORMAL_MAX 個。地下3〜9階は TELEPORT_FLOOR_CHANCE の確率で「テレポートの階」になり、
+  // ふつうの罠に加えて、テレポートの罠を合計10〜15個にする（一方通行の階とは重ねない）。
+  // テレポートの階では、通路だけでなく部屋の中（玄室は除く）にも置く。どの罠も 6. と同じ条件（迂回できる・罠の奥に置かない）で確かめる
+  F.teleportFloor = floor >= 3 && floor < MAX_FLOOR && !F.oneWayFloor && rng.chance(TELEPORT_FLOOR_CHANCE);
+  let nTele = 0;
   rng.shuffle(corridor);
   for (const p of corridor) {
     if (blocked.size >= nTraps) break;
     if (!connectedWithout(p.x, p.y)) continue;
     blocked.add(p.y * W + p.x);
-    F.cell(p.x, p.y).type = rng.pick(floor >= 3 ? ['pit', 'pit', 'teleport', 'alarm'] : floor === 2 ? ['pit', 'alarm'] : ['alarm']);
+    let kind = rng.pick(floor >= 3 ? ['pit', 'pit', 'teleport', 'alarm'] : floor === 2 ? ['pit', 'alarm'] : ['alarm']);
+    if (kind === 'teleport' && (F.teleportFloor || nTele >= TELEPORT_NORMAL_MAX)) kind = 'pit';
+    if (kind === 'teleport') nTele++;
+    F.cell(p.x, p.y).type = kind;
+  }
+  if (F.teleportFloor) {
+    const want = rng.range(10, 15);
+    const spots = allOpen.filter(p => {
+      const c = F.cell(p.x, p.y);
+      return !c.type && !onShortcut.has(p.y * W + p.x) && Math.abs(p.x - up.x) + Math.abs(p.y - up.y) >= 3;
+    });
+    // 通路を先に（よく通るので踏みやすい）、足りなければ部屋の中
+    rng.shuffle(spots);
+    spots.sort((a, b) => (F.cell(a.x, a.y).room >= 0) - (F.cell(b.x, b.y).room >= 0));
+    for (const p of spots) {
+      if (nTele >= want) break;
+      if (F.cell(p.x, p.y).type || !connectedWithout(p.x, p.y)) continue;
+      blocked.add(p.y * W + p.x);
+      F.cell(p.x, p.y).type = 'teleport';
+      nTele++;
+    }
   }
 
   // 7. 暗闇
