@@ -138,9 +138,10 @@
 
 ## 受け取った後の取り込み
 
-シートを `assets/src/monsters-sheet-2.png` として置き、次のコマンドで切り出します。
-生成AIの出力は、S・Mの区分が指定より大きめになりがちです。そのため、区分ごとの高さの上限（96px中、S 40px・M 70px）を超える絵は、縮めて最初の45体と揃えます。浮遊の6体はマスの上の方へ移動します。
+今のシート `assets/src/monsters-sheet-2.png` は再依頼後のものです。884×492、1ドット2×2、1体4色、共通パレットで、最初の45体と同じ仕様です。そのまま等倍で切り出します（浮遊の6体はマスの上の方へ移動します）。
 
 ```bash
-python3 tools/slice_monsters_fit.py assets/src/monsters-sheet-2.png assets/monsters docs/monster-art-2.md --fly=skullmoth,crow,bogshade,dustdevil,icesprite,banshee
+python3 tools/slice_monsters.py assets/src/monsters-sheet-2.png assets/monsters "$(grep -oP '^\| \d+ \| \K[a-z]+' docs/monster-art-2.md | tr '\n' ' ')" --native --fly=skullmoth,crow,bogshade,dustdevil,icesprite,banshee
 ```
+
+拡大・にじみのある画像が届いた場合は、`tools/slice_monsters_fit.py`（区分ごとに高さを揃えて縮める）を使います。
