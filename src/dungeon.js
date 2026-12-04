@@ -12,7 +12,7 @@ export const ONEWAY_POS = 4, ONEWAY_NEG = 5;
 export const isOneWay = (w) => w === ONEWAY_POS || w === ONEWAY_NEG;
 // 壁の値 w を、向き d に進むとき通れるか
 export const wallPassable = (w, d) => w === OPEN || w === DOOR || (w === ONEWAY_POS && (d === 1 || d === 2)) || (w === ONEWAY_NEG && (d === 0 || d === 3));
-export const MAP_VERSION = 14;
+export const MAP_VERSION = 15;
 export const MAX_FLOOR = 10;
 
 export class Floor {
@@ -1320,13 +1320,16 @@ function makeGate(F, rng, floor, downRoom) {
 
 // 一方通行の扉：地下2階以降、ふだんは扉のうち0〜3か所を一方通行にする。
 // 地下3〜9階は ONEWAY_FLOOR_CHANCE の確率で「一方通行の階」になり、10〜15か所を一方通行にする。扉が足りなければ、扉のない通り道にも置く
-// （一本の通路のテーマは、どこを一方通行にしても戻れなくなるので対象外）。
+// （対象のテーマは ONEWAY_THEMES）。扉のない所は、両側を壁にはさまれた狭い通り道だけ。一方通行の扉どうしは間を空ける。
 // どの区画にも上り階段から行けて、どの区画からも上り階段へ戻れる（行ったきりで戻れない場所を作らない）向きだけを選ぶ
-const ONEWAY_FLOOR_CHANCE = 0.15;
+const ONEWAY_FLOOR_CHANCE = 0.27;   // 対象のテーマの階だけで判定するので、地下3〜9階全体では約15%
+// 一方通行の階にできるテーマ：扉や狭い通り道が多いもの。一本の通路（どこを一方通行にしても戻れなくなる）、
+// 洞窟・広い通路・部屋の連なり（狭い通り道が少なく、数か所しか置けない）は対象外
+const ONEWAY_THEMES = ['A', 'B', 'G', 'H', 'I'];
 const TELEPORT_FLOOR_CHANCE = 0.11, TELEPORT_NORMAL_MAX = 2;   // 門のある階とあわせて、テレポートの階は約15%
 function addOneWayDoors(F, rng, floor, up) {
   if (floor < 2) return;
-  const special = floor >= 3 && floor < MAX_FLOOR && F.theme !== 'E' && !F.gateFloor && rng.chance(ONEWAY_FLOOR_CHANCE);
+  const special = floor >= 3 && floor < MAX_FLOOR && ONEWAY_THEMES.includes(F.theme) && !F.gateFloor && rng.chance(ONEWAY_FLOOR_CHANCE);
   const want = special ? rng.range(10, 15) : rng.range(0, 3);
   F.oneWayFloor = special;
   const idx = (x, y) => y * W + x;
@@ -1335,14 +1338,20 @@ function addOneWayDoors(F, rng, floor, up) {
   const near = (x, y) => [[x, y], ...[0, 1, 2, 3].map(d => [x + DX[d], y + DY[d]])].some(([a, b]) => F.inside(a, b) && ['elevator', 'up', 'down', 'boss'].includes(F.cell(a, b).type));
   // 近道の通り道には置かない（帰り道が近道でなくなるのを避ける）
   const onShortcut = new Set((F.shortcutPath || []).map(p => idx(p.x, p.y)));
+  // (x,y) と向き d のとなりの区画が、どちらも進む向きの左右が開いていない（幅1の通り道）
+  const narrow = (x, y, d) => {
+    const nx = x + DX[d], ny = y + DY[d];
+    return [(d + 1) % 4, (d + 3) % 4].every(s => F.wall(x, y, s) !== OPEN && F.wall(nx, ny, s) !== OPEN);
+  };
   const cands = [], extra = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (const d of [1, 2]) {
     if (near(x, y) || near(x + DX[d], y + DY[d])) continue;
     if (onShortcut.has(idx(x, y)) && onShortcut.has(idx(x + DX[d], y + DY[d]))) continue;
     const w = F.wall(x, y, d);
     if (w === DOOR) cands.push([x, y, d]);
-    // 一方通行の階では、扉のない通り道（通路の途中、通路と部屋・部屋と部屋の境目）にも置く。部屋の中には置かない
-    else if (special && w === OPEN && F.inside(x + DX[d], y + DY[d])) {
+    // 一方通行の階では、扉のない「狭い通り道」にも置く：両側を壁にはさまれた幅1の所（細い通路の途中、部屋の入口）。
+    // 広間・洞穴・広い通路のような開けた場所や、部屋の中には置かない
+    else if (special && w === OPEN && F.inside(x + DX[d], y + DY[d]) && narrow(x, y, d)) {
       const r1 = F.cell(x, y).room, r2 = F.cell(x + DX[d], y + DY[d]).room;
       if (r1 < 0 || r2 < 0 || r1 !== r2) extra.push([x, y, d]);
     }
@@ -1350,14 +1359,18 @@ function addOneWayDoors(F, rng, floor, up) {
   rng.shuffle(cands);
   // 扉を先に使い、足りなければ扉のない通り道から
   cands.push(...rng.shuffle(extra));
+  // 一方通行の扉どうしは間を空ける（壁の中点どうしが3区画以上離れる）。並んで見えると不自然なので
+  const placed = [];
+  const tooClose = (x, y, d) => placed.some(([px, py, pd]) => Math.abs((px + DX[pd] / 2) - (x + DX[d] / 2)) + Math.abs((py + DY[pd] / 2) - (y + DY[d] / 2)) < 3);
   let made = 0;
   for (const [x, y, d] of cands) {
     if (made >= want) break;
+    if (tooClose(x, y, d)) continue;
     const orig = F.wall(x, y, d);
     for (const dir of rng.shuffle([d, (d + 2) % 4])) {
       const [sx, sy] = dir === d ? [x, y] : [x + DX[d], y + DY[d]];
       F.setOneWay(sx, sy, dir);
-      if (reachAll(false) && reachAll(true)) { made++; break; }
+      if (reachAll(false) && reachAll(true)) { made++; placed.push([x, y, d]); break; }
       F.setWall(x, y, d, orig);
     }
   }
