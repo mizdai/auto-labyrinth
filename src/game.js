@@ -210,6 +210,7 @@ export class Game {
     this.mode = 'explore'; this.lairsCleared = []; this.lairsFled = [];
     this.bagFullAtStart = this.bag.length >= 24;
     this.knownMap()[this.y * W + this.x] = 1;
+    this.log(`迷宮に入った。地下1階「${floorName(this.seed, 1)}」。`, 'sys');
     yield 2;
   }
 
