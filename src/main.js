@@ -1,4 +1,5 @@
 // 画面・入力・メインループ
+import { floorName } from './floorname.js';
 import { Game, SAVE_KEY, FORMATIONS, formationOf, ALIGN_POLICIES, FRIENDLY_POLICIES } from './game.js';
 import { POLICIES, SPELL_USE, partyLevel, targetFloor, goalOf, goalReachable } from './ai.js';
 import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest } from './render.js';
@@ -8,7 +9,6 @@ import { CLASSES, RACES, ALIGN_NAMES, STAT_NAMES, STATS, STATUS_NAMES, SCHOOL_NA
 import { ITEMS, SLOTS, SLOT_NAMES, itemName } from './items.js';
 import { charAC, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './character.js';
 import { diceStr } from './rng.js';
-import { DIR_NAMES } from './dungeon.js';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view'), mapC = $('#map'), logEl = $('#log');
@@ -142,7 +142,7 @@ function render() {
   // 地図の下の情報欄
   const town = game.location === 'town';
   $('#infoFloor').textContent = town ? '城下町' : `地下${game.floor}階`;
-  $('#infoPos').textContent = town ? '' : `(${game.x},${game.y}) ${DIR_NAMES[game.dir]}向き`;
+  $('#infoPos').textContent = town ? '' : floorName(game.seed, game.floor);
   $('#infoGold').textContent = `${game.gold.toLocaleString()}G`;
   $('#infoName').textContent = town ? (game.townState && game.townState !== '城下町' ? game.townState : '') : `目標 地下${targetFloor(game)}階`;
   $('#infoState').textContent = [game.mode === 'return' && !town ? '帰還中' : '', game.cleared ? '★迷宮制覇★' : ''].filter(Boolean).join(' ');
