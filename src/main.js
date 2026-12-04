@@ -39,7 +39,7 @@ function attach() {
   runner = game.run();
   game.onLog = (text, cls) => pendingLogs.push([text, cls]);
   game.onSave = () => save();
-  game.onVictory = () => { paused = true; updateSpeedLabel(); save(); openVictory(); };
+  game.onVictory = () => { paused = true; autoPaused = false; updateSpeedLabel(); save(); openVictory(); };
   updateSpeedLabel();
 }
 
@@ -178,7 +178,7 @@ function appendLog(text, cls) {
   if (cls) div.className = cls;
   logEl.appendChild(div);
   while (logEl.children.length > 150) logEl.removeChild(logEl.firstChild);
-  // 新しいメッセージが来たら常に最新まで移動する（過去ログは一時停止して読む）
+  // 新しいメッセージが来たら常に最新まで移動する（過去ログを読むために上へスクロールすると自動で一時停止する）
   logEl.scrollTop = logEl.scrollHeight;
 }
 
@@ -192,7 +192,17 @@ function updateSpeedLabel() {
   $('#btnPause').textContent = paused ? '▶️' : '⏸️';
   $('#btnPause').classList.toggle('on', paused);
 }
-$('#btnPause').onclick = () => { paused = !paused; updateSpeedLabel(); };
+$('#btnPause').onclick = () => { paused = !paused; autoPaused = false; updateSpeedLabel(); };
+// メッセージ欄を上へスクロールして過去のログを読んでいるあいだは自動で一時停止し、いちばん下まで戻したら再開する。
+// （新しいメッセージで最下部へ移動したときのスクロールは、いちばん下なので止まらない）
+// ボタンで止めた・再開したときは、スクロールで勝手に再開しない
+let autoPaused = false;
+logEl.addEventListener('scroll', () => {
+  if (!game) return;
+  const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 4;
+  if (!atBottom && !paused) { paused = true; autoPaused = true; updateSpeedLabel(); }
+  else if (atBottom && autoPaused) { paused = false; autoPaused = false; updateSpeedLabel(); }
+}, { passive: true });
 // 速度×2（1の位）と速度×4（2の位）をそれぞれオン・オフ。両方オンで×8、両方オフで×1
 $('#btnX2').onclick = () => { game.settings.speed ^= 1; updateSpeedLabel(); };
 $('#btnX4').onclick = () => { game.settings.speed ^= 2; updateSpeedLabel(); };
