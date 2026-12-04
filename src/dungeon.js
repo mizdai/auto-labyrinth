@@ -12,7 +12,7 @@ export const ONEWAY_POS = 4, ONEWAY_NEG = 5;
 export const isOneWay = (w) => w === ONEWAY_POS || w === ONEWAY_NEG;
 // 壁の値 w を、向き d に進むとき通れるか
 export const wallPassable = (w, d) => w === OPEN || w === DOOR || (w === ONEWAY_POS && (d === 1 || d === 2)) || (w === ONEWAY_NEG && (d === 0 || d === 3));
-export const MAP_VERSION = 11;
+export const MAP_VERSION = 12;
 export const MAX_FLOOR = 10;
 
 export class Floor {
@@ -1244,7 +1244,7 @@ function finishOpen(F, rng, floor, up, rooms, sealedFront, extraRange, needShort
 // 地下3〜9階は ONEWAY_FLOOR_CHANCE の確率で「一方通行の階」になり、10〜15か所を一方通行にする。扉が足りなければ、扉のない通り道にも置く
 // （一本の通路のテーマは、どこを一方通行にしても戻れなくなるので対象外）。
 // どの区画にも上り階段から行けて、どの区画からも上り階段へ戻れる（行ったきりで戻れない場所を作らない）向きだけを選ぶ
-const ONEWAY_FLOOR_CHANCE = 0.2;
+const ONEWAY_FLOOR_CHANCE = 0.15;
 function addOneWayDoors(F, rng, floor, up) {
   if (floor < 2) return;
   const special = floor >= 3 && floor < MAX_FLOOR && F.theme !== 'E' && rng.chance(ONEWAY_FLOOR_CHANCE);
