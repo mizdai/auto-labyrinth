@@ -335,12 +335,13 @@ export function battleScale(h) { return Math.max(1, Math.floor(h * BATTLE_CANVAS
 function battleLayout(w, h, dpr) {
   const fp = Math.round(13 * dpr);
   const pad = Math.round(fp * 0.7);
-  // 絵の大きさは、96pxの絵を画面上で2倍（192px）にするのを上限とする（敵の数によらず一定）。
+  // 絵の大きさは、96pxの絵を画面上で約1.67倍（160px）にするのを上限とする（敵の数によらず一定）。
+  // 倍率は実画素で整数倍（拡大率3の画面で1ドット5画素、2で3画素、1で2画素）にして、ドットの大きさが不揃いにならないようにする。
   // 名前4行分の下に収まればそこに、収まらない狭い画面では名前3行分の下までを使い、4行目の名前は絵に重ねて書く
   const top4 = pad + fp * (1 + 3 * 1.45) + fp * 0.4;
   const top3 = pad + fp * (1 + 2 * 1.45) + fp * 0.4;
   const fit = (top) => Math.floor((h - top - pad * 0.5) / SPRITE_PX);
-  const want = Math.min(Math.round(2 * dpr), Math.floor(w / 2 / (SPRITE_PX * 0.82)));
+  const want = Math.min(Math.max(1, Math.round(dpr * 5 / 3)), Math.floor(w / 2 / (SPRITE_PX * 0.82)));
   const scale = Math.max(1, Math.min(want, fit(top4) >= want ? want : fit(top3)));
   const size = SPRITE_PX * scale;
   const bottom = Math.round(h - pad * 0.5);
