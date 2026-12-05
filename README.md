@@ -73,9 +73,10 @@
 
 - 元画像: `assets/src/monsters-sheet.png`（9列×5行、マゼンタ背景。並びは `src/monsters.js` の定義順。最初の45種ぶん）
 - 追加の45種（`mosshopper` 以降）の元画像: `assets/src/monsters-sheet-2.png`（最初の45種と同じ仕様）。切り出し方は `docs/monster-art-2.md`
+- 今の絵の仕様（2026年12月の描き直し版、両シート共通）: 1ドット＝2×2ピクセル、ファミコン風の色、1体あたり3色＋影の黒。黒背景で描いているので、取り込むときはマゼンタと黒の両方を透明にする（戦闘画面の背景は黒）
 - 切り出し済み: `assets/monsters/<id>.png`（96×96の等倍ドット、余白込み、背景透過）
 - 戦闘では先頭グループの絵だけを、敵の数に関係なく一定の整数倍率で表示する（他のグループは名前と数の一覧）。確認用ページ: `tools/battle-preview.html`
-- 作り直し: `python3 tools/slice_monsters.py assets/src/monsters-sheet.png assets/monsters "<id を定義順に空白区切り>" --native --fly=bat,vampbat,wisp`（飛んでいる魔物はマスの上の方へ移動）
+- 作り直し: `python3 tools/slice_monsters.py assets/src/monsters-sheet.png assets/monsters "<id を定義順に空白区切り>" --native --black`（`--black` で黒も透明にする。飛んでいる魔物は描かれた位置のまま使うので `--fly` は付けない）
 - 制作指示書: `docs/monster-art.md`（追加の45体は `docs/monster-art-2.md`）
 
 ## バランス検証

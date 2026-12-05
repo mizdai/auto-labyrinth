@@ -5,6 +5,7 @@
 
 --native : 等倍のドット絵（1ドット=1ピクセル、背景は正確な #FF00FF）。
            切り出して背景を透明にするだけで、縮小・減色はしない。
+--black  : --native と併用。真っ黒（#000000 付近）も背景として透明にする（黒背景前提で描いた絵）。
 --grid=CxR : シートの列数×行数（既定 9x5）
 --out=N  : 拡大画像のときの出力サイズ（既定88。今のゲームの絵は96）
 --fly    : 飛んでいる魔物。絵をマスの上の方（上端から FLY_TOP ドット）へ移動する。
@@ -35,9 +36,11 @@ def find_lines(dark, n_expected):
     return lines
 
 
-def process_native(cell):
+def process_native(cell, black=False):
     a = np.asarray(cell.convert('RGB')).astype(np.int16)
     bg = (np.abs(a[..., 0] - 255) <= 8) & (a[..., 1] <= 8) & (np.abs(a[..., 2] - 255) <= 8)
+    if black:
+        bg |= a.max(axis=2) <= 8
     alpha = np.where(bg, 0, 255).astype(np.uint8)
     rgb = np.where(bg[..., None], 0, a).astype(np.uint8)
     return Image.fromarray(np.dstack([rgb, alpha]), 'RGBA')
@@ -125,7 +128,7 @@ def main():
             if native:
                 x0, x1 = cols[c][1] + 1, cols[c + 1][0]
                 y0, y1 = rows[r][1] + 1, rows[r + 1][0]
-                img = process_native(im.crop((x0, y0, x1, y1)))
+                img = process_native(im.crop((x0, y0, x1, y1)), '--black' in sys.argv)
             else:
                 x0, x1 = cols[c][1] + 3, cols[c + 1][0] - 2
                 y0, y1 = rows[r][1] + 3, rows[r + 1][0] - 2
