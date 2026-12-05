@@ -72,7 +72,7 @@ const RAW = [
   ['mummy', '包帯の死者', 5, '6d8', 5, '1d8', '1d3', '4-6', 'undead', 'undead noSleep poison'],
   ['dustdevil',  '塵の旋風',       5, '4d8',  2, '1d6',           '1d3', '5-6', 'spirit', 'breath noSleep'],
   ['ogre', '人喰い大鬼', 6, '6d8', 5, '2d8,1d8', '1d3', '5-6', 'giant', ''],
-  ['ghostwolf', '幽狼', 6, '6d8', 3, '1d8,1d6', '2d3', '5-7', 'spirit', 'noSleep resist20 paralyze'],
+  ['ghostwolf', '幽狼', 6, '6d8', 3, '1d8,1d8', '2d3', '5-7', 'spirit', 'noSleep resist20'],
   ['mercenary', '雇われ剣士', 6, '6d8', 2, '1d10,1d8', '1d4', '5-7', 'human', ''],
   ['witchdoctor','呪医',           6, '5d8',  6, '1d6',           '1d3', '5-7', 'caster', 'priest3 mage2'],
   ['gorgon',     '蛇髪の魔女',     7, '6d8',  4, '1d6',           '1d2', '6-8', 'caster', 'stone mage3'],

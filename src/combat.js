@@ -14,10 +14,18 @@ import { MAX_FLOOR } from './dungeon.js';
 const FRIENDLY_TYPES = ['human', 'humanoid', 'caster'];
 const FRIENDLY_CHANCE = 0.2;
 
+// 中層（地下2〜7階）の手ごたえ：強い魔物の選ばれやすさ（重みの指数）と、2グループ目が出る確率の上乗せ。
+// AIは十分に育ってから下りるので、何もしないと中層が簡単すぎて地下8階で急に難しくなる。その段差をならす
+const STRONG_BIAS = [1, 1, 1.2, 2.0, 2.2, 2.4, 2.4, 2.0, 1, 1, 1];
+const EXTRA_GROUP = [0, 0, 0.04, 0.12, 0.14, 0.16, 0.16, 0.10, 0, 0, 0];
+// 1つ下の階の魔物の一覧から選ぶ確率（同じ遭遇の中ではまとめて切り替える）
+const LOOKAHEAD = [0, 0, 0.1, 0.25, 0.5, 0.45, 0.45, 0.25, 0, 0, 0];
 export function makeEncounter(floor, opts = {}) {
-  const pool = monstersForFloor(floor, opts.seed);
+  const ahead = LOOKAHEAD[floor] || 0;
+  const pool = monstersForFloor(ahead && R.chance(ahead) ? floor + 1 : floor, opts.seed);
+  const bias = STRONG_BIAS[floor] || 1, extra = EXTRA_GROUP[floor] || 0;
   let nGroups = 1;
-  if (R.chance(floor <= 2 ? 0.08 : 0.15 + floor * 0.04)) nGroups++;
+  if (R.chance((floor <= 2 ? 0.08 : 0.15 + floor * 0.04) + extra)) nGroups++;
   if (floor >= 3 && R.chance(floor * 0.03)) nGroups++;
   if (opts.lair && floor >= 2) nGroups = Math.min(4, nGroups + 1);
   const groups = [];
@@ -26,7 +34,7 @@ export function makeEncounter(floor, opts = {}) {
     let cand = pool.filter(m => !used.has(m.id));
     if (!cand.length) break;
     // 深い階ほど強い敵が出やすい
-    const m = R.weighted(cand, mm => 1 + Math.max(0, mm.lv - floor * 0.6));
+    const m = R.weighted(cand, mm => Math.pow(1 + Math.max(0, mm.lv - floor * 0.6), bias));
     used.add(m.id);
     let n = Math.max(1, Math.min(9, R.roll(m.group)));
     if (opts.lair) n = Math.min(9, n + 1);
