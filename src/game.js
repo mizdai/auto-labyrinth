@@ -350,9 +350,11 @@ export class Game {
 
   *inn() {
     this.enter('inn');
-    // まずは大部屋で休み呪文を回復、僧侶の呪文で傷を癒やす
+    // まずは大部屋で休み呪文を回復、僧侶の呪文で傷を癒やす。レベルが上がるのは休んだとき（最初の1週間）
+    let more = 0;   // 最初の1週間のあとに休んだ週の数
     for (let cycle = 0; cycle < 12; cycle++) {
       this.restWeek(INN_ROOMS[0]);
+      if (cycle === 0) { this.log(`${INN_ROOMS[0].name}で1週間休んだ。`); yield 1; } else more++;
       for (const c of this.party) for (const m of tryLevelUp(c)) { this.log(m, m.includes('老衰') ? 'bad' : 'good'); yield 1; }
       let casts = 0;
       for (let k = 0; k < 30; k++) {
@@ -378,7 +380,7 @@ export class Game {
       this.restWeek(room);
       weeks++;
     }
-    if (weeks) { this.log(`${weeks}週間休んだ。`); yield 1; }
+    if (more + weeks) { this.log(`さらに${more + weeks}週間休んだ。`); yield 1; }
     for (const c of this.party) for (const m of tryLevelUp(c)) { this.log(m, m.includes('老衰') ? 'bad' : 'good'); yield 1; }
     for (const c of this.party) restoreMP(c);
   }
