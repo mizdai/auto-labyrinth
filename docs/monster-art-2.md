@@ -174,7 +174,7 @@ cp /tmp/sheet2/{imp,thornlizard,harpy,cockatrice}.png assets/monsters/
 
 ## 受け取った後の取り込み
 
-元画像は、最初の45体と合わせて1枚の `assets/src/monsters-sheet.png`（9列×10行、884×982）にまとめてあります。上の5行が最初の45体（`docs/monster-art.md` の一覧順）、下の5行がこの45体（上の一覧の番号順）です。今の絵は2026年12月の描き直し版で、1ドット2×2、ファミコン風の色、1体3色＋影の黒、黒背景前提です。マゼンタと黒の両方を透明にして、描かれた位置のまま等倍で切り出します。
+元画像は、最初の45体と合わせて1枚の `assets/src/monsters-sheet.png`（9列×10行、884×982）にまとめてあります。上の5行が最初の45体（`docs/monster-art.md` の一覧順）、下の5行がこの45体（上の一覧の番号順）です。今の絵は第3版（仕様は `docs/monster-art-3.md`）で、等倍のドット絵（1ドット＝1ピクセル）、1体3色＋影の黒、黒背景前提です。マゼンタと黒の両方を透明にして、描かれた位置のまま等倍で切り出します。
 
 ```bash
 python3 tools/slice_monsters.py assets/src/monsters-sheet.png assets/monsters "$(python3 -c "import re;print(' '.join(m.group(1) for l in open('docs/monster-art.md',encoding='utf-8') if (m:=re.match(r'\|\s*([a-z]+)\s*\|[^|]*\|[^|]*\|\s*(S|M|L|XL)',l))))") $(grep -oP '^\| \d+ \| \K[a-z]+' docs/monster-art-2.md | tr '\n' ' ')" --native --black --grid=9x10
