@@ -97,6 +97,18 @@ const RAW = [
   ['abysslord',  '深淵の主ザル=ガドラ', 20, '40d10+60', -6, '4d8,4d8', '1d1', '0-0', 'demon', 'mage7 priest5 resist60 noSleep boss breath'],
 ];
 
+// 直接攻撃の重さ：命中1回ごとにダメージを足す。1ターンに全部当たったときの合計が「(Lv−2) × MELEE_K × 体の重さ」（1回あたり MELEE_CAP まで）になるよう、攻撃の回数で割る。
+// 体の重さは種別ごと。術者は打撃が弱いので足さず、霊体・呪文主体のアンデッドも控えめにする
+const MELEE_K = 2.0;
+const MELEE_CAP = 8;   // 1回の命中で足す上限
+const BODY = { giant: 1.2, golem: 1.2, dragon: 1, demon: 1, human: 1, humanoid: 1, beast: 0.8, undead: 0.8, insect: 0.6, slime: 0.5, spirit: 0.5, caster: 0 };
+const BODY_OVERRIDE = { lich: 0.2, banshee: 0.2, wisp: 0.2, bogshade: 0.3, vampire: 0.6, harpy: 0.5, deathknight: 1 };
+function meleeBonus(m) {
+  const body = BODY_OVERRIDE[m.id] ?? BODY[m.type] ?? 1;
+  if (m.flags.boss) return 0;   // ラスボスは戦闘全体で調整済みなので足さない
+  return Math.min(MELEE_CAP, Math.round(Math.max(0, m.lv - 2) * MELEE_K * body / m.atk.length));
+}
+
 export const MONSTERS = {};
 for (const [id, name, lv, hp, ac, atk, grp, fl, type, flags] of RAW) {
   const [f1, f2] = fl.split('-').map(Number);
@@ -113,6 +125,7 @@ for (const [id, name, lv, hp, ac, atk, grp, fl, type, flags] of RAW) {
     m.flags[mm[1]] = mm[2] ? parseInt(mm[2], 10) : true;
   }
   if (m.flags.resist) m.flags.resist /= 100;
+  m.hitBonus = meleeBonus(m);
   // 経験値・所持金はLvと能力から算出
   let bonus = 1;
   for (const k of ['poison', 'paralyze', 'stone', 'drain', 'crit', 'breath', 'regen', 'mage', 'priest', 'call']) if (m.flags[k]) bonus += 0.25;

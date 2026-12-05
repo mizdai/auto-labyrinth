@@ -529,7 +529,7 @@ function* monsterAction(game, B, g, u) {
   for (const a of m.atk) {
     const roll = R.d(20);
     const need = 19 - m.lv - charAC(t, B.partyAC + (t._acBuff || 0)) + (t.status === 'asleep' ? -5 : 0);
-    if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += R.roll(a); }
+    if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += R.roll(a) + (m.hitBonus || 0); }
   }
   if (!hits) { game.log(`${m.name}の攻撃。${t.name}はかわした。`); yield 1; return; }
   game.log(`${m.name}は${t.name}に${hits}回命中、${dmg}のダメージ。`, 'hurt');
