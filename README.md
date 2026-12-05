@@ -72,12 +72,11 @@
 
 ## モンスター画像
 
-- 元画像: `assets/src/monsters-sheet.png`（9列×5行、マゼンタ背景。並びは `src/monsters.js` の定義順。最初の45種ぶん）
-- 追加の45種（`mosshopper` 以降）の元画像: `assets/src/monsters-sheet-2.png`（最初の45種と同じ仕様）。切り出し方は `docs/monster-art-2.md`
+- 元画像: `assets/src/monsters-sheet.png`（90体を1枚に。9列×10行、884×982、マゼンタ背景。上の5行が最初の45体で `docs/monster-art.md` の一覧順、下の5行が追加の45体で `docs/monster-art-2.md` の一覧順）
 - 今の絵の仕様（2026年12月の描き直し版、両シート共通）: 1ドット＝2×2ピクセル、ファミコン風の色、1体あたり3色＋影の黒。黒背景で描いているので、取り込むときはマゼンタと黒の両方を透明にする（戦闘画面の背景は黒）
 - 切り出し済み: `assets/monsters/<id>.png`（96×96の等倍ドット、余白込み、背景透過）
 - 戦闘では先頭グループの絵だけを、敵の数に関係なく一定の整数倍率で表示する（他のグループは名前と数の一覧）。確認用ページ: `tools/battle-preview.html`
-- 作り直し: `python3 tools/slice_monsters.py assets/src/monsters-sheet.png assets/monsters "<id を定義順に空白区切り>" --native --black`（`--black` で黒も透明にする。飛んでいる魔物は描かれた位置のまま使うので `--fly` は付けない）
+- 作り直し: `python3 tools/slice_monsters.py assets/src/monsters-sheet.png assets/monsters "<id をシートの並び順に空白区切り>" --native --black --grid=9x10`（そのまま使えるコマンドは `docs/monster-art-2.md` の末尾）（`--black` で黒も透明にする。飛んでいる魔物は描かれた位置のまま使うので `--fly` は付けない）
 - 城下町の画面: `assets/scenes/town.png`（96×96のドット絵。表示欄に収まる大きさで中央に。読み込めないあいだは線画で代用）
 - 制作指示書: `docs/monster-art.md`（追加の45体は `docs/monster-art-2.md`）
 

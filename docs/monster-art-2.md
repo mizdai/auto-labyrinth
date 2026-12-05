@@ -136,10 +136,10 @@
 | 44 | firedrake | 炎竜 | 橙と赤の鱗の大きな竜。四つ足で立ち、翼を広げ、口から炎があふれる | XL |
 | 45 | phantom | 幻影の剣士 | 半透明の青い剣士の姿。顔はなく、両手に細身の剣。体の輪郭がぶれる | M |
 
-## 虫の4体の差し替え（今のシートを渡して、その一部を描き換えてもらう）
+## 虫の4体の差し替え（完了済み・記録として残す。今のシートを渡して、その一部を描き換えてもらう）
 
 虫の見た目が苦手なので、髑髏蛾・大百足・女郎蜘蛛・石化甲虫を、別の魔物に差し替えました（能力値は同じ）。一覧の5・9・20・29番がその4体です。
-今のシート `assets/src/monsters-sheet-2.png`（884×492）を添付して、次の文面で依頼します。
+当時のシート（884×492、今は `assets/src/monsters-sheet.png` の下半分）を添付して、次の文面で依頼します。
 
 ```
 添付のシートは、9列×5行・45体のモンスターのドット絵です（左上から右へ1〜9番、2行目が10〜18番…）。
@@ -163,21 +163,21 @@
 29番 石化の怪鳥（小さい）：鶏の頭と体に、蛇の尾を持つ灰褐色の怪鳥。とさかは赤く、目が黄色く光る。マスの高さの約40%。
 ```
 
-届いたシートは、まず `assets/src/monsters-sheet-2.png` と見比べて、4マス以外が変わっていないかを確かめます。変わっていても、取り込むのは4マスだけです（下の手順）。
+届いたシートは、まず当時のシートと見比べて、4マス以外が変わっていないかを確かめます。変わっていても、取り込むのは4マスだけです（下の手順）。
 
 ```bash
 python3 tools/slice_monsters.py <届いたシート> /tmp/sheet2 "$(grep -oP '^\| \d+ \| \K[a-z]+' docs/monster-art-2.md | tr '\n' ' ')" --native --fly=imp,crow,bogshade,harpy,dustdevil,icesprite,banshee
 cp /tmp/sheet2/{imp,thornlizard,harpy,cockatrice}.png assets/monsters/
 ```
 
-ほかのマスが変わっていなければ、届いたシートで `assets/src/monsters-sheet-2.png` を置き換えます。
+ほかのマスが変わっていなければ、届いたシートで当時のシートを置き換えました。
 
 ## 受け取った後の取り込み
 
-今のシート `assets/src/monsters-sheet-2.png` は2026年12月の描き直し版です（5・9・20・29番も虫から差し替え済み）。最初の45体のシートと同じく、1ドット2×2、ファミコン風の色、1体3色＋影の黒で、黒背景を前提に描いています。マゼンタと黒の両方を透明にして、描かれた位置のまま等倍で切り出します。
+元画像は、最初の45体と合わせて1枚の `assets/src/monsters-sheet.png`（9列×10行、884×982）にまとめてあります。上の5行が最初の45体（`docs/monster-art.md` の一覧順）、下の5行がこの45体（上の一覧の番号順）です。今の絵は2026年12月の描き直し版で、1ドット2×2、ファミコン風の色、1体3色＋影の黒、黒背景前提です。マゼンタと黒の両方を透明にして、描かれた位置のまま等倍で切り出します。
 
 ```bash
-python3 tools/slice_monsters.py assets/src/monsters-sheet-2.png assets/monsters "$(grep -oP '^\| \d+ \| \K[a-z]+' docs/monster-art-2.md | tr '\n' ' ')" --native --black
+python3 tools/slice_monsters.py assets/src/monsters-sheet.png assets/monsters "$(python3 -c "import re;print(' '.join(m.group(1) for l in open('docs/monster-art.md',encoding='utf-8') if (m:=re.match(r'\|\s*([a-z]+)\s*\|[^|]*\|[^|]*\|\s*(S|M|L|XL)',l))))") $(grep -oP '^\| \d+ \| \K[a-z]+' docs/monster-art-2.md | tr '\n' ' ')" --native --black --grid=9x10
 ```
 
 拡大・にじみのある画像が届いた場合は、`tools/slice_monsters_fit.py`（区分ごとに高さを揃えて縮める）を使います。
