@@ -4,12 +4,16 @@ body { overscroll-behavior: none; }
 #app { max-width: 520px; margin: 0 auto; height: 100dvh; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 6px env(safe-area-inset-bottom); }
 /* 上段：左に迷宮画面、右に全体地図と情報。戦闘中は迷宮画面が上段の横幅いっぱいになる */
 #stage { position: relative; display: flex; gap: 6px; flex: none; height: max(44dvh, 260px); margin: 6px 0; }
-#viewWrap { position: relative; flex: 1; min-width: 0; border: 1px solid #445; border-radius: 4px; overflow: hidden; background: #000; }
+/* 左の列：上に1行のロケーション欄、その下に迷宮画面 */
+#viewCol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+#loc { flex: none; border: 1px solid #334; border-radius: 4px; padding: 4px 6px; font-size: 13px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#locFloor { font-weight: bold; } #locName { margin-left: 0.8em; }
+#viewWrap { position: relative; flex: 1; min-height: 0; min-width: 0; border: 1px solid #445; border-radius: 4px; overflow: hidden; background: #000; }
 #view { width: 100%; height: 100%; display: block; }
 #side { width: 38%; display: flex; flex-direction: column; gap: 6px; }
 #map { width: 100%; aspect-ratio: 1; border: 1px solid #445; border-radius: 4px; display: block; flex: none; }
 #info { flex: 1; border: 1px solid #334; border-radius: 4px; padding: 4px 6px; font-size: 13px; line-height: 1.45; overflow: hidden; }
-#infoFloor { font-weight: bold; } #infoPos { white-space: nowrap; } #infoName { color: #aab; } #infoGold { color: #e8d060; } #infoState { color: #9cf; }
+#infoName { color: #aab; } #infoGold { color: #e8d060; } #infoState { color: #9cf; }
 #stage.battle #side { display: none; }
 
 #controls { display: flex; gap: 6px; padding: 6px 0 4px; flex: none; }

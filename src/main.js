@@ -2,7 +2,7 @@
 import { floorName } from './floorname.js';
 import { Game, SAVE_KEY, FORMATIONS, formationOf, ALIGN_POLICIES, FRIENDLY_POLICIES } from './game.js';
 import { POLICIES, SPELL_USE, partyLevel, targetFloor, goalOf, goalReachable } from './ai.js';
-import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest } from './render.js';
+import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest, preloadTown } from './render.js';
 import { MONSTERS } from './monsters.js';
 import { loadNameOverrides } from './names.js';
 import { CLASSES, RACES, ALIGN_NAMES, STAT_NAMES, STATS, STATUS_NAMES, SCHOOL_NAMES } from './data.js';
@@ -11,6 +11,8 @@ import { charAC, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './c
 import { diceStr } from './rng.js';
 
 const $ = (s) => document.querySelector(s);
+// 文字が変わったときだけ書き換える
+const setText = (s, t) => { const el = $(s); if (el.textContent !== t) el.textContent = t; };
 const view = $('#view'), mapC = $('#map'), logEl = $('#log');
 const vctx = view.getContext('2d'), mctx = mapC.getContext('2d');
 
@@ -139,10 +141,11 @@ function render() {
     }
   }
 
-  // 地図の下の情報欄
+  // 迷宮画面の上のロケーション欄（城下町／階と階の名前）
   const town = game.location === 'town';
-  $('#infoFloor').textContent = town ? '城下町' : `地下${game.floor}階`;
-  $('#infoPos').textContent = town ? '' : floorName(game.seed, game.floor);
+  setText('#locFloor', town ? '城下町' : `地下${game.floor}階`);
+  setText('#locName', town ? '' : floorName(game.seed, game.floor));
+  // 地図の下の情報欄
   $('#infoGold').textContent = `${game.gold.toLocaleString()}G`;
   $('#infoName').textContent = town ? (game.townState && game.townState !== '城下町' ? game.townState : '') : `目標 地下${targetFloor(game)}階`;
   $('#infoState').textContent = [game.mode === 'return' && !town ? '帰還中' : '', game.cleared ? '★迷宮制覇★' : ''].filter(Boolean).join(' ');
@@ -381,5 +384,6 @@ window.addEventListener('pagehide', save);
 
 preloadSprites(Object.keys(MONSTERS));
 preloadChest();
+preloadTown();
 // 名前の上書き（メンテ画面で編集）を読み込んでから始める
 loadNameOverrides().catch(() => {}).finally(() => { boot(); requestAnimationFrame(frame); });

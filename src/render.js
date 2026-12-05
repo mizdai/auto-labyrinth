@@ -27,6 +27,16 @@ export function drawView(ctx, game, size, cam = poseOf(game), height = size) {
   ctx.lineJoin = 'round';
   ctx.strokeStyle = LINE;
   if (game.location === 'town') {
+    const img = townImg();
+    if (img.complete && img.naturalWidth) {
+      // 96×96のドット絵を、表示欄に収まる大きさで中央に（できるだけ整数倍、隙間が大きくなるときだけ半端な倍率）
+      const fit = Math.min(size, height) / img.naturalWidth;
+      const k = Math.floor(fit) >= fit * 0.85 ? Math.floor(fit) : fit;
+      const s = Math.round(img.naturalWidth * k);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, Math.round((size - s) / 2), Math.round((height - s) / 2), s, s);
+      return;
+    }
     const s = Math.min(size, height);
     ctx.save(); ctx.translate((size - s) / 2, (height - s) / 2); drawTown(ctx, s); ctx.restore();
     return;
@@ -155,6 +165,14 @@ function drawMark(ctx, it, toCam, proj) {
 function line(ctx, x1, y1, x2, y2) { ctx.strokeStyle = ctx.strokeStyle || LINE; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
 function rect(ctx, l, t, r, b) { ctx.beginPath(); ctx.rect(l, t, r - l, b - t); ctx.stroke(); }
 
+// 城下町の絵（assets/scenes/town.png）。読み込めないあいだは線画で代用
+let townImage = null;
+function townImg() {
+  if (!townImage) { townImage = new Image(); townImage.src = new URL('../assets/scenes/town.png', import.meta.url).href; }
+  return townImage;
+}
+export function preloadTown() { townImg(); }
+
 function drawTown(ctx, size) {
   ctx.strokeStyle = LINE;
   const s = size;
@@ -170,8 +188,6 @@ function drawTown(ctx, size) {
   rect(ctx, s * 0.12, s * 0.5, s * 0.88, base);
   ctx.beginPath(); ctx.arc(s / 2, base, s * 0.09, Math.PI, 0); ctx.stroke();
   for (let i = 0; i < 9; i++) { const x = s * 0.12 + i * s * 0.095; rect(ctx, x, s * 0.47, x + s * 0.045, s * 0.5); }
-  ctx.fillStyle = '#d8e0e8'; ctx.font = `${s / 16}px sans-serif`; ctx.textAlign = 'center';
-  ctx.fillText('城 下 町', s / 2, s * 0.92);
 }
 
 // ミニマップ：既知の区画だけ描く
