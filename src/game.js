@@ -1,5 +1,6 @@
 // ゲーム全体の状態と進行（AIによる自動進行）
 import { floorName } from './floorname.js';
+import { townNames } from './townname.js';
 import { R } from './rng.js';
 import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES } from './data.js';
 import { ITEMS, SLOTS, SHOP_BASE, itemName } from './items.js';
@@ -93,7 +94,8 @@ export class Game {
     this.onLog = null;
     this.battle = null;
     this.chestView = null;
-    this.townState = '';
+    this.townState = '';   // 城下町で今いる施設の名前（ロケーション欄に出す）
+    this.visited = new Set(); this.visitPending = null;
     this.lastWander = null;
   }
 
@@ -115,12 +117,24 @@ export class Game {
   }
 
   log(text, cls = '') {
+    // 施設に入ってから最初に何か起きたとき、その前に「〜を訪れた。」を出す（用事がなければ出さない）
+    if (this.visitPending) { const v = this.visitPending; this.visitPending = null; this.log(`${v}を訪れた。`, 'sys'); }
     this.logs.push({ text, cls });
     if (this.logs.length > 300) this.logs.splice(0, this.logs.length - 300);
     if (this.onLog) this.onLog(text, cls);
   }
 
   get F() { return getFloor(this.seed, this.floor); }
+  get towns() { return townNames(this.seed); }
+  // 城下町の施設に入る（key：inn・temple・shop・training・tavern）。ロケーション欄に施設名を出し、
+  // そこで何か起きたら「〜を訪れた。」をログに出す。同じ帰還で2度目に入ったときは出さない
+  enter(key) {
+    const name = this.towns[key];
+    this.townState = name;
+    this.visitPending = this.visited.has(key) ? null : name;
+    this.visited.add(key);
+  }
+  leave() { this.townState = ''; this.visitPending = null; }
   knownMap(floor = this.floor) {
     if (!this.known[floor]) this.known[floor] = new Uint8Array(W * H);
     return this.known[floor];
@@ -175,28 +189,29 @@ export class Game {
 
   // ================= 城下町 =================
   *town() {
-    this.townState = '城下町';
+    this.townState = '';
+    this.visited = new Set(); this.visitPending = null;
     this.dungeonWard = 0;   // 迷宮にいるあいだ続く障壁・守りは、地上に戻ると消える
     this.dungeonAC = 0;
     this.dungeonFloat = false;   // ウキミ（落とし穴にかからない）も地上に戻ると切れる
     this.bossBeaten = false;   // ラスボスは1回の探索につき1度まで（制覇後も、町に戻ればまた戦える）
     this.battle = null;
-    this.log('―― 城下町 ――', 'sys');
+    this.log(this.stats.trips ? `${this.towns.town}の城下町に帰還した。` : `${this.towns.town}の城下町にたどり着いた。`, 'sys');
     if (this.victoryPending && !this.cleared) yield* this.arriveVictorious();
     for (const c of this.party) c.poison = false;
     yield 2;
     yield* this.temple();
     yield* this.fillParty();
-    yield* this.inn();
+    yield* this.inn(); this.leave();
     // レベルアップで老衰により亡くなった仲間がいれば、パーティから外して補充する
     if (this.party.some(c => c.status === 'lost')) {
       this.stats.deaths += this.party.filter(c => c.status === 'lost').length;
       this.party = this.party.filter(c => c.status !== 'lost');
       yield* this.fillParty();
     }
-    yield* this.training();
-    yield* this.identify();
-    yield* this.shop();
+    yield* this.training(); this.leave();
+    yield* this.identify(); this.leave();
+    yield* this.shop(); this.leave();
     this.sortParty();
     if (this.onSave) this.onSave();
     // 出発：行き先がランダム・巡回なら、この探索の目標の階を決める
@@ -226,9 +241,9 @@ export class Game {
   templeCost(c) { return (TEMPLE_COST[c.status] || 0) * c.level; }
 
   *temple() {
-    this.townState = '寺院';
     const order = ['paralyzed', 'stoned', 'dead', 'ash'];
     const patients = [...this.party, ...this.reserve].filter(c => order.includes(c.status));
+    if (patients.length) this.enter('temple');
     patients.sort((a, b) => (this.party.includes(b) - this.party.includes(a)) || charValue(b) - charValue(a));
     // 死体の蘇生に失敗して灰になったら、お金が足りる限りその場で続けて灰からの蘇生も試す
     for (const c of patients) while (order.includes(c.status)) {
@@ -246,6 +261,7 @@ export class Game {
       }
       yield 2;
     }
+    this.leave();
     this.party = this.party.filter(c => c.status !== 'lost');
     this.reserve = this.reserve.filter(c => c.status !== 'lost');
     // 復帰した控えを戦力として戻す
@@ -294,6 +310,7 @@ export class Game {
       }
     }
     const used = new Set([...this.party, ...this.reserve].map(c => c.name));
+    if (this.party.length < 6) this.enter('tavern');
     while (this.party.length < 6) {
       // 足りない系統を補充：編成方針の目標と今の仲間の系統の合計を比べ、いちばん足りない系統の新人を雇う。
       // 職業は、新人の能力値と性格でなれる、その系統のいちばん上の職業（戦士系なら忍者→君主→侍→戦士）
@@ -307,9 +324,10 @@ export class Game {
       // 新人は支度金を持ってくる
       this.gold += R.range(100, 200);
       this.party.push(c);
-      this.log(`訓練場で新たな仲間${c.name}（${CLASSES[c.cls].name}）を加えた。`, 'sys');
+      this.log(`新たな仲間${c.name}（${CLASSES[c.cls].name}）を加えた。`, 'sys');
       yield 1;
     }
+    this.leave();
     this.sortParty();
   }
 
@@ -331,7 +349,7 @@ export class Game {
   }
 
   *inn() {
-    this.townState = '宿屋';
+    this.enter('inn');
     // まずは大部屋で休み呪文を回復、僧侶の呪文で傷を癒やす
     for (let cycle = 0; cycle < 12; cycle++) {
       this.restWeek(INN_ROOMS[0]);
@@ -360,7 +378,7 @@ export class Game {
       this.restWeek(room);
       weeks++;
     }
-    if (weeks) { this.log(`宿屋で${weeks}週間休んだ。`); yield 1; }
+    if (weeks) { this.log(`${weeks}週間休んだ。`); yield 1; }
     for (const c of this.party) for (const m of tryLevelUp(c)) { this.log(m, m.includes('老衰') ? 'bad' : 'good'); yield 1; }
     for (const c of this.party) restoreMP(c);
   }
@@ -378,11 +396,11 @@ export class Game {
   *training() {
     const plan = classChangePlan(this);
     if (!plan) return;
-    this.townState = '訓練場';
+    this.enter('training');
     const { c, cls, bench } = plan;
     const before = { age: c.age, level: c.level, stats: { ...c.stats } };
     const { from, removed } = changeClass(c, cls);
-    this.log(`訓練場で、${c.name}が${CLASSES[from].name}から${CLASSES[cls].name}に転職した！`, 'good');
+    this.log(`${c.name}が${CLASSES[from].name}から${CLASSES[cls].name}に転職した！`, 'good');
     if (c.goal === cls) c.goal = 'auto';   // 目標の職業に就いたら、目標は「おまかせ」に戻す
     // レベルアップのときと同じ形で、変わった値だけを並べる
     const changes = [];
@@ -405,7 +423,7 @@ export class Game {
   goldReserve() { return Math.round(TEMPLE_COST.dead * partyLevel(this) * 1.2); }
 
   *identify() {
-    this.townState = '鑑定';
+    this.leave();
     const bishop = this.party.find(c => c.cls === 'bishop' && canAct(c));
     for (const e of this.bag) {
       if (e.identified) continue;
@@ -418,8 +436,9 @@ export class Game {
       }
       const fee = Math.ceil(it.price / 2);
       if (this.gold - fee > this.goldReserve() * 0.5) {
+        if (this.townState !== this.towns.shop) this.enter('shop');
         this.gold -= fee; e.identified = true;
-        this.log(`商店で${it.unknown}を鑑定してもらった。…${it.name}だ。（${fee}G）`); yield 1;
+        this.log(`${it.unknown}を鑑定してもらった。…${it.name}だ。（${fee}G）`); yield 1;
       }
     }
   }
@@ -427,9 +446,10 @@ export class Game {
   bestScoreFor(c, slot) { const e = c.equip[slot]; return e ? itemScore(c, ITEMS[e.id]) : 0; }
 
   *shop() {
-    this.townState = '商店';
-    // 袋の中から装備
+    // 袋の中から装備（店に入る前に済ませる）
+    this.leave();
     this.equipFromBag();
+    this.enter('shop');
     // 不要品を売る
     let sold = 0, income = 0;
     for (let i = this.bag.length - 1; i >= 0; i--) {

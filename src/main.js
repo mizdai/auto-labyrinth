@@ -143,9 +143,9 @@ function render() {
 
   // 迷宮画面の上のロケーション欄（城下町／階と階の名前）
   const town = game.location === 'town';
-  setText('#locFloor', town ? '城下町' : `地下${game.floor}階`);
+  setText('#locFloor', town ? game.towns.town : `地下${game.floor}階`);
   // 城下町では今いる施設（商店・宿屋など）を、迷宮では階の名前を横に出す
-  setText('#locName', town ? (game.townState && game.townState !== '城下町' ? game.townState : '') : floorName(game.seed, game.floor));
+  setText('#locName', town ? (game.townState || '') : floorName(game.seed, game.floor));
   // 地図の下の情報欄
   setText('#infoGold', `${game.gold.toLocaleString()}G`);
   setText('#infoState', [game.mode === 'return' && !town ? '帰還中' : '', game.cleared ? '★迷宮制覇★' : ''].filter(Boolean).join(' '));
