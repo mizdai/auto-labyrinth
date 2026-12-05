@@ -12,7 +12,7 @@ export const ONEWAY_POS = 4, ONEWAY_NEG = 5;
 export const isOneWay = (w) => w === ONEWAY_POS || w === ONEWAY_NEG;
 // 壁の値 w を、向き d に進むとき通れるか
 export const wallPassable = (w, d) => w === OPEN || w === DOOR || (w === ONEWAY_POS && (d === 1 || d === 2)) || (w === ONEWAY_NEG && (d === 0 || d === 3));
-export const MAP_VERSION = 15;
+export const MAP_VERSION = 16;
 export const MAX_FLOOR = 10;
 
 export class Floor {
@@ -764,19 +764,85 @@ function genHall(rng, floor, up, needShortcut) {
   const T = blankFloor(floor, 'H');
   const { F } = T;
   const band = 3;                                   // 外周：部屋2列＋通路1列
-  const hall = { x: band, y: band, w: W - band * 2, h: H - band * 2 };
-  // 広間の壁：周りの通路とのあいだ。ところどころ開けて出入り口にする
+  // 広間の形：辺ごとに、通路のすぐ内側へもう1列ぶん部屋を並べて広間を狭めることがある（最大2辺。広間が長方形や片寄りになる）
+  const deep = new Set(rng.shuffle([0, 1, 2, 3]).slice(0, rng.pick([0, 1, 1, 2])));   // 0北 1東 2南 3西
+  const ins = [0, 1, 2, 3].map(d => deep.has(d) ? band + 2 : band);
+  const hall = { x: ins[3], y: ins[0], w: W - ins[1] - ins[3], h: H - ins[0] - ins[2] };
+  // 広間の壁：周りの通路とのあいだ。ところどころ開けて出入り口にする（内側に部屋を並べた辺には開けない）
   T.wallAround(hall);
   const gates = [];
-  for (let xx = hall.x; xx < hall.x + hall.w; xx++) { gates.push([xx, hall.y, 0]); gates.push([xx, hall.y + hall.h - 1, 2]); }
-  for (let yy = hall.y; yy < hall.y + hall.h; yy++) { gates.push([hall.x, yy, 3]); gates.push([hall.x + hall.w - 1, yy, 1]); }
+  for (let xx = hall.x; xx < hall.x + hall.w; xx++) { if (!deep.has(0)) gates.push([xx, hall.y, 0]); if (!deep.has(2)) gates.push([xx, hall.y + hall.h - 1, 2]); }
+  for (let yy = hall.y; yy < hall.y + hall.h; yy++) { if (!deep.has(3)) gates.push([hall.x, yy, 3]); if (!deep.has(1)) gates.push([hall.x + hall.w - 1, yy, 1]); }
   rng.shuffle(gates);
   for (const [x, y, d] of gates.slice(0, rng.range(4, 7))) F.setWall(x, y, d, OPEN);
-  // 柱：一定の間隔で1区画の岩盤。上り階段の区画は柱にしない
-  const step = rng.pick([3, 4]), ph = rng.int(2) + 1;
-  for (let yy = hall.y + ph; yy < hall.y + hall.h - 1; yy += step) for (let xx = hall.x + ph; xx < hall.x + hall.w - 1; xx += step) {
-    if (xx === up.x && yy === up.y) continue;
-    T.solid(xx, yy);
+  // 内側の部屋の列（通路と広間のあいだ、2列）。長さ2〜4で区切る
+  const innerStrips = [];
+  if (deep.has(0)) innerStrips.push({ horiz: true, y: band, x0: band, x1: W - band });
+  if (deep.has(2)) innerStrips.push({ horiz: true, y: H - band - 2, x0: band, x1: W - band });
+  if (deep.has(3)) innerStrips.push({ horiz: false, x: band, y0: ins[0], y1: H - ins[2] });
+  if (deep.has(1)) innerStrips.push({ horiz: false, x: W - band - 2, y0: ins[0], y1: H - ins[2] });
+  for (const s of innerStrips) {
+    let pos = s.horiz ? s.x0 : s.y0;
+    const end = s.horiz ? s.x1 : s.y1;
+    while (pos < end) {
+      const len = Math.min(end - pos, rng.range(2, 4));
+      const r = s.horiz ? { x: pos, y: s.y, w: len, h: 2 } : { x: s.x, y: pos, w: 2, h: len };
+      pos += len;
+      if (T.inRect(r, up.x, up.y)) continue;
+      T.addRoom(r);
+    }
+  }
+  // 広間の中の作り：毎回同じに見えないよう、いくつかの型から選ぶ。上り階段の区画は柱や壁にしない
+  const pillar = (x, y) => { if (!(x === up.x && y === up.y) && T.inRect(hall, x, y)) T.solid(x, y); };
+  const hx0 = hall.x, hy0 = hall.y, hx1 = hall.x + hall.w - 1, hy1 = hall.y + hall.h - 1;
+  // 広間を区切る壁（縦なら x と x+1 のあいだ、横なら y と y+1 のあいだ）。ところどころ開ける
+  const divider = (vertical, at, openings) => {
+    const span = vertical ? [hy0, hy1] : [hx0, hx1];
+    const cells = []; for (let k = span[0]; k <= span[1]; k++) cells.push(k);
+    const open = new Set(rng.shuffle(cells.slice()).slice(0, openings));
+    for (const k of cells) if (!open.has(k)) { if (vertical) F.setWall(at, k, 1, WALL); else F.setWall(k, at, 2, WALL); }
+  };
+  const variant = rng.pick(['grid', 'nave', 'ring', 'sanctum', 'twin', 'quad']);
+  F.hallVariant = variant;
+  if (variant === 'grid') {
+    // 碁盤の目に並ぶ柱
+    const step = rng.pick([3, 4]), ph = rng.int(2) + 1;
+    for (let yy = hy0 + ph; yy < hy1; yy += step) for (let xx = hx0 + ph; xx < hx1; xx += step) pillar(xx, yy);
+  } else if (variant === 'nave') {
+    // 身廊：2列の柱が向かい合って、中央に太い通り道を作る（縦か横）
+    const vert = rng.chance(0.5), inset = rng.pick([3, 4]), gap = rng.pick([2, 3]);
+    for (let k = (vert ? hy0 : hx0) + 1; k < (vert ? hy1 : hx1); k += gap) {
+      if (vert) { pillar(hx0 + inset, k); pillar(hx1 - inset, k); } else { pillar(k, hy0 + inset); pillar(k, hy1 - inset); }
+    }
+  } else if (variant === 'ring') {
+    // 柱の輪：広間の内側をぐるりと柱が囲み、中央は開けた空間
+    const inset = rng.pick([2, 3]);
+    for (let xx = hx0 + inset; xx <= hx1 - inset; xx += 2) { pillar(xx, hy0 + inset); pillar(xx, hy1 - inset); }
+    for (let yy = hy0 + inset + 2; yy <= hy1 - inset - 2; yy += 2) { pillar(hx0 + inset, yy); pillar(hx1 - inset, yy); }
+  } else if (variant === 'sanctum') {
+    // 聖所：広間の中央に壁で囲まれた小部屋。周りに柱をまばらに
+    const sw = rng.range(4, 6), sh = rng.range(4, 6);
+    const r = { x: hx0 + Math.floor((hall.w - sw) / 2), y: hy0 + Math.floor((hall.h - sh) / 2), w: sw, h: sh };
+    if (!T.inRect(r, up.x, up.y)) T.addRoom(r);
+    for (let yy = hy0 + 1; yy < hy1; yy += 3) for (let xx = hx0 + 1; xx < hx1; xx += 3) {
+      if (xx >= r.x - 1 && xx <= r.x + r.w && yy >= r.y - 1 && yy <= r.y + r.h) continue;
+      if (rng.chance(0.6)) pillar(xx, yy);
+    }
+  } else if (variant === 'twin') {
+    // 二つの広間：真ん中を壁で仕切り、数か所だけ行き来できる。それぞれに柱
+    const vert = rng.chance(0.5), mid = (vert ? hx0 : hy0) + Math.floor((vert ? hall.w : hall.h) / 2) - 1;
+    divider(vert, mid, rng.range(2, 3));
+    const step = 3;
+    for (let yy = hy0 + 1; yy < hy1; yy += step) for (let xx = hx0 + 1; xx < hx1; xx += step) {
+      if ((vert ? xx : yy) === mid || (vert ? xx : yy) === mid + 1) continue;
+      pillar(xx, yy);
+    }
+  } else {
+    // 四つの間：十字の壁で広間を4つに分け、それぞれの真ん中に柱
+    const mx = hx0 + Math.floor(hall.w / 2) - 1, my = hy0 + Math.floor(hall.h / 2) - 1;
+    divider(true, mx, rng.range(2, 3));
+    divider(false, my, rng.range(2, 3));
+    for (const [cx, cy] of [[hx0 + 3, hy0 + 3], [hx1 - 3, hy0 + 3], [hx0 + 3, hy1 - 3], [hx1 - 3, hy1 - 3]]) pillar(cx, cy);
   }
   // 外周の小部屋（2列の帯を、長さ2〜4で区切る）
   const sides = [
@@ -785,7 +851,10 @@ function genHall(rng, floor, up, needShortcut) {
     { horiz: false, x: 0, y0: 2, y1: H - 2 },       // 西
     { horiz: false, x: W - 2, y0: 2, y1: H - 2 },   // 東
   ];
-  for (const s of sides) {
+  // 外周の小部屋は、4辺すべてとは限らない（1〜2辺は開けた回廊のままにすることがある）
+  const bare = new Set(rng.shuffle([0, 1, 2, 3]).slice(0, rng.pick([0, 0, 1, 2])));
+  for (const [si, s] of sides.entries()) {
+    if (bare.has(si)) continue;
     let pos = s.horiz ? s.x0 : s.y0;
     const end = s.horiz ? s.x1 : s.y1;
     while (pos < end) {
