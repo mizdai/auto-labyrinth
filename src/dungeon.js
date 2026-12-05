@@ -12,7 +12,7 @@ export const ONEWAY_POS = 4, ONEWAY_NEG = 5;
 export const isOneWay = (w) => w === ONEWAY_POS || w === ONEWAY_NEG;
 // 壁の値 w を、向き d に進むとき通れるか
 export const wallPassable = (w, d) => w === OPEN || w === DOOR || (w === ONEWAY_POS && (d === 1 || d === 2)) || (w === ONEWAY_NEG && (d === 0 || d === 3));
-export const MAP_VERSION = 16;
+export const MAP_VERSION = 17;
 export const MAX_FLOOR = 10;
 
 export class Floor {
@@ -868,65 +868,128 @@ function genHall(rng, floor, up, needShortcut) {
   return finishOpen(F, rng, floor, up, T.rooms, new Set(), [2, 3], needShortcut);
 }
 
-// I：回廊。同心の四角い環が重なる。偶数番目の環は通路、奇数番目の環は細長い部屋の並び、中心に小部屋
+// I：回廊。四角い環が重なる。通路の環と、細長い部屋が並ぶ環が交互になる。
+// 形は毎回変わる：①全体で1組の同心の環 ②中心が片寄った環（端で切れて弧になる）③左右か上下に2組 ④4組。
+// ときどき中心から外へまっすぐ抜ける通り道（放射路）が環を横切る
 function genRings(rng, floor, up, needShortcut) {
   const T = blankFloor(floor, 'I');
-  const { F } = T;
-  const ringOf = (x, y) => Math.min(x, y, W - 1 - x, H - 1 - y);
-  // 環と環のあいだはすべて壁
+  const { F, rooms } = T;
+  const layout = rng.pick(['single', 'offset', 'twin', 'quad']);
+  F.ringLayout = layout;
+  // 環の組ごとの範囲（x0..x1, y0..y1。片寄りのときは地図の外まで広げる）。own：その組が受け持つ地図上の範囲
+  const systems = [];
+  const half = (a, b) => Math.floor((a + b) / 2);
+  if (layout === 'single') systems.push({ x0: 0, y0: 0, x1: W - 1, y1: H - 1 });
+  else if (layout === 'offset') {
+    const sx = rng.pick([-1, 1]) * rng.range(4, 7), sy = rng.pick([-1, 1]) * rng.range(0, 5);
+    // 片側だけ地図の外へ広げる（中心がずれ、外側の環が地図の端で切れて弧になる）
+    systems.push({ x0: Math.min(0, sx), y0: Math.min(0, sy), x1: W - 1 + Math.max(0, sx), y1: H - 1 + Math.max(0, sy) });
+  } else if (layout === 'twin') {
+    if (rng.chance(0.5)) { const m = half(0, W - 1); systems.push({ x0: 0, y0: 0, x1: m, y1: H - 1 }, { x0: m + 1, y0: 0, x1: W - 1, y1: H - 1 }); }
+    else { const m = half(0, H - 1); systems.push({ x0: 0, y0: 0, x1: W - 1, y1: m }, { x0: 0, y0: m + 1, x1: W - 1, y1: H - 1 }); }
+  } else {
+    const mx = half(0, W - 1), my = half(0, H - 1);
+    systems.push({ x0: 0, y0: 0, x1: mx, y1: my }, { x0: mx + 1, y0: 0, x1: W - 1, y1: my }, { x0: 0, y0: my + 1, x1: mx, y1: H - 1 }, { x0: mx + 1, y0: my + 1, x1: W - 1, y1: H - 1 });
+  }
+  const own = (x, y) => systems.length === 1 ? 0 : systems.findIndex(r => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
+  const ringOf = (x, y) => { const r = systems[own(x, y)]; return Math.min(x - r.x0, y - r.y0, r.x1 - x, r.y1 - y); };
+  const key = (x, y) => own(x, y) * 100 + ringOf(x, y);
+  // 環と環のあいだ、組と組のあいだはすべて壁
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (const d of [1, 2]) {
     const nx = x + DX[d], ny = y + DY[d];
-    if (F.inside(nx, ny) && ringOf(x, y) !== ringOf(nx, ny)) F.setWall(x, y, d, WALL);
+    if (F.inside(nx, ny) && key(x, y) !== key(nx, ny)) F.setWall(x, y, d, WALL);
   }
-  // 奇数番目の環：長さ3〜6の部屋に区切る（環に沿って一周）
-  const ringCells = (k) => {
-    const out = [];
-    for (let x = k; x < W - k; x++) out.push([x, k]);
-    for (let y = k + 1; y < H - k; y++) out.push([W - 1 - k, y]);
-    for (let x = W - 2 - k; x >= k; x--) out.push([x, H - 1 - k]);
-    for (let y = H - 2 - k; y > k; y--) out.push([k, y]);
-    return out;
-  };
-  const rooms = T.rooms;
-  for (let k = 1; k < 10; k += 2) {
-    const cells = ringCells(k);
-    if (k >= 9 || cells.length <= 8) {
-      // 中心：小部屋ひとつ
-      if (cells.some(([x, y]) => x === up.x && y === up.y)) continue;
-      const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
-      const r = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1 };
-      T.addRoom(r);
-      continue;
+  // 放射路：組の中心から外へまっすぐ（縦か横、または十字）。この区画は部屋にしない
+  const spoke = new Set();
+  for (const r of systems) {
+    if (!rng.chance(layout === 'quad' ? 0.25 : 0.45)) continue;
+    const cx = half(r.x0, r.x1), cy = half(r.y0, r.y1);
+    const dirs = rng.pick([['h'], ['v'], ['h', 'v']]);
+    for (const dd of dirs) for (let t = (dd === 'h' ? r.x0 : r.y0); t <= (dd === 'h' ? r.x1 : r.y1); t++) {
+      const x = dd === 'h' ? t : cx, y = dd === 'h' ? cy : t;
+      if (F.inside(x, y) && own(x, y) === systems.indexOf(r)) spoke.add(y * W + x);
     }
-    let i = rng.int(3);
-    // 環を区切って部屋にする（部屋は環に沿った細長い区画。角で曲がる部屋もできる）
-    while (i < cells.length) {
-      const len = Math.min(cells.length - i, rng.range(3, 6));
-      const part = cells.slice(i, i + len);
-      i += len + (rng.chance(0.3) ? 1 : 0);          // ときどき1区画あけて、環をつなぐ通り道にする
-      if (part.some(([x, y]) => x === up.x && y === up.y)) continue;
-      const id = rooms.length;
-      const xs = part.map(c => c[0]), ys = part.map(c => c[1]);
-      rooms.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1, area: part.length });
-      for (const [x, y] of part) F.cell(x, y).room = id;
-      // 部屋の区画のうち、部屋の外と接する辺は壁（環の中でとなりの区画との境目も）
-      for (const [x, y] of part) for (let d = 0; d < 4; d++) {
-        const nx = x + DX[d], ny = y + DY[d];
-        if (!F.inside(nx, ny)) continue;
-        if (F.cell(nx, ny).room !== id) F.setWall(x, y, d, WALL);
+  }
+  // 環の区画を、環に沿った順に並べる（地図の外は除き、途切れたところで分ける）
+  const ringSegments = (r, k) => {
+    const x0 = r.x0 + k, y0 = r.y0 + k, x1 = r.x1 - k, y1 = r.y1 - k;
+    const path = [];
+    for (let x = x0; x <= x1; x++) path.push([x, y0]);
+    for (let y = y0 + 1; y <= y1; y++) path.push([x1, y]);
+    if (y1 > y0) for (let x = x1 - 1; x >= x0; x--) path.push([x, y1]);
+    if (x1 > x0) for (let y = y1 - 1; y > y0; y--) path.push([x0, y]);
+    const segs = []; let cur = [];
+    for (const c of path) {
+      const ok = F.inside(c[0], c[1]) && own(c[0], c[1]) === systems.indexOf(r) && ringOf(c[0], c[1]) === k;
+      if (ok) cur.push(c); else if (cur.length) { segs.push(cur); cur = []; }
+    }
+    if (cur.length) segs.push(cur);
+    // 一周つながっている環で、先頭と末尾が地図の外で切れていなければ1本のまま
+    return segs;
+  };
+  const roomPhase = rng.int(2);   // どの環を部屋の環にするか（奇数番目か偶数番目か）
+  for (const r of systems) {
+    const maxK = Math.floor(Math.min(r.x1 - r.x0, r.y1 - r.y0) / 2);
+    for (let k = 0; k <= maxK; k++) {
+      const x0 = r.x0 + k, y0 = r.y0 + k, x1 = r.x1 - k, y1 = r.y1 - k;
+      const core = (x1 - x0 + 1) * (y1 - y0 + 1) <= 9;
+      if (core) {
+        // 中心：小部屋ひとつ（地図に収まり、上り階段も放射路も含まないとき）
+        const rr = { x: Math.max(0, x0), y: Math.max(0, y0), w: Math.min(W - 1, x1) - Math.max(0, x0) + 1, h: Math.min(H - 1, y1) - Math.max(0, y0) + 1 };
+        let okRoom = rr.w > 0 && rr.h > 0;
+        for (let yy = rr.y; okRoom && yy < rr.y + rr.h; yy++) for (let xx = rr.x; xx < rr.x + rr.w; xx++) {
+          if ((xx === up.x && yy === up.y) || spoke.has(yy * W + xx) || own(xx, yy) !== systems.indexOf(r)) { okRoom = false; break; }
+        }
+        if (okRoom) T.addRoom(rr);
+        break;
+      }
+      if (k % 2 !== roomPhase) continue;
+      for (const cells of ringSegments(r, k)) {
+        if (cells.length < 3) continue;
+        let i = rng.int(3);
+        // 環を区切って部屋にする（部屋は環に沿った細長い区画。角で曲がる部屋もできる）
+        while (i < cells.length) {
+          const len = Math.min(cells.length - i, rng.range(3, 6));
+          const part = cells.slice(i, i + len);
+          i += len + (rng.chance(0.3) ? 1 : 0);          // ときどき1区画あけて、環をつなぐ通り道にする
+          if (part.some(([x, y]) => (x === up.x && y === up.y) || spoke.has(y * W + x))) continue;
+          const id = rooms.length;
+          const xs = part.map(c => c[0]), ys = part.map(c => c[1]);
+          rooms.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1, area: part.length });
+          for (const [x, y] of part) F.cell(x, y).room = id;
+          // 部屋の区画のうち、部屋の外と接する辺は壁（環の中でとなりの区画との境目も）
+          for (const [x, y] of part) for (let d = 0; d < 4; d++) {
+            const nx = x + DX[d], ny = y + DY[d];
+            if (!F.inside(nx, ny)) continue;
+            if (F.cell(nx, ny).room !== id) F.setWall(x, y, d, WALL);
+          }
+        }
       }
     }
   }
+  // 放射路を開ける（となり合う放射路の区画のあいだの壁を取る）
+  for (const i of spoke) {
+    const x = i % W, y = Math.floor(i / W);
+    for (const d of [1, 2]) {
+      const nx = x + DX[d], ny = y + DY[d];
+      if (F.inside(nx, ny) && spoke.has(ny * W + nx) && own(x, y) === own(nx, ny) && F.cell(x, y).room < 0 && F.cell(nx, ny).room < 0) F.setWall(x, y, d, OPEN);
+    }
+  }
   // 通路の環のところどころをふさぐ（ぐるりと回れないところを作る）
-  for (let k = 0; k < 10; k += 2) {
-    const cells = ringCells(k);
-    const cuts = rng.range(0, 2);
-    for (let c = 0; c < cuts; c++) {
-      const j = rng.int(cells.length - 1);
-      const [x, y] = cells[j], [nx, ny] = cells[j + 1];
-      if (F.cell(x, y).room >= 0 || F.cell(nx, ny).room >= 0) continue;
-      const d = [0, 1, 2, 3].find(dd => x + DX[dd] === nx && y + DY[dd] === ny);
-      if (d !== undefined) F.setWall(x, y, d, WALL);
+  for (const r of systems) {
+    const maxK = Math.floor(Math.min(r.x1 - r.x0, r.y1 - r.y0) / 2);
+    for (let k = 0; k <= maxK; k++) {
+      if (k % 2 === roomPhase) continue;
+      for (const cells of ringSegments(r, k)) {
+        const cuts = rng.range(0, 2);
+        for (let c = 0; c < cuts && cells.length > 2; c++) {
+          const j = rng.int(cells.length - 1);
+          const [x, y] = cells[j], [nx, ny] = cells[j + 1];
+          if (F.cell(x, y).room >= 0 || F.cell(nx, ny).room >= 0 || spoke.has(y * W + x) || spoke.has(ny * W + nx)) continue;
+          const d = [0, 1, 2, 3].find(dd => x + DX[dd] === nx && y + DY[dd] === ny);
+          if (d !== undefined) F.setWall(x, y, d, WALL);
+        }
+      }
     }
   }
   return finishOpen(F, rng, floor, up, rooms, new Set(), [3, 5], needShortcut);
