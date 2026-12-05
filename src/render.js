@@ -342,9 +342,12 @@ function battleLayout(w, h, dpr) {
   const top3 = pad + fp * (1 + 2 * 1.45) + fp * 0.4;
   const fit = (top) => Math.floor((h - top - pad * 0.5) / SPRITE_PX);
   const want = Math.min(Math.max(1, Math.round(dpr * 5 / 3)), Math.floor(w / 2 / (SPRITE_PX * 0.82)));
-  const scale = Math.max(1, Math.min(want, fit(top4) >= want ? want : fit(top3)));
+  const top = fit(top4) >= want ? top4 : top3;
+  const scale = Math.max(1, Math.min(want, fit(top)));
   const size = SPRITE_PX * scale;
-  const bottom = Math.round(h - pad * 0.5);
+  // 名前の欄の下に余った高さがあれば、その上下の真ん中に絵を置く（下に詰めず、少し上げる）
+  const slack = Math.max(0, h - pad * 0.5 - top - size);
+  const bottom = Math.round(h - pad * 0.5 - slack / 2);
   return { fp, pad, scale, size, bottom };
 }
 export function drawBattle(ctx, game, w, h, dpr = 1) {
