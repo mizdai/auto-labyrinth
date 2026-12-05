@@ -230,15 +230,16 @@ export class Game {
     const order = ['paralyzed', 'stoned', 'dead', 'ash'];
     const patients = [...this.party, ...this.reserve].filter(c => order.includes(c.status));
     patients.sort((a, b) => (this.party.includes(b) - this.party.includes(a)) || charValue(b) - charValue(a));
-    for (const c of patients) {
+    // 死体の蘇生に失敗して灰になったら、お金が足りる限りその場で続けて灰からの蘇生も試す
+    for (const c of patients) while (order.includes(c.status)) {
       const cost = this.templeCost(c);
-      if (this.gold < cost) { if (this.party.includes(c)) { this.log(`${c.name}の治療費${cost}Gが足りない。`); yield 1; } continue; }
+      if (this.gold < cost) { if (this.party.includes(c)) { this.log(`${c.name}の治療費${cost}Gが足りない。`); yield 1; } break; }
       this.gold -= cost;
       if (c.status === 'paralyzed' || c.status === 'stoned') {
         c.status = 'ok'; this.log(`寺院で${c.name}を治療した。（${cost}G）`, 'good');
       } else if (c.status === 'dead') {
         if (R.chance(Math.min(0.95, 0.5 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = 1; const ag = this.ageOnRevive(c); this.log(`${c.name}は蘇った！（${cost}G）`, 'good'); if (ag) this.log(ag, 'good'); }
-        else { c.status = 'ash'; this.log(`${c.name}の蘇生に失敗し、灰になってしまった…`, 'bad'); }
+        else { c.status = 'ash'; this.log(`${c.name}の蘇生に失敗し、灰になってしまった…`, 'bad'); yield 2; continue; }
       } else if (c.status === 'ash') {
         if (R.chance(Math.min(0.9, 0.4 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = c.maxhp; const ag = this.ageOnRevive(c); this.log(`${c.name}は灰から蘇った！（${cost}G）`, 'good'); if (ag) this.log(ag, 'good'); }
         else { c.status = 'lost'; this.log(`${c.name}は失われた…`, 'bad'); this.stats.deaths++; }
