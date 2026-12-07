@@ -16,8 +16,8 @@ const FRIENDLY_CHANCE = 0.2;
 
 // 中層（地下2〜7階）の手ごたえ：強い魔物の選ばれやすさ（重みの指数）と、2グループ目が出る確率の上乗せ。
 // AIは十分に育ってから下りるので、何もしないと中層が簡単すぎて地下8階で急に難しくなる。その段差をならす
-const STRONG_BIAS = [1, 1, 1.2, 2.0, 2.2, 2.4, 2.4, 2.0, 1, 1, 1];
-const EXTRA_GROUP = [0, 0, 0.04, 0.12, 0.14, 0.16, 0.16, 0.10, 0, 0, 0];
+const STRONG_BIAS = [1, 1, 1.2, 2.0, 2.2, 2.4, 2.4, 2.0, 1, 1, 1.5];
+const EXTRA_GROUP = [0, 0, 0.04, 0.12, 0.14, 0.16, 0.16, 0.10, 0, 0, 0.08];
 // 1つ下の階の魔物の一覧から選ぶ確率（同じ遭遇の中ではまとめて切り替える）
 const LOOKAHEAD = [0, 0, 0.1, 0.25, 0.5, 0.45, 0.45, 0.25, 0, 0, 0];
 export function makeEncounter(floor, opts = {}) {
@@ -51,6 +51,7 @@ export function makeGroup(m, n) {
 export function bossEncounter() {
   return [
     makeGroup(MONSTERS.greaterdemon, 2),
+    makeGroup(MONSTERS.deathknight, 2),
     makeGroup(MONSTERS.lich, 1),
     makeGroup(MONSTERS.abysslord, 1),
   ];

@@ -94,7 +94,7 @@ const RAW = [
   ['deathknight', '死の騎士', 13, '12d8', -3, '2d8,2d8', '1d2', '9-10', 'undead', 'undead drain2 noSleep mage5'],
   ['firedrake', '炎竜', 14, '15d8', -2, '2d8,2d8,3d6', '1d2', '9-10', 'dragon', 'breath resist20'],
   ['phantom',    '幻影の剣士',    12, '10d8',-3, '2d8,2d8',       '1d3', '9-10', 'spirit', 'crit noSleep resist30'],
-  ['abysslord',  '深淵の主ザル=ガドラ', 20, '40d10+60', -6, '4d8,4d8', '1d1', '0-0', 'demon', 'mage7 priest5 resist60 noSleep boss breath'],
+  ['abysslord',  '深淵の主ザル=ガドラ', 20, '45d10+80', -6, '4d8,4d8', '1d1', '0-0', 'demon', 'mage7 priest5 resist60 noSleep boss breath'],
 ];
 
 // 直接攻撃の重さ：命中1回ごとにダメージを足す。1ターンに全部当たったときの合計が「(Lv−2) × MELEE_K × 体の重さ」（1回あたり MELEE_CAP まで）になるよう、攻撃の回数で割る。
