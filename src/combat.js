@@ -47,11 +47,12 @@ export function makeGroup(m, n) {
   for (let i = 0; i < n; i++) { const hp = Math.max(1, R.roll(m.hp)); units.push({ hp, max: hp, asleep: 0, silenced: false }); }
   return { mon: m, units };
 }
+// ラスボスは最後尾。手前の2グループのどちらかを倒すまで、打撃は届かない
 export function bossEncounter() {
   return [
-    makeGroup(MONSTERS.abysslord, 1),
     makeGroup(MONSTERS.greaterdemon, 2),
     makeGroup(MONSTERS.lich, 1),
+    makeGroup(MONSTERS.abysslord, 1),
   ];
 }
 
@@ -330,8 +331,9 @@ function* castSpell(game, B, c, sp, target) {
       yield 1; return;
     }
     case 'ward': {
-      const add = Math.min(0.4, 0.25 + c.level * 0.01);
-      B.ward = Math.min(0.75, (B.ward || 0) + add);
+      // 1回で20%＋術者のレベル×0.5%（最大30%）。重ねがけしても50%まで
+      const add = Math.min(0.3, 0.2 + c.level * 0.005);
+      B.ward = Math.min(0.5, (B.ward || 0) + add);
       game.log(`パーティは障壁に包まれた（呪文・ブレスを${Math.round(B.ward * 100)}%軽減）。`);
       yield 1; return;
     }

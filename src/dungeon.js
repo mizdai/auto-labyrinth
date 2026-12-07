@@ -12,7 +12,7 @@ export const ONEWAY_POS = 4, ONEWAY_NEG = 5;
 export const isOneWay = (w) => w === ONEWAY_POS || w === ONEWAY_NEG;
 // 壁の値 w を、向き d に進むとき通れるか
 export const wallPassable = (w, d) => w === OPEN || w === DOOR || (w === ONEWAY_POS && (d === 1 || d === 2)) || (w === ONEWAY_NEG && (d === 0 || d === 3));
-export const MAP_VERSION = 17;
+export const MAP_VERSION = 18;
 export const MAX_FLOOR = 10;
 
 export class Floor {
@@ -613,9 +613,14 @@ function tryGenerate(rng, floor, up, theme, needShortcut) {
       if (open >= 0 && open <= closedD - 6) {
         made = true;
         if (floor >= MAX_FLOOR) {
-          // 最下層：最後の部屋から最初の部屋へだけ通れる一方通行の扉（最初の部屋の側からは壁に見える）。
+          // 最下層：最後の部屋から最初の部屋へ戻る通路。最後の部屋の出口はふつうの扉で、
+          // 最初の部屋に入る扉が一方通行（最初の部屋の側からは壁に見え、通路へは入れない）。
           // かんぬきを外す近道ではないので F.shortcut は持たない（通り道 F.oneWayPath は、ボスを倒すと地図に載る）
-          F.setOneWay(sealed.x, sealed.y, sealed.d);
+          F.setWall(sealed.x, sealed.y, sealed.d, DOOR);
+          for (let i = 1; i < p.length; i++) {
+            const a = p[i - 1], b = p[i];
+            if (F.cell(a.x, a.y).room === 0 && F.cell(b.x, b.y).room !== 0) { F.setOneWay(b.x, b.y, (dirBetween(a, b) + 2) % 4); break; }
+          }
           F.oneWayPath = p; F.shortcut = null; F.shortcutPath = null;
         }
         break;
