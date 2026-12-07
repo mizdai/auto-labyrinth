@@ -6,7 +6,7 @@
 --native : 等倍のドット絵（1ドット=1ピクセル、背景は正確な #FF00FF）。
            切り出して背景を透明にするだけで、縮小・減色はしない。
 --black  : --native と併用。真っ黒（#000000 付近）も背景として透明にする（黒背景前提で描いた絵）。
---grid=CxR : シートの列数×行数（既定 9x5）
+--grid=CxR : シートの列数×行数（既定 9x5）。区切り線のない 96×96 のすきまなしのシートも自動で判別する
 --out=N  : 拡大画像のときの出力サイズ（既定88。今のゲームの絵は96）
 --fly    : 飛んでいる魔物。絵をマスの上の方（上端から FLY_TOP ドット）へ移動する。
 指定なし : 拡大・にじみのある画像。背景の透明化と縁の色補正 → 正方形に整える
@@ -118,8 +118,13 @@ def main():
     for a in sys.argv[1:]:
         if a.startswith('--grid='):
             nc, nr = map(int, a[len('--grid='):].split('x'))
-    cols = find_lines(dark.mean(axis=0) > 0.6, nc)
-    rows = find_lines(dark.mean(axis=1) > 0.6, nr)
+    if im.size == (96 * nc, 96 * nr):
+        # 区切り線のない、96×96をすきまなく並べたシート
+        cols = [(i * 96, i * 96 - 1) for i in range(nc + 1)]   # (次のマスの終わり, このマスの始まり−1)
+        rows = [(i * 96, i * 96 - 1) for i in range(nr + 1)]
+    else:
+        cols = find_lines(dark.mean(axis=0) > 0.6, nc)
+        rows = find_lines(dark.mean(axis=1) > 0.6, nr)
     assert len(ids) == nc * nr, (len(ids), nc * nr)
     sizes = set()
     k = 0
