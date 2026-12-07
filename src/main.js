@@ -173,6 +173,9 @@ function render() {
       + `<td class="hp ${tone(pct)}">${c.hp}/${c.maxhp}</td><td class="mp ${tone(mpPct)}">${mpMax ? Math.round(mpPct * 100) + '%' : ''}</td><td>${st}</td></tr>`;
   });
   if (html !== lastPartyHtml) { $('#party tbody').innerHTML = html; lastPartyHtml = html; }
+  // 仲間の人数が変わる・戦闘画面になるなどで画面の配置が変わると、メッセージ欄の高さが変わって
+  // いちばん下からずれ、「上へスクロールした」と見なされて一時停止してしまう。進行中は最新の行に合わせ直す
+  if (!paused && logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight >= 4) logEl.scrollTop = logEl.scrollHeight;
 }
 
 function appendLog(text, cls) {
