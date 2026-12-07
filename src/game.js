@@ -11,6 +11,9 @@ import {
 } from './character.js';
 import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, OPEN } from './dungeon.js';
 import { battle, makeEncounter, bossEncounter, damageChar, damageParty } from './combat.js';
+// 上へ戻るときの転移装置の選び方：1階を通り抜ける平均的な歩数（地図の分からない階の見積もり）、
+// HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
+const CROSS_GUESS = 44, LOW_HP = 0.4, LIFT_DETOUR = 12;
 import {
   shouldReturn, targetFloor, readyFor, campPlan, partyCondition, policy, partyLevel, recommendedLevel, classChangePlan, recruitAlign,
 } from './ai.js';
@@ -583,7 +586,7 @@ export class Game {
       const here = F.cell(this.x, this.y);
       // 階段に到着
       if (label === 'up' && here.type === 'up') { yield* this.climb(-1); continue; }
-      if (label === 'up' && here.type === 'elevator' && this.warpUpDest() !== null) { yield* this.ride(this.warpUpDest()); continue; }
+      if ((label === 'up' || label === 'lift') && here.type === 'elevator' && this.warpUpDest() !== null) { yield* this.ride(this.warpUpDest()); continue; }
       if (label === 'warp' && here.type === 'elevator' && this.warpDownDest() !== null) { yield* this.ride(this.warpDownDest()); continue; }
       // かんぬきの扉の前に着いた：扉の方を向いて外す
       if (label === 'unbar' && this.x === F.shortcut.x && this.y === F.shortcut.y) {
@@ -615,7 +618,7 @@ export class Game {
       };
       let path = findPath(F, known, this.x, this.y, goal, avoid, this.dir);
       // 罠を踏む道しか見つからないときは、罠を通らずに行ける未踏の区画を先に探す（迂回路が見つかるかもしれない）
-      if (path && path.length && label !== 'up') {
+      if (path && path.length && label !== 'up' && label !== 'lift') {
         const trapOnPath = (pth) => {
           let x = this.x, y = this.y;
           for (const dd of pth) { x += DX[dd]; y += DY[dd]; const t = F.cell(x, y).type; if (known[y * W + x] && (t === 'pit' || t === 'teleport' || t === 'alarm')) return true; }
@@ -655,7 +658,7 @@ export class Game {
       this.recent = this.recent || [];
       this.recent.push(this.y * W + this.x);
       if (this.recent.length > 60) this.recent.shift();
-      if (this.recent.length === 60 && new Set(this.recent).size <= 4 && label !== 'up' && label !== 'down') {
+      if (this.recent.length === 60 && new Set(this.recent).size <= 4 && label !== 'up' && label !== 'lift' && label !== 'down') {
         this.recent = [];
         const far = F.openCells().filter(p => known[p.y * W + p.x] && Math.abs(p.x - this.x) + Math.abs(p.y - this.y) >= 8);
         if (far.length) { this.lastWander = R.pick(far); this.forceWander = 40; }
@@ -844,8 +847,8 @@ export class Game {
       const sc = F.shortcut;
       return { goal: (x, y) => x === sc.x && y === sc.y, label: 'unbar', avoidBoss: true };
     }
-    // 上へ戻るとき：上り階段か、上へ転移できる転移装置の近い方
-    const upOrLift = (x, y) => (x === F.up.x && y === F.up.y) || (F.elevator && this.warpUpDest() !== null && x === F.elevator.x && y === F.elevator.y);
+    // 上へ戻るとき：上り階段と、上へ転移できる転移装置のうち、目的の階（帰還中は地上）までの合計の歩数が少ない方
+    const upOrLift = this.upGoal(F, known, noTele);
     // ラスボスを倒したあとの帰り：最後の部屋のもう1つの扉（一方通行）の先がまだ未探索なら、そこを通って帰る。
     // 一度通れば地図に残るので、2回目からはそのまま帰り道として使われる
     if (this.mode === 'return' && this.bossBeaten && F.oneWayPath) {
@@ -853,9 +856,9 @@ export class Game {
       const beyond = (x, y) => !isKnown(x, y) && onPath.has(y * W + x);
       if (findPath(F, known, this.x, this.y, beyond, noTele)) return { goal: beyond, label: 'explore', avoidBoss: true };
     }
-    if (this.mode === 'return') return { goal: upOrLift, label: 'up', avoidBoss: true };
+    if (this.mode === 'return') return upOrLift;
     const tf = targetFloor(this);
-    if (this.floor > tf) return { goal: upOrLift, label: 'up', avoidBoss: true };
+    if (this.floor > tf) return upOrLift;
     if (F.elevator && !this.elevators.includes(this.floor)) {
       const E = F.elevator;
       const toLift = (x, y) => x === E.x && y === E.y;
@@ -931,6 +934,54 @@ export class Game {
     }
     const t = this.lastWander;
     return { goal: (x, y) => x === t.x && y === t.y, label: 'wander', avoidBoss: true };
+  }
+
+  // 上へ戻るときの行き先。上り階段と転移装置について、目的の階までの合計の歩数を見積もって選ぶ。
+  // 転移装置は何階分も飛ばせることがあるので、この階で近い方とは限らない。
+  // ただしHPが少ないときは、この階での寄り道（階段より余分に歩く分）を LIFT_DETOUR 歩までにする
+  upGoal(F, known, noTele) {
+    const toUp = (x, y) => x === F.up.x && y === F.up.y;
+    const stairs = { goal: toUp, label: 'up', avoidBoss: true };
+    const dest = F.elevator ? this.warpUpDest() : null;
+    if (dest === null) return stairs;
+    const E = F.elevator;
+    const toLift = (x, y) => x === E.x && y === E.y;
+    const lift = { goal: toLift, label: 'lift', avoidBoss: true };
+    // この階での歩数（経路探索は自分の区画を行き先にできないので、立っていれば0歩）
+    const steps = (goal, gx, gy) => {
+      if (this.x === gx && this.y === gy) return 0;
+      const p = findPath(F, known, this.x, this.y, goal, noTele);
+      return p ? p.length : Infinity;
+    };
+    const su = steps(toUp, F.up.x, F.up.y), se = steps(toLift, E.x, E.y);
+    if (se === Infinity) return stairs;
+    if (su === Infinity) return lift;
+    // 目的の階（帰還中は地上＝0階）。そこへ着くまでに通り抜ける階の歩数を足す
+    const T = this.mode === 'return' ? 0 : targetFloor(this);
+    let viaStairs = su, viaLift = se;
+    for (let k = T + 1; k < this.floor; k++) viaStairs += this.crossSteps(k, 'down');
+    if (dest > T) { viaLift += this.crossSteps(dest, 'elevator'); for (let k = T + 1; k < dest; k++) viaLift += this.crossSteps(k, 'down'); }
+    if (viaLift >= viaStairs) return stairs;
+    if (partyCondition(this).hp < LOW_HP && se - su > LIFT_DETOUR) return stairs;
+    return lift;
+  }
+  // 別の階を、下り階段（または転移装置）から上り階段まで通り抜ける歩数。地図で道が分かっていればその歩数、
+  // 分からなければ平均的な歩数で見積もる。その階の地図はいまは変わらないので、地図の広さで覚えておく
+  crossSteps(k, from) {
+    const F = getFloor(this.seed, k), known = this.knownMap(k);
+    const start = from === 'elevator' ? F.elevator : F.down;
+    const guess = from === 'elevator' ? CROSS_GUESS / 2 : CROSS_GUESS;
+    if (!start) return guess;
+    let n = 0; for (let i = 0; i < known.length; i++) n += known[i];
+    const key = `${k}:${from}`;
+    this.crossCache = this.crossCache || new Map();
+    const c = this.crossCache.get(key);
+    if (c && c.n === n) return c.v;
+    const noTele = (x, y) => known[y * W + x] && F.cell(x, y).type === 'teleport' ? 'block' : false;
+    const p = known[start.y * W + start.x] ? findPath(F, known, start.x, start.y, (x, y) => x === F.up.x && y === F.up.y, noTele) : null;
+    const v = p ? p.length : guess;
+    this.crossCache.set(key, { n, v });
+    return v;
   }
 
   // 転移装置で別の階の転移装置へ移動
