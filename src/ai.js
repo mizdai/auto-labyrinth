@@ -1,6 +1,6 @@
 // AI：プレイヤーの代わりにすべての判断を行う
 import { SPELLS, SPELL_BY_ID } from './data.js';
-import { ITEMS } from './items.js';
+import { ITEMS, BAG_MAX } from './items.js';
 import { R, diceAvg } from './rng.js';
 import { isAlive, canAct, canCast, mpRatio, maxSlots } from './character.js';
 
@@ -298,7 +298,7 @@ export function shouldReturn(game) {
   // 回復も攻撃も呪文がほぼ空なら、階やHPに関係なく戻る（呪文は宿屋でしか戻らない）
   if (c.hasHealer && c.healMP < 0.15 && c.mageMP < 0.15) return '呪文が尽きた';
   // 袋がいっぱいで、未鑑定の品を抱えているなら、売りに戻る（町を出たときすでにいっぱいだった場合は、戻っても片付かないので戻らない）
-  if (game.bag.length >= 24 && !game.bagFullAtStart && game.bag.some(e => !e.identified)) return '持ち物がいっぱい';
+  if (game.bag.length >= BAG_MAX && !game.bagFullAtStart && game.bag.some(e => !e.identified)) return '持ち物がいっぱい';
   if (game.party.some(x => x.poison) && !game.party.some(x => canCast(x, SPELL_BY_ID.gedoku)) && !game.bag.some(e => e.identified && ITEMS[e.id].use === 'cure')) return '毒を治すため';
   // レベル上げ：宿屋で上がるはずのレベルがたまっていたら戻る
   {

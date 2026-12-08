@@ -13,7 +13,7 @@ body { overscroll-behavior: none; }
 #side { width: 38%; display: flex; flex-direction: column; gap: 6px; }
 #map { width: 100%; aspect-ratio: 1; border: 1px solid #445; border-radius: 4px; display: block; flex: none; }
 #info { flex: 1; border: 1px solid #334; border-radius: 4px; padding: 4px 6px; font-size: 13px; line-height: 1.45; overflow: hidden; }
-#infoGold { color: #e8d060; } #infoState { color: #9cf; }
+#infoGold { color: #e8d060; } #infoState { color: #9cf; } #infoBag { color: #c8d0d8; } #infoGoal { color: #9cf; margin-top: 4px; }
 #stage.battle #side, #stage.battle #loc { display: none; }
 
 #controls { display: flex; gap: 6px; padding: 6px 0 4px; flex: none; }

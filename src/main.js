@@ -6,7 +6,7 @@ import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, prelo
 import { MONSTERS } from './monsters.js';
 import { loadNameOverrides } from './names.js';
 import { CLASSES, RACES, ALIGN_NAMES, STAT_NAMES, STATS, STATUS_NAMES, SCHOOL_NAMES } from './data.js';
-import { ITEMS, SLOTS, SLOT_NAMES, itemName } from './items.js';
+import { ITEMS, SLOTS, SLOT_NAMES, itemName, BAG_MAX } from './items.js';
 import { charAC, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './character.js';
 import { diceStr } from './rng.js';
 
@@ -148,7 +148,9 @@ function render() {
   setText('#locName', town ? (game.townState || '') : floorName(game.seed, game.floor));
   // 地図の下の情報欄
   setText('#infoGold', `${game.gold.toLocaleString()}G`);
-  setText('#infoState', [game.mode === 'return' && !town ? '帰還中' : '', game.cleared ? '★迷宮制覇★' : ''].filter(Boolean).join(' '));
+  setText('#infoBag', `持ち物 ${game.bag.length}/${BAG_MAX}`);
+  setText('#infoGoal', game.goalText ? game.goalText() : '');
+  setText('#infoState', game.cleared ? '★迷宮制覇★' : '');
 
   // ログ
   if (pendingLogs.length) {

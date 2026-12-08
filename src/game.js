@@ -3,7 +3,7 @@ import { floorName } from './floorname.js';
 import { townNames } from './townname.js';
 import { R } from './rng.js';
 import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES } from './data.js';
-import { ITEMS, SLOTS, SHOP_BASE, itemName } from './items.js';
+import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX } from './items.js';
 import {
   isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
   canCast, roleOf, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
@@ -227,8 +227,8 @@ export class Game {
     this.stats.trips++;
     this.location = 'dungeon'; this.floor = 1;
     this.x = getFloor(this.seed, 1).up.x; this.y = getFloor(this.seed, 1).up.y; this.dir = 0;
-    this.mode = 'explore'; this.lairsCleared = []; this.lairsFled = [];
-    this.bagFullAtStart = this.bag.length >= 24;
+    this.mode = 'explore'; this.returnWhy = null; this.goalLabel = null; this.lairsCleared = []; this.lairsFled = [];
+    this.bagFullAtStart = this.bag.length >= BAG_MAX;
     this.knownMap()[this.y * W + this.x] = 1;
     this.log(`迷宮に入った。地下1階「${floorName(this.seed, 1)}」。`, 'sys');
     yield 2;
@@ -574,7 +574,7 @@ export class Game {
       if (this.mode !== 'return') {
         const why = shouldReturn(this);
         if (why) {
-          this.mode = 'return';
+          this.mode = 'return'; this.returnWhy = why;
           this.log(`${why}、地上へ引き返す。`, 'sys');
           yield 1;
           if (this.floor >= 3 && (yield* this.castReturn())) return;
@@ -583,6 +583,7 @@ export class Game {
 
       // 目的地決定
       const { goal, label, avoidBoss } = this.chooseGoal();
+      this.goalLabel = label;
       const here = F.cell(this.x, this.y);
       // 階段に到着
       if (label === 'up' && here.type === 'up') { yield* this.climb(-1); continue; }
@@ -936,6 +937,28 @@ export class Game {
     return { goal: (x, y) => x === t.x && y === t.y, label: 'wander', avoidBoss: true };
   }
 
+  // 情報欄に出す、いまの目標（「地下6階の探索」「呪文が尽きたので帰還する」など）
+  goalText() {
+    if (this.location !== 'dungeon') return '出発の支度';
+    if (this.mode === 'return') {
+      const why = this.returnWhy;
+      if (why === 'victory') return '主を倒し、城下町へ凱旋する';
+      if (!why) return '地上へ帰還する';
+      if (why.endsWith('ため')) return `${why}帰還する`;
+      return `${why}${why.endsWith('いっぱい') ? 'な' : ''}ので帰還する`;
+    }
+    const tf = targetFloor(this), f = this.floor;
+    switch (this.goalLabel) {
+      case 'boss': return '深淵の主に挑む';
+      case 'up': case 'lift': return `地下${tf}階へ戻る`;
+      case 'down': case 'warp': case 'teleport': return `地下${tf}階を目指す`;
+      case 'elevator': return '転移装置を作動させる';
+      case 'unbar': return '近道の扉を開ける';
+      case 'lair': case 'wander': return f >= tf ? `地下${f}階で経験を積む` : `地下${f}階の玄室を回る`;
+      default: return `地下${f}階の探索`;
+    }
+  }
+
   // 上へ戻るときの行き先。上り階段と転移装置について、目的の階までの合計の歩数を見積もって選ぶ。
   // 転移装置は何階分も飛ばせることがあるので、この階で近い方とは限らない。
   // ただしHPが少ないときは、この階での寄り道（階段より余分に歩く分）を LIFT_DETOUR 歩までにする
@@ -1223,7 +1246,7 @@ export class Game {
     for (let i = 0; i < n; i++) {
       const it = this.dropItem(floor);
       const name = it.unknown;   // 拾った品はすべて未鑑定
-      if (this.bag.length < 24) {
+      if (this.bag.length < BAG_MAX) {
         this.bag.push({ id: it.id, identified: false });
         this.log(`${name}を見つけた。`, 'good');
       } else {
@@ -1262,7 +1285,7 @@ export class Game {
       this.gold += 10000;
       this.log('城下町から10000Gが贈られた。', 'sys');
       yield 2;
-      this.mode = 'return';
+      this.mode = 'return'; this.returnWhy = 'victory';
       return;
     }
     // 初めて倒したとき：迷宮制覇は、城下町に生きて帰り着いた時点（arriveVictorious）で決まる
@@ -1271,7 +1294,7 @@ export class Game {
     yield 3;
     this.log('迷宮を覆っていた瘴気が晴れていく…。城下町へ帰ろう。', 'good');
     yield 3;
-    this.mode = 'return';
+    this.mode = 'return'; this.returnWhy = 'victory';
   }
   // ラスボスを倒して城下町に帰り着いたとき：ここで迷宮制覇（おめでとう画面を出す）
   *arriveVictorious() {

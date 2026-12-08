@@ -88,3 +88,4 @@ export function itemName(entry) {
   const it = ITEMS[entry.id];
   return entry.identified ? it.name : it.unknown;
 }
+export const BAG_MAX = 24;   // 持ち物の上限
