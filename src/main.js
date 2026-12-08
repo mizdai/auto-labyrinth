@@ -174,6 +174,8 @@ function render() {
     html += `<tr class="${cls}" data-i="${i}"><td>${c.name}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>${c.level}</td><td>${charAC(c, game.battle ? game.battle.partyAC : (game.location === 'dungeon' ? game.dungeonAC || 0 : 0))}</td>`
       + `<td class="hp ${tone(pct)}">${c.hp}/${c.maxhp}</td><td class="mp ${tone(mpPct)}">${mpMax ? Math.round(mpPct * 100) + '%' : ''}</td><td>${st}</td></tr>`;
   });
+  // 6人に満たないときも空の行で埋めて、パーティ欄（とメッセージ欄）の高さを変えない
+  for (let i = game.party.length; i < 6; i++) html += '<tr class="empty"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
   if (html !== lastPartyHtml) { $('#party tbody').innerHTML = html; lastPartyHtml = html; }
   // 仲間の人数が変わる・戦闘画面になるなどで画面の配置が変わると、メッセージ欄の高さが変わって
   // いちばん下からずれ、「上へスクロールした」と見なされて一時停止してしまう。進行中は最新の行に合わせ直す
@@ -220,7 +222,7 @@ $('#btnSettings').onclick = openSettings;
 $('#btnInfo').onclick = openInfo;
 $('#party tbody').onclick = (e) => {
   const tr = e.target.closest('tr');
-  if (tr) openChar(game.party[+tr.dataset.i]);
+  if (tr && tr.dataset.i !== undefined && game.party[+tr.dataset.i]) openChar(game.party[+tr.dataset.i]);
 };
 $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
 
