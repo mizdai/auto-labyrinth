@@ -38,6 +38,13 @@ body { overscroll-behavior: none; }
 #party td:nth-child(7), #party th:nth-child(7) { padding-left: 8px; }
 #party tr td.ok { color: #fff; } #party tr td.mid { color: #e8d060; } #party tr td.low { color: #ff6b6b; }
 #party tr.dead td.hp, #party tr.dead td.mp { color: #ff7070; }
+/* 戦闘の強調：行動中の仲間は左端に印、影響を受けた仲間は行の背景を短く光らせる */
+#party tr.act td:first-child { box-shadow: inset 3px 0 0 #9cf; }
+#party tr.act td { background: rgba(150, 200, 255, 0.10); }
+#party tr.hit-dmg td { background: rgba(255, 70, 70, 0.32); }
+#party tr.hit-heal td { background: rgba(80, 220, 120, 0.28); }
+#party tr.hit-st td { background: rgba(180, 100, 255, 0.32); }
+#party tr.hit-buff td { background: rgba(90, 150, 255, 0.28); }
 #party tbody tr { cursor: pointer; } #party tbody tr.empty { cursor: default; }
 #modal { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 10; }
 #modal.hidden { display: none; }

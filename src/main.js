@@ -39,7 +39,7 @@ function boot() {
 
 function attach() {
   runner = game.run();
-  game.onLog = (text, cls) => pendingLogs.push([text, cls]);
+  game.onLog = (text, cls, fx) => pendingLogs.push([text, cls, fx]);
   game.onSave = () => save();
   game.onVictory = () => { paused = true; autoPaused = false; updateSpeedLabel(); save(); openVictory(); };
   updateSpeedLabel();
@@ -67,7 +67,7 @@ function frame(now) {
       while (!paused && acc >= sp.ms * Math.max(1, wait) && guard++ < 50) {
         acc -= sp.ms * Math.max(1, wait);
         if (!logQueue.length) wait = step();
-        if (logQueue.length) { const [t, c, w] = logQueue.shift(); appendLog(t, c); wait = w; }
+        if (logQueue.length) { const [t, c, w, fx] = logQueue.shift(); appendLog(t, c); applyFx(fx, sp.ms * w); wait = w; }
       }
     }
   }
@@ -86,8 +86,30 @@ function step() {
   const before = pendingLogs.length;
   const r = runner.next();
   const weight = typeof r.value === 'number' ? r.value : 1;
-  for (const [t, c] of pendingLogs.splice(before)) logQueue.push([t, c, IMPORTANT.test(t) ? 3 : 2]);
+  for (const [t, c, fx] of pendingLogs.splice(before)) logQueue.push([t, c, IMPORTANT.test(t) ? 3 : 2, fx]);
   return weight;
+}
+
+// ---- 戦闘の強調表示 ----
+// ログの行を出すときに、その行で行動した者（a）を印し、影響を受けた者（t）を短いあいだ光らせる。
+// 状態は game.fx に置き、パーティ欄（main.js）と戦闘画面（render.js）が読む
+function applyFx(fx, lineMs) {
+  if (!fx || !game.battle) return;
+  const now = performance.now();
+  const st = game.fx || (game.fx = { actor: null, actorAt: 0, hits: [] });
+  if (st.battle !== game.battle) { st.battle = game.battle; st.actor = null; st.hits = []; }
+  const dur = Math.max(200, Math.min(700, lineMs * 0.9));   // 次の行が出る少し前に消える
+  if (fx.a) { st.actor = fx.a; st.actorAt = now; st.actorDur = dur; }
+  st.hits = st.hits.filter(h => h.until > now);
+  for (const [who, kind] of fx.t || []) st.hits.push({ who, kind, at: now, until: now + dur });
+}
+// 仲間 c について、いま行動中か・光らせる種類（なければ null）
+function partyFx(c) {
+  const st = game.fx;
+  if (!st || !game.battle || st.battle !== game.battle) return { act: false, hit: null };
+  const now = performance.now();
+  const h = st.hits.find(x => x.who.p === c.id && x.until > now);
+  return { act: !!(st.actor && st.actor.p === c.id), hit: h ? h.kind : null };
 }
 
 // ---- 視点アニメーション ----
@@ -163,7 +185,8 @@ function render() {
   let html = '';
   game.party.forEach((c, i) => {
     const st = c.status !== 'ok' ? STATUS_NAMES[c.status] : (c.poison ? '毒' : '');
-    const cls = !isAlive(c) ? 'dead' : (st ? 'bad' : '');
+    const fxc = partyFx(c);
+    const cls = [!isAlive(c) ? 'dead' : (st ? 'bad' : ''), fxc.act ? 'act' : '', fxc.hit ? 'hit-' + fxc.hit : ''].filter(Boolean).join(' ');
     const pct = c.maxhp ? Math.max(0, c.hp / c.maxhp) : 0;
     // 呪文の残り回数（全レベルの合計）を、最大回数に対する%で
     const ms = maxSlots(c);

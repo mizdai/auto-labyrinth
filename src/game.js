@@ -119,12 +119,13 @@ export class Game {
     return g;
   }
 
-  log(text, cls = '') {
+  // fx：戦闘で「誰が行動し、誰が影響を受けたか」（画面の強調表示用。保存はしない）
+  log(text, cls = '', fx = null) {
     // 施設に入ってから最初に何か起きたとき、その前に「〜を訪れた。」を出す（用事がなければ出さない）
     if (this.visitPending) { const v = this.visitPending; this.visitPending = null; this.log(`${v}を訪れた。`, 'sys'); }
     this.logs.push({ text, cls });
     if (this.logs.length > 300) this.logs.splice(0, this.logs.length - 300);
-    if (this.onLog) this.onLog(text, cls);
+    if (this.onLog) this.onLog(text, cls, fx);
   }
 
   get F() { return getFloor(this.seed, this.floor); }

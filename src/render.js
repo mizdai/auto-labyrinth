@@ -358,18 +358,33 @@ export function drawBattle(ctx, game, w, h, dpr = 1) {
   if (!groups.length) return;
   const L = battleLayout(w, h, dpr);
   const { fp, pad, scale, size, bottom } = L;
+  // 強調表示（main.js の applyFx が game.fx に置く）：行動したグループと、影響を受けたグループ
+  const now = performance.now();
+  const fx = game.fx && game.fx.battle === B ? game.fx : null;
+  const actorG = fx && fx.actor && fx.actor.g;
+  const hitOf = (g) => { const hh = fx && fx.hits.find(x => x.who.g === g && x.until > now); return hh || null; };
   // 下：先頭から2グループまでの絵を横に並べる
   const shown = groups.slice(0, 2);
   shown.forEach((g, i) => {
     const cx = shown.length === 1 ? w / 2 : w * (i === 0 ? 0.26 : 0.74);
     const img = sprite(g.mon.id);
     const ok = img.complete && img.naturalWidth && !img._failed;
+    // 行動した直後は少し跳ねる（3ドット上へ）。ダメージを受けたら左右に揺れて点滅する
+    let dx = 0, dy = 0, hide = false;
+    if (actorG === g && now - fx.actorAt < fx.actorDur) dy = -3 * scale;
+    const hh = hitOf(g);
+    if (hh && hh.kind === 'dmg') {
+      const ph = Math.floor((now - hh.at) / 70);
+      dx = (ph % 2 ? 2 : -2) * scale;
+      hide = ph % 3 === 1;
+    }
+    if (hide) return;
     if (ok) {
       // 描かれている部分の中心を、それぞれの位置の中央に（余白はそのまま）
       const box = img._bbox || { l: 0, r: SPRITE_PX };
-      const left = Math.round(cx - ((box.l + box.r) / 2) * scale);
+      const left = Math.round(cx - ((box.l + box.r) / 2) * scale) + dx;
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, left, bottom - size, size, size);
+      ctx.drawImage(img, left, bottom - size + dy, size, size);
     } else {
       drawMonster(ctx, g.mon, cx, bottom - size / 2, size * 0.8);
     }
@@ -382,7 +397,9 @@ export function drawBattle(ctx, game, w, h, dpr = 1) {
   const rows = groups.slice(0, 4).map(g => {
     const live = g.units.filter(u => u.hp > 0);
     const able = live.filter(u => !(u.asleep > 0) && !u.paralyzed).length;
-    return { name: g.mon.name, n: String(live.length), able: `(${able})` };
+    const hh = hitOf(g);
+    const color = hh ? { dmg: '#ff7070', heal: '#80e0a0', st: '#c8a0ff', buff: '#90b8ff' }[hh.kind] : actorG === g ? '#ffd070' : '#d8e0e8';
+    return { name: g.mon.name, n: String(live.length), able: `(${able})`, color, act: actorG === g };
   });
   const gap = fp * 1.2;
   // 列の幅は、いちばん長い魔物の名前（10文字）と2桁の数の分で固定（戦闘ごとに表の位置が動かないように）
@@ -392,7 +409,8 @@ export function drawBattle(ctx, game, w, h, dpr = 1) {
   const x0 = Math.round((w - (nameW + gap + numW + fp * 0.4 + ableW)) / 2);
   rows.forEach((r, i) => {
     const y = pad + fp * (1 + i * 1.45);
-    ctx.fillStyle = '#d8e0e8';
+    ctx.fillStyle = r.color;
+    if (r.act) { ctx.textAlign = 'right'; text('▶', x0 - fp * 0.3, y); }
     ctx.textAlign = 'left'; text(r.name, x0, y);
     ctx.textAlign = 'right'; text(r.n, x0 + nameW + gap + numW, y);
     ctx.textAlign = 'left'; text(r.able, x0 + nameW + gap + numW + fp * 0.4, y);
