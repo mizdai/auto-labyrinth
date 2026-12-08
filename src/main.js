@@ -147,7 +147,7 @@ function render() {
   // 城下町では今いる施設（商店・宿屋など）を、迷宮では階の名前を横に出す
   setText('#locName', town ? (game.townState || '') : floorName(game.seed, game.floor));
   // 地図の下の情報欄
-  setText('#infoGold', `${game.gold.toLocaleString()}G`);
+  setText('#infoGold', `所持金 ${game.gold.toLocaleString()}G`);
   setText('#infoBag', `持ち物 ${game.bag.length}/${BAG_MAX}`);
   setText('#infoGoal', game.goalText ? game.goalText() : '');
   setText('#infoState', game.cleared ? '★迷宮制覇★' : '');
