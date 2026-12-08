@@ -174,7 +174,7 @@ cp /tmp/sheet2/{imp,thornlizard,harpy,cockatrice}.png assets/monsters/
 
 ## 受け取った後の取り込み
 
-元画像は、最初の45体と合わせて1枚の `assets/src/monsters-sheet.png`（9列×10行、864×960、区切り線なし）にまとめてあります。上の5行が最初の45体（`docs/monster-art.md` の一覧順）、下の5行がこの45体（上の一覧の番号順）です。今の絵は2026年12月の新シートで、等倍のドット絵（1ドット＝1ピクセル）、ファミコンのパレットから1体5色＋黒、黒背景前提です。区切り線のないシートは、大きさ（96の倍数）から自動で判定して96×96ずつ切り出します。マゼンタと黒の両方を透明にして、描かれた位置のまま等倍で切り出します。
+元画像は、最初の45体と合わせて1枚の `assets/src/monsters-sheet.png`（9列×10行、864×960、区切り線なし）にまとめてあります。上の5行が最初の45体（`docs/monster-art.md` の一覧順）、下の5行がこの45体（上の一覧の番号順）です。今の絵は2026年12月の新シートで、等倍のドット絵（1ドット＝1ピクセル）、ファミコンのパレットから1体5色（黒は使わない。取り込み時に黒も透明にする）です。区切り線のないシートは、大きさ（96の倍数）から自動で判定して96×96ずつ切り出します。マゼンタと黒の両方を透明にして、描かれた位置のまま等倍で切り出します。
 
 ```bash
 python3 tools/slice_monsters.py assets/src/monsters-sheet.png assets/monsters "$(python3 -c "import re;print(' '.join(m.group(1) for l in open('docs/monster-art.md',encoding='utf-8') if (m:=re.match(r'\|\s*([a-z]+)\s*\|[^|]*\|[^|]*\|\s*(S|M|L|XL)',l))))") $(grep -oP '^\| \d+ \| \K[a-z]+' docs/monster-art-2.md | tr '\n' ' ')" --native --black --grid=9x10
