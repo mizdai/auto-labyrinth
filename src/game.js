@@ -425,7 +425,7 @@ export class Game {
     if (c.age !== before.age) changes.push(`年齢 ${before.age}→${c.age}`);
     if (c.level !== before.level) changes.push(`レベル ${before.level}→${c.level}`);
     for (const k of Object.keys(STAT_NAMES)) if (c.stats[k] !== before.stats[k]) changes.push(`${STAT_NAMES[k]} ${before.stats[k]}→${c.stats[k]}`);
-    if (changes.length) this.log(changes.join('　'), 'good', FXP([c], 'lvup'));
+    if (changes.length) this.log(changes.join('　'), 'stats');   // 光らせず、変化後の値を色分けする
     for (const e of removed) this.bag.push(e);
     if (removed.length) this.log(`${removed.map(e => itemName(e)).join('、')}は装備できなくなり、袋にしまった。`);
     yield 2;

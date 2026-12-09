@@ -208,7 +208,7 @@ function render() {
   if (!paused && logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight >= 4) logEl.scrollTop = logEl.scrollHeight;
 }
 
-// 能力値の変化（「力 12→13」）は、変化後の値を上がれば緑、下がれば赤で示す
+// 能力値の変化（「力 12→13」）は、変化後の値を上がれば緑、下がれば赤で示す（レベルアップと転職の行）
 function statLine(div, text) {
   let last = 0;
   for (const m of text.matchAll(/(\d+)→(\d+)/g)) {
@@ -216,7 +216,8 @@ function statLine(div, text) {
     div.append(text.slice(last, at));
     const sp = document.createElement('span');
     sp.textContent = m[2];
-    const d = Number(m[2]) - Number(m[1]);
+    // 年齢は増えるほど不利なので、増えたら赤・減ったら緑（ほかは上がれば緑）
+    const d = (Number(m[2]) - Number(m[1])) * (/年齢 $/.test(text.slice(last, m.index)) ? -1 : 1);
     if (d) sp.className = d > 0 ? 'up' : 'down';
     div.append(sp);
     last = at + m[2].length;
