@@ -350,6 +350,8 @@ function battleLayout(w, h, dpr) {
   const bottom = Math.round(h - pad * 0.5 - slack / 2);
   return { fp, pad, scale, size, bottom };
 }
+// 戦闘中の名前行の帯の色（style.css の #party tr.hit-* と同じ）
+const HIT_BG = { dmg: 'rgba(255, 70, 70, 0.32)', heal: 'rgba(80, 220, 120, 0.28)', st: 'rgba(180, 100, 255, 0.32)', buff: 'rgba(90, 150, 255, 0.28)', lvup: 'rgba(255, 200, 60, 0.32)' };
 export function drawBattle(ctx, game, w, h, dpr = 1) {
   const B = game.battle;
   ctx.fillStyle = '#000';
@@ -388,8 +390,9 @@ export function drawBattle(ctx, game, w, h, dpr = 1) {
     const live = g.units.filter(u => u.hp > 0);
     const able = live.filter(u => !(u.asleep > 0) && !u.paralyzed).length;
     const hh = hitOf(g);
-    const color = hh ? ({ dmg: '#ff7070', heal: '#80e0a0', st: '#c8a0ff', buff: '#90b8ff' }[hh.kind] || '#d8e0e8') : actorG === g ? '#ffd070' : '#d8e0e8';
-    return { name: g.mon.name, n: String(live.length), able: `(${able})`, color, act: actorG === g };
+    // パーティ欄と同じ：影響を受けた行は種類の色の帯、行動中の行は左に青い線と薄い帯（文字の色は変えない）
+    const bg = hh ? HIT_BG[hh.kind] || null : null;
+    return { name: g.mon.name, n: String(live.length), able: `(${able})`, bg, act: actorG === g };
   });
   const gap = fp * 1.2;
   // 列の幅は、いちばん長い魔物の名前（10文字）と2桁の数の分で固定（戦闘ごとに表の位置が動かないように）
@@ -397,10 +400,14 @@ export function drawBattle(ctx, game, w, h, dpr = 1) {
   const numW = ctx.measureText('99').width;
   const ableW = ctx.measureText('(99)').width;
   const x0 = Math.round((w - (nameW + gap + numW + fp * 0.4 + ableW)) / 2);
+  const rowW = nameW + gap + numW + fp * 0.4 + ableW;
   rows.forEach((r, i) => {
     const y = pad + fp * (1 + i * 1.45);
-    ctx.fillStyle = r.color;
-    if (r.act) { ctx.textAlign = 'right'; text('▶', x0 - fp * 0.3, y); }
+    const by = Math.round(y - fp * 1.05), bh = Math.round(fp * 1.4), bx = Math.round(x0 - fp * 0.5), bw = Math.round(rowW + fp);
+    if (r.act) { ctx.fillStyle = 'rgba(150, 200, 255, 0.10)'; ctx.fillRect(bx, by, bw, bh); }
+    if (r.bg) { ctx.fillStyle = r.bg; ctx.fillRect(bx, by, bw, bh); }
+    if (r.act) { ctx.fillStyle = '#9cf'; ctx.fillRect(bx, by, Math.max(2, Math.round(fp * 0.2)), bh); }
+    ctx.fillStyle = '#d8e0e8';
     ctx.textAlign = 'left'; text(r.name, x0, y);
     ctx.textAlign = 'right'; text(r.n, x0 + nameW + gap + numW, y);
     ctx.textAlign = 'left'; text(r.able, x0 + nameW + gap + numW + fp * 0.4, y);
