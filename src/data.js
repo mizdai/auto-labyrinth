@@ -99,7 +99,7 @@ export const INN_ROOMS = [
 ];
 
 // 寺院の料金（Lvあたり）
-export const TEMPLE_COST = { paralyzed: 50, stoned: 100, dead: 100, ash: 250 };
+export const TEMPLE_COST = { paralyzed: 100, stoned: 200, dead: 250, ash: 500 };   // 寺院の料金（×その仲間のレベル）
 
 export const STATUS_NAMES = { ok: '', asleep: '睡眠', paralyzed: '麻痺', stoned: '石化', dead: '死亡', ash: '灰', lost: '消失' };
 
