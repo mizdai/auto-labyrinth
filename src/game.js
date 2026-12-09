@@ -394,8 +394,9 @@ export class Game {
   // 宿屋で休んだときのレベルアップ。その仲間の行を金色に光らせる（老衰は赤）
   *levelUps() {
     for (const c of this.party) for (const m of tryLevelUp(c)) {
-      const old = m.includes('老衰');
-      this.log(m, old ? 'bad' : 'good', FXP([c], old ? 'dmg' : 'lvup'));
+      // 光らせるのは「レベルが上がった」と老衰の行だけ。能力値の行は上がった値を緑、下がった値を赤で示す
+      const old = m.includes('老衰'), up = m.includes('に上がった'), stat = m.includes('→');
+      this.log(m, old ? 'bad' : stat ? 'stats' : 'good', old ? FXP([c], 'dmg') : up ? FXP([c], 'lvup') : null);
       yield 1;
     }
   }

@@ -208,9 +208,24 @@ function render() {
   if (!paused && logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight >= 4) logEl.scrollTop = logEl.scrollHeight;
 }
 
+// 能力値の変化（「力 12→13」）は、変化後の値を上がれば緑、下がれば赤で示す
+function statLine(div, text) {
+  let last = 0;
+  for (const m of text.matchAll(/(\d+)→(\d+)/g)) {
+    const at = m.index + m[1].length + 1;
+    div.append(text.slice(last, at));
+    const sp = document.createElement('span');
+    sp.textContent = m[2];
+    const d = Number(m[2]) - Number(m[1]);
+    if (d) sp.className = d > 0 ? 'up' : 'down';
+    div.append(sp);
+    last = at + m[2].length;
+  }
+  div.append(text.slice(last));
+}
 function appendLog(text, cls) {
   const div = document.createElement('div');
-  div.textContent = text;
+  if (cls === 'stats') statLine(div, text); else div.textContent = text;
   if (cls) div.className = cls;
   logEl.appendChild(div);
   while (logEl.children.length > 150) logEl.removeChild(logEl.firstChild);

@@ -25,6 +25,7 @@ body { overscroll-behavior: none; }
 #log div { white-space: pre-wrap; }
 #log .enc { color: #ffd070; } #log .good { color: #80e0a0; } #log .bad { color: #ff7070; } #log .hurt { color: #e0a0a0; }
 #log .spell { color: #a0c0ff; } #log .sys { color: #9cf; }
+#log .stats .up { color: #80e0a0; } #log .stats .down { color: #ff7070; }
 #party { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; flex: none; table-layout: fixed; font-variant-numeric: tabular-nums; }
 /* 列幅を固定して、数値や状態が変わっても表が動かないようにする */
 #party col.c-name { width: 25%; } #party col.c-cls { width: 20%; } #party col.c-lv { width: 7%; } #party col.c-ac { width: 8%; }
