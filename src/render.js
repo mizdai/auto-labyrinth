@@ -350,6 +350,23 @@ function battleLayout(w, h, dpr) {
   const bottom = Math.round(h - pad * 0.5 - slack / 2);
   return { fp, pad, scale, size, bottom };
 }
+// 魔物の絵を一色に染めた版（強調表示用）。透明な部分はそのまま、描かれた部分に色を重ねる
+const TINT = { act: 'rgba(150, 200, 255, 0.55)', dmg: 'rgba(255, 60, 60, 0.6)', heal: 'rgba(90, 230, 130, 0.5)', st: 'rgba(190, 110, 255, 0.55)', buff: 'rgba(100, 160, 255, 0.5)' };
+const tintCache = new Map();
+function tinted(img, id, color) {
+  const key = id + '|' + color;
+  let c = tintCache.get(key);
+  if (!c) {
+    c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+    if (tintCache.size > 200) tintCache.clear();
+    tintCache.set(key, c);
+  }
+  return c;
+}
 export function drawBattle(ctx, game, w, h, dpr = 1) {
   const B = game.battle;
   ctx.fillStyle = '#000';
@@ -369,22 +386,17 @@ export function drawBattle(ctx, game, w, h, dpr = 1) {
     const cx = shown.length === 1 ? w / 2 : w * (i === 0 ? 0.26 : 0.74);
     const img = sprite(g.mon.id);
     const ok = img.complete && img.naturalWidth && !img._failed;
-    // 行動した直後は少し跳ねる（3ドット上へ）。ダメージを受けたら左右に揺れて点滅する
-    let dx = 0, dy = 0, hide = false;
-    if (actorG === g && now - fx.actorAt < fx.actorDur) dy = -3 * scale;
+    // 行動した直後は青く、影響を受けたら種類の色（ダメージは赤）に、絵を一瞬だけ染める（動かさない）
+    let tint = null;
     const hh = hitOf(g);
-    if (hh && hh.kind === 'dmg') {
-      const ph = Math.floor((now - hh.at) / 70);
-      dx = (ph % 2 ? 2 : -2) * scale;
-      hide = ph % 3 === 1;
-    }
-    if (hide) return;
+    if (hh) tint = TINT[hh.kind] || null;
+    else if (actorG === g && now - fx.actorAt < fx.actorDur) tint = TINT.act;
     if (ok) {
       // 描かれている部分の中心を、それぞれの位置の中央に（余白はそのまま）
       const box = img._bbox || { l: 0, r: SPRITE_PX };
-      const left = Math.round(cx - ((box.l + box.r) / 2) * scale) + dx;
+      const left = Math.round(cx - ((box.l + box.r) / 2) * scale);
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, left, bottom - size + dy, size, size);
+      ctx.drawImage(tint ? tinted(img, g.mon.id, tint) : img, left, bottom - size, size, size);
     } else {
       drawMonster(ctx, g.mon, cx, bottom - size / 2, size * 0.8);
     }
