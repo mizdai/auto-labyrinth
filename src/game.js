@@ -259,10 +259,10 @@ export class Game {
       if (c.status === 'paralyzed' || c.status === 'stoned') {
         c.status = 'ok'; this.log(`寺院で${c.name}を治療した。（${cost}G）`, 'good', FXP([c], 'heal'));
       } else if (c.status === 'dead') {
-        if (R.chance(Math.min(0.95, 0.5 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = 1; const ag = this.ageOnRevive(c); this.log(`${c.name}は蘇った！（${cost}G）`, 'good', FXP([c], 'heal')); if (ag) this.log(ag, 'good', FXP([c], 'st')); }
+        if (R.chance(Math.min(0.95, 0.5 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = 1; const ag = this.ageOnRevive(c); this.log(`${c.name}は蘇った！（${cost}G）`, 'good', FXP([c], 'heal')); if (ag) this.log(ag, 'stats'); }
         else { c.status = 'ash'; this.log(`${c.name}の蘇生に失敗し、灰になってしまった…`, 'bad', FXP([c], 'dmg')); yield 2; continue; }
       } else if (c.status === 'ash') {
-        if (R.chance(Math.min(0.9, 0.4 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = c.maxhp; const ag = this.ageOnRevive(c); this.log(`${c.name}は灰から蘇った！（${cost}G）`, 'good', FXP([c], 'heal')); if (ag) this.log(ag, 'good', FXP([c], 'st')); }
+        if (R.chance(Math.min(0.9, 0.4 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = c.maxhp; const ag = this.ageOnRevive(c); this.log(`${c.name}は灰から蘇った！（${cost}G）`, 'good', FXP([c], 'heal')); if (ag) this.log(ag, 'stats'); }
         else { c.status = 'lost'; this.log(`${c.name}は失われた…`, 'bad', FXP([c], 'dmg')); this.stats.deaths++; }
       }
       yield 2;
@@ -1146,9 +1146,10 @@ export class Game {
     if (sp.effect === 'heal') { const h = R.roll(sp.dice); if (sp.target === 'party') { for (const p of this.party) if (isAlive(p)) p.hp = Math.min(p.maxhp, p.hp + R.roll(sp.dice)); msg += 'パーティの傷が癒えた。'; } else { t.hp = Math.min(t.maxhp, t.hp + h); msg += `${t.name}のHPが${h}回復。`; } }
     else if (sp.effect === 'fullheal') { t.hp = t.maxhp; t.poison = false; if (t.status === 'paralyzed') t.status = 'ok'; msg += `${t.name}は完全に回復した。`; }
     else if (sp.effect === 'cure') { t.poison = false; if (t.status === 'paralyzed') t.status = 'ok'; msg += `${t.name}の体が楽になった。`; }
-    else if (sp.effect === 'revive') {
+    let ageLine = '';
+    if (sp.effect === 'revive') {
       const p = sp.full ? 0.9 : Math.min(0.9, 0.4 + t.stats.vit * 0.025 + caster.level * 0.01);
-      if (R.chance(p)) { t.status = 'ok'; t.hp = sp.full ? t.maxhp : 1; const ag = this.ageOnRevive(t); msg += `${t.name}は蘇った！${ag ? '　' + ag : ''}`; }
+      if (R.chance(p)) { t.status = 'ok'; t.hp = sp.full ? t.maxhp : 1; ageLine = this.ageOnRevive(t); msg += `${t.name}は蘇った！`; }
       else if (t.status === 'dead') { t.status = 'ash'; msg += `${t.name}は灰になってしまった…`; }
       else { t.status = 'lost'; msg += `${t.name}は失われた…`; }
     }
@@ -1156,6 +1157,7 @@ export class Game {
       const tgt = sp.effect === 'heal' && sp.target === 'party' ? this.party.filter(isAlive) : ['floatLong', 'acLong', 'wardLong'].includes(sp.effect) ? this.party.filter(isAlive) : [t];
       const kind = ['floatLong', 'acLong', 'wardLong'].includes(sp.effect) ? 'buff' : sp.effect === 'revive' && t && t.status !== 'ok' ? 'dmg' : 'heal';
       this.log(msg, 'spell', FXP(tgt, kind, caster));
+      if (ageLine) this.log(ageLine, 'stats');   // 蘇生で年を取ったら、次の行に（年齢が増えた値は赤）
     }
   }
 
