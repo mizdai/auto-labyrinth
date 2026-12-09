@@ -208,8 +208,6 @@ export class Game {
     yield 2;
     yield* this.temple();
     yield* this.fillParty();
-    // 鑑定は宿屋より先に（鑑定していらない品を売ればお金が戻るので、宿代で手元が減る前に済ませる）
-    yield* this.identify(); this.leave();
     yield* this.inn(); this.leave();
     // レベルアップで老衰により亡くなった仲間がいれば、パーティから外して補充する
     if (this.party.some(c => c.status === 'lost')) {
@@ -218,6 +216,7 @@ export class Game {
       yield* this.fillParty();
     }
     yield* this.training(); this.leave();
+    yield* this.identify(); this.leave();
     yield* this.shop(); this.leave();
     this.sortParty();
     if (this.onSave) this.onSave();
@@ -232,7 +231,7 @@ export class Game {
     this.location = 'dungeon'; this.floor = 1;
     this.x = getFloor(this.seed, 1).up.x; this.y = getFloor(this.seed, 1).up.y; this.dir = 0;
     this.mode = 'explore'; this.returnWhy = null; this.goalLabel = null; this.lairsCleared = []; this.lairsFled = [];
-    this.bagAtStart = this.bag.length;   // 町を出たときの持ち物の数（持ち物がいっぱいで戻るかの判定に使う）
+    this.bagFullAtStart = this.bag.length >= BAG_MAX;
     this.knownMap()[this.y * W + this.x] = 1;
     this.log(`迷宮に入った。地下1階「${floorName(this.seed, 1)}」。`, 'sys');
     yield 2;
@@ -440,47 +439,25 @@ export class Game {
 
   goldReserve() { return Math.round(TEMPLE_COST.dead * partyLevel(this) * 1.2); }
 
-  // 鑑定：司教がいれば司教が、いなければ商店で（鑑定料は品の値段の半分）。
-  // 鑑定料の安い品から順に鑑定し、いらない品はその場で売る（売値も値段の半分なので、鑑定料はほぼ戻ってくる）。
-  // こうすると手元のお金は1個分の鑑定料があれば回せる。ふだんは蘇生費用の予備の半分には手を付けないが、
-  // 袋がいっぱい近くまで詰まっているときは、袋を空けるのを優先して予備にも手を付ける
   *identify() {
     this.leave();
     const bishop = this.party.find(c => c.cls === 'bishop' && canAct(c));
-    const fee = (e) => Math.ceil(ITEMS[e.id].price / 2);
-    const todo = this.bag.filter(e => !e.identified).sort((a, b) => fee(a) - fee(b));
-    const crowded = this.bag.length >= BAG_MAX - 2;
-    let sold = 0, income = 0;
-    for (const e of todo) {
+    for (const e of this.bag) {
+      if (e.identified) continue;
       const it = ITEMS[e.id];
       if (bishop) {
         for (let t = 0; t < 4 && !e.identified; t++) {
           if (R.chance(Math.min(0.95, 0.3 + bishop.level * 0.05 + (bishop.stats.iq - 10) * 0.02))) e.identified = true;
         }
-        if (e.identified) { this.log(`${bishop.name}は${it.unknown}を鑑定した。…${it.name}だ。`); yield 1; }
+        if (e.identified) { this.log(`${bishop.name}は${it.unknown}を鑑定した。…${it.name}だ。`); yield 1; continue; }
       }
-      if (!e.identified) {
-        const f = fee(e);
-        if (!(this.gold - f > this.goldReserve() * 0.5 || (crowded && this.gold >= f))) continue;
+      const fee = Math.ceil(it.price / 2);
+      if (this.gold - fee > this.goldReserve() * 0.5) {
         if (this.townState !== this.towns.shop) this.enter('shop');
-        this.gold -= f; e.identified = true;
-        this.log(`${it.unknown}を鑑定してもらった。…${it.name}だ。（${f}G）`); yield 1;
-      }
-      // いらない品なら、その場で売る
-      if (this.isJunk(it)) {
-        const price = it.cursed ? 1 : Math.floor(it.price / 2);
-        if (this.townState !== this.towns.shop) this.enter('shop');
-        this.gold += price; income += price; sold++;
-        if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
-        this.bag.splice(this.bag.indexOf(e), 1);
+        this.gold -= fee; e.identified = true;
+        this.log(`${it.unknown}を鑑定してもらった。…${it.name}だ。（${fee}G）`); yield 1;
       }
     }
-    if (sold) { this.log(`鑑定した品のうち、不要な${sold}個を売り、${income}Gを得た。`); yield 1; }
-  }
-  // 売ってよい品か（消耗品は売らない。誰かの今の装備より良いものは残す）
-  isJunk(it) {
-    if (it.type === 'item') return false;
-    return it.cursed || !this.party.some(c => itemScore(c, it) > this.bestScoreFor(c, it.type));
   }
 
   bestScoreFor(c, slot) { const e = c.equip[slot]; return e ? itemScore(c, ITEMS[e.id]) : 0; }
