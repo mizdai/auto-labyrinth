@@ -442,13 +442,14 @@ export class Game {
 
   // 鑑定：司教がいれば司教が、いなければ商店で（鑑定料は品の値段の1/4）。
   // 鑑定料の安い品から順に鑑定し、いらない品はその場で売る（売値は値段の半分なので、鑑定料は戻ってきて、さらに残る）。
-  // こうすると手元のお金は1個分の鑑定料があれば回せる。蘇生費用の予備の半分には手を付けない
-  // （鑑定した品が良い品で手元に残すと、鑑定料は戻らない。予備を削ると蘇生できずに立て直せなくなる）
+  // こうすると手元のお金は1個分の鑑定料があれば回せる。ふだんは蘇生費用の予備の半分には手を付けないが、
+  // 袋がいっぱい近くまで詰まっているときは、袋を空けるのを優先して予備にも手を付ける
   *identify() {
     this.leave();
     const bishop = this.party.find(c => c.cls === 'bishop' && canAct(c));
     const fee = (e) => identifyFee(ITEMS[e.id]);
     const todo = this.bag.filter(e => !e.identified).sort((a, b) => fee(a) - fee(b));
+    const crowded = this.bag.length >= BAG_MAX - 2;
     let sold = 0, income = 0;
     for (const e of todo) {
       const it = ITEMS[e.id];
@@ -460,7 +461,7 @@ export class Game {
       }
       if (!e.identified) {
         const f = fee(e);
-        if (this.gold - f <= this.goldReserve() * 0.5) continue;
+        if (!(this.gold - f > this.goldReserve() * 0.5 || (crowded && this.gold >= f))) continue;
         if (this.townState !== this.towns.shop) this.enter('shop');
         this.gold -= f; e.identified = true;
         this.log(`${it.unknown}を鑑定してもらった。…${it.name}だ。（${f}G）`); yield 1;
