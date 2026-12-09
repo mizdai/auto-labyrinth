@@ -3,7 +3,7 @@ import { floorName } from './floorname.js';
 import { townNames } from './townname.js';
 import { R } from './rng.js';
 import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES } from './data.js';
-import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, identifyFee } from './items.js';
+import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee } from './items.js';
 import {
   isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
   canCast, roleOf, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
@@ -440,7 +440,7 @@ export class Game {
 
   goldReserve() { return Math.round(TEMPLE_COST.dead * partyLevel(this) * 1.2); }
 
-  // 鑑定：司教がいれば司教が、いなければ商店で（鑑定料は品の値段の1/4）。
+  // 鑑定：司教がいれば司教が（3回まで試す）、だめなら商店で（鑑定料は品の値段の1/4）。
   // 鑑定していらない品だとわかったら、その場で売る（売値は値段の半分なので、鑑定料は戻ってきて、さらに残る）。
   // こうすると、次の品の鑑定料にそのお金を回せる
   *identify() {
@@ -451,8 +451,9 @@ export class Game {
       if (e.identified) continue;
       const it = ITEMS[e.id];
       if (bishop) {
-        for (let t = 0; t < 4 && !e.identified; t++) {
-          if (R.chance(Math.min(0.95, 0.3 + bishop.level * 0.05 + (bishop.stats.iq - 10) * 0.02))) e.identified = true;
+        // 1回の成功率は 10%＋レベル×3%（上限95%）。3回まで試し、だめなら商店へ
+        for (let t = 0; t < 3 && !e.identified; t++) {
+          if (R.chance(Math.min(0.95, 0.10 + bishop.level * 0.03))) e.identified = true;
         }
         if (e.identified) { this.log(`${bishop.name}は${it.unknown}を鑑定した。…${it.name}だ。`); yield 1; }
       }
@@ -549,6 +550,22 @@ export class Game {
       if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
       this.bag.splice(i, 1);
     }
+    yield* this.trimBag();
+  }
+  // 持ち物整理：迷宮に入る前に、持ち物を BAG_READY 個以下にする。
+  // 未鑑定の品を、拾った階の浅いものから一律1Gで手放す（鑑定済みの不要品は、すでに売ってある）
+  *trimBag() {
+    if (this.bag.length <= BAG_READY) return;
+    const cands = this.bag.filter(e => !e.identified).sort((a, b) => (a.from || 1) - (b.from || 1));
+    let n = 0;
+    for (const e of cands) {
+      if (this.bag.length <= BAG_READY) break;
+      const it = ITEMS[e.id];
+      this.bag.splice(this.bag.indexOf(e), 1);
+      this.gold += 1; n++;
+      if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
+    }
+    if (n) { this.log(`持ち物を整理し、未鑑定の品${n}個を${n}Gで手放した。`); yield 1; }
   }
 
   equipFromBag() {
@@ -1292,7 +1309,7 @@ export class Game {
       const it = this.dropItem(floor);
       const name = it.unknown;   // 拾った品はすべて未鑑定
       if (this.bag.length < BAG_MAX) {
-        this.bag.push({ id: it.id, identified: false });
+        this.bag.push({ id: it.id, identified: false, from: floor });   // from：拾った階（持ち物整理で浅い階の品から手放す）
         this.log(`${name}を見つけた。`, 'good');
       } else {
         this.log(`${name}は持ちきれなかった。`);
