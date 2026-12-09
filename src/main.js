@@ -101,6 +101,7 @@ function applyFx(fx, lineMs) {
   const st = game.fx || (game.fx = { actor: null, actorUntil: 0, actorAt: 0, hits: [] });
   if (st.battle !== ctx) { st.battle = ctx; st.actor = null; st.hits = []; }
   const dur = Math.max(200, Math.min(700, lineMs * 0.9));   // 次の行が出る少し前に消える
+  if (fx.end) st.actor = null;
   if (fx.a) { st.actor = fx.a; st.actorAt = now; st.actorDur = dur; st.actorUntil = ctx ? Infinity : now + dur; }
   st.hits = st.hits.filter(h => h.until > now);
   for (const [who, kind] of fx.t || []) st.hits.push({ who, kind, at: now, until: now + dur });

@@ -13,6 +13,7 @@ import { MAX_FLOOR } from './dungeon.js';
 // a：行動した者、t：[[影響を受けた者, 種類]]。者は仲間 {p: id} か魔物のグループ {g}。種類は dmg・heal・st（状態異常）・buff
 const P = (c) => ({ p: c.id }), G = (g) => ({ g });
 const FX = (a, t = []) => ({ a, t });
+const END = { end: true };   // 戦闘の終わりの行：行動した者の印を消す
 
 // 友好的なことがある魔物の種別（話の通じる相手）
 const FRIENDLY_TYPES = ['human', 'humanoid', 'caster'];
@@ -159,7 +160,7 @@ export function* battle(game, groups, opts = {}) {
     B.groups = B.groups.filter(g => liveUnits(g).length > 0);
     if (!B.groups.length) B.result = 'win';
     else if (!party.some(c => canAct(c) || c.status === 'asleep')) B.result = 'wipe';
-    if (B.round > 60 && !B.result) { game.log('パーティは戦いを切り上げて退いた。'); B.result = 'fled'; }
+    if (B.round > 60 && !B.result) { game.log('パーティは戦いを切り上げて退いた。', '', END); B.result = 'fled'; }
   }
 
   for (const c of party) { if (c.status === 'asleep') c.status = 'ok'; c._silenced = false; c._acBuff = 0; }
@@ -169,7 +170,7 @@ export function* battle(game, groups, opts = {}) {
     for (const c of alive) c.exp += each;
     game.gold += B.gold;
     game.stats.battles++;
-    game.log(`魔物を倒した。経験値${each}を得た。${B.gold}Gを手に入れた。`, 'good');
+    game.log(`魔物を倒した。経験値${each}を得た。${B.gold}Gを手に入れた。`, 'good', END);
     yield 2;
   }
   game.battle = null;
@@ -233,7 +234,7 @@ function* partyAction(game, B, c, act) {
     case 'run': {
       if (B.noRun) { game.log('逃げられない！'); yield 1; return; }
       const avgAgi = party.filter(canAct).reduce((s, x) => s + x.stats.agi, 0) / Math.max(1, partyAble(party).length);
-      if (R.chance(0.45 + (avgAgi - 10) * 0.03)) { game.log('パーティは逃げ出した！'); B.result = 'fled'; }
+      if (R.chance(0.45 + (avgAgi - 10) * 0.03)) { game.log('パーティは逃げ出した！', '', END); B.result = 'fled'; }
       else game.log('逃げ出そうとしたが、回り込まれた！');
       yield 1; return;
     }
