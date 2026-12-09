@@ -45,6 +45,7 @@ body { overscroll-behavior: none; }
 #party tr.hit-heal td { background: rgba(80, 220, 120, 0.28); }
 #party tr.hit-st td { background: rgba(180, 100, 255, 0.32); }
 #party tr.hit-buff td { background: rgba(90, 150, 255, 0.28); }
+#party tr.hit-lvup td { background: rgba(255, 200, 60, 0.32); }
 #party tbody tr { cursor: pointer; } #party tbody tr.empty { cursor: default; }
 #modal { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 10; }
 #modal.hidden { display: none; }

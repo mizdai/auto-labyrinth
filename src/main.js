@@ -90,26 +90,28 @@ function step() {
   return weight;
 }
 
-// ---- 戦闘の強調表示 ----
+// ---- 強調表示 ----
 // ログの行を出すときに、その行で行動した者（a）を印し、影響を受けた者（t）を短いあいだ光らせる。
-// 状態は game.fx に置き、パーティ欄（main.js）と戦闘画面（render.js）が読む
+// 戦闘中は、行動した者の印を次の行動まで残す。戦闘の外（宿屋・寺院・野営など）では、光と同じく少しで消す。
+// 状態は game.fx に置き、パーティ欄（main.js）と戦闘画面（render.js）が読む。戦闘が始まる・終わると消す
 function applyFx(fx, lineMs) {
-  if (!fx || !game.battle) return;
+  if (!fx) return;
   const now = performance.now();
-  const st = game.fx || (game.fx = { actor: null, actorAt: 0, hits: [] });
-  if (st.battle !== game.battle) { st.battle = game.battle; st.actor = null; st.hits = []; }
+  const ctx = game.battle || null;
+  const st = game.fx || (game.fx = { actor: null, actorUntil: 0, actorAt: 0, hits: [] });
+  if (st.battle !== ctx) { st.battle = ctx; st.actor = null; st.hits = []; }
   const dur = Math.max(200, Math.min(700, lineMs * 0.9));   // 次の行が出る少し前に消える
-  if (fx.a) { st.actor = fx.a; st.actorAt = now; st.actorDur = dur; }
+  if (fx.a) { st.actor = fx.a; st.actorAt = now; st.actorDur = dur; st.actorUntil = ctx ? Infinity : now + dur; }
   st.hits = st.hits.filter(h => h.until > now);
   for (const [who, kind] of fx.t || []) st.hits.push({ who, kind, at: now, until: now + dur });
 }
 // 仲間 c について、いま行動中か・光らせる種類（なければ null）
 function partyFx(c) {
   const st = game.fx;
-  if (!st || !game.battle || st.battle !== game.battle) return { act: false, hit: null };
+  if (!st || st.battle !== (game.battle || null)) return { act: false, hit: null };
   const now = performance.now();
   const h = st.hits.find(x => x.who.p === c.id && x.until > now);
-  return { act: !!(st.actor && st.actor.p === c.id), hit: h ? h.kind : null };
+  return { act: !!(st.actor && st.actor.p === c.id && st.actorUntil > now), hit: h ? h.kind : null };
 }
 
 // ---- 視点アニメーション ----

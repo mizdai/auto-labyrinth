@@ -398,7 +398,7 @@ export function drawBattle(ctx, game, w, h, dpr = 1) {
     const live = g.units.filter(u => u.hp > 0);
     const able = live.filter(u => !(u.asleep > 0) && !u.paralyzed).length;
     const hh = hitOf(g);
-    const color = hh ? { dmg: '#ff7070', heal: '#80e0a0', st: '#c8a0ff', buff: '#90b8ff' }[hh.kind] : actorG === g ? '#ffd070' : '#d8e0e8';
+    const color = hh ? ({ dmg: '#ff7070', heal: '#80e0a0', st: '#c8a0ff', buff: '#90b8ff' }[hh.kind] || '#d8e0e8') : actorG === g ? '#ffd070' : '#d8e0e8';
     return { name: g.mon.name, n: String(live.length), able: `(${able})`, color, act: actorG === g };
   });
   const gap = fp * 1.2;

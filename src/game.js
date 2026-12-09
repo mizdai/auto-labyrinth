@@ -19,6 +19,8 @@ import {
 } from './ai.js';
 
 export const SAVE_KEY = 'autoLabyrinth.save.v1';
+// ログに添える強調表示（combat.js と同じ形）：cs の仲間を kind で光らせ、actor がいれば行動した者として印す
+const FXP = (cs, kind, actor = null) => ({ a: actor ? { p: actor.id } : null, t: cs.filter(Boolean).map(c => [{ p: c.id }, kind]) });
 
 // 編成方針：系統ごとに何人ほしいか（戦士系 W・僧侶系 P・魔術師系 M・盗賊系 T。司教は僧侶系と魔術師系に0.5ずつ）。
 // slots は新しい冒険の最初の6人の系統（B は司教）
@@ -255,13 +257,13 @@ export class Game {
       if (this.gold < cost) { if (this.party.includes(c)) { this.log(`${c.name}の治療費${cost}Gが足りない。`); yield 1; } break; }
       this.gold -= cost;
       if (c.status === 'paralyzed' || c.status === 'stoned') {
-        c.status = 'ok'; this.log(`寺院で${c.name}を治療した。（${cost}G）`, 'good');
+        c.status = 'ok'; this.log(`寺院で${c.name}を治療した。（${cost}G）`, 'good', FXP([c], 'heal'));
       } else if (c.status === 'dead') {
-        if (R.chance(Math.min(0.95, 0.5 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = 1; const ag = this.ageOnRevive(c); this.log(`${c.name}は蘇った！（${cost}G）`, 'good'); if (ag) this.log(ag, 'good'); }
-        else { c.status = 'ash'; this.log(`${c.name}の蘇生に失敗し、灰になってしまった…`, 'bad'); yield 2; continue; }
+        if (R.chance(Math.min(0.95, 0.5 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = 1; const ag = this.ageOnRevive(c); this.log(`${c.name}は蘇った！（${cost}G）`, 'good', FXP([c], 'heal')); if (ag) this.log(ag, 'good', FXP([c], 'st')); }
+        else { c.status = 'ash'; this.log(`${c.name}の蘇生に失敗し、灰になってしまった…`, 'bad', FXP([c], 'dmg')); yield 2; continue; }
       } else if (c.status === 'ash') {
-        if (R.chance(Math.min(0.9, 0.4 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = c.maxhp; const ag = this.ageOnRevive(c); this.log(`${c.name}は灰から蘇った！（${cost}G）`, 'good'); if (ag) this.log(ag, 'good'); }
-        else { c.status = 'lost'; this.log(`${c.name}は失われた…`, 'bad'); this.stats.deaths++; }
+        if (R.chance(Math.min(0.9, 0.4 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = c.maxhp; const ag = this.ageOnRevive(c); this.log(`${c.name}は灰から蘇った！（${cost}G）`, 'good', FXP([c], 'heal')); if (ag) this.log(ag, 'good', FXP([c], 'st')); }
+        else { c.status = 'lost'; this.log(`${c.name}は失われた…`, 'bad', FXP([c], 'dmg')); this.stats.deaths++; }
       }
       yield 2;
     }
@@ -358,9 +360,10 @@ export class Game {
     let more = 0;   // 最初の1週間のあとに休んだ週の数
     for (let cycle = 0; cycle < 12; cycle++) {
       this.restWeek(INN_ROOMS[0]);
-      if (cycle === 0) { this.log(`${INN_ROOMS[0].name}で1週間休んだ。`); yield 1; } else more++;
-      for (const c of this.party) for (const m of tryLevelUp(c)) { this.log(m, m.includes('老衰') ? 'bad' : 'good'); yield 1; }
+      if (cycle === 0) { this.log(`${INN_ROOMS[0].name}で1週間休んだ。`, '', FXP(this.party.filter(isAlive), 'heal')); yield 1; } else more++;
+      yield* this.levelUps();
       let casts = 0;
+      const hpBefore = new Map(this.party.map(c => [c, c.hp]));
       for (let k = 0; k < 30; k++) {
         const plan = campPlan(this);
         if (!plan) break;
@@ -369,7 +372,7 @@ export class Game {
         this.applyCampSpell(caster, sp, t, true);
         casts++;
       }
-      if (casts) { this.log('僧侶たちが仲間の傷を癒やした。'); yield 1; }
+      if (casts) { this.log('僧侶たちが仲間の傷を癒やした。', '', FXP(this.party.filter(c => isAlive(c) && hpBefore.get(c) < c.hp), 'heal')); yield 1; }
       if (!this.party.some(c => isAlive(c) && c.hp < c.maxhp)) break;
       if (!casts) break;
     }
@@ -384,9 +387,17 @@ export class Game {
       this.restWeek(room);
       weeks++;
     }
-    if (more + weeks) { this.log(`さらに${more + weeks}週間休んだ。`); yield 1; }
-    for (const c of this.party) for (const m of tryLevelUp(c)) { this.log(m, m.includes('老衰') ? 'bad' : 'good'); yield 1; }
+    if (more + weeks) { this.log(`さらに${more + weeks}週間休んだ。`, '', FXP(this.party.filter(isAlive), 'heal')); yield 1; }
+    yield* this.levelUps();
     for (const c of this.party) restoreMP(c);
+  }
+  // 宿屋で休んだときのレベルアップ。その仲間の行を金色に光らせる（老衰は赤）
+  *levelUps() {
+    for (const c of this.party) for (const m of tryLevelUp(c)) {
+      const old = m.includes('老衰');
+      this.log(m, old ? 'bad' : 'good', FXP([c], old ? 'dmg' : 'lvup'));
+      yield 1;
+    }
   }
   restWeek(room) {
     this.stats.weeks++;
@@ -406,14 +417,14 @@ export class Game {
     const { c, cls, bench } = plan;
     const before = { age: c.age, level: c.level, stats: { ...c.stats } };
     const { from, removed } = changeClass(c, cls);
-    this.log(`${c.name}が${CLASSES[from].name}から${CLASSES[cls].name}に転職した！`, 'good');
+    this.log(`${c.name}が${CLASSES[from].name}から${CLASSES[cls].name}に転職した！`, 'good', FXP([c], 'lvup'));
     if (c.goal === cls) c.goal = 'auto';   // 目標の職業に就いたら、目標は「おまかせ」に戻す
     // レベルアップのときと同じ形で、変わった値だけを並べる
     const changes = [];
     if (c.age !== before.age) changes.push(`年齢 ${before.age}→${c.age}`);
     if (c.level !== before.level) changes.push(`レベル ${before.level}→${c.level}`);
     for (const k of Object.keys(STAT_NAMES)) if (c.stats[k] !== before.stats[k]) changes.push(`${STAT_NAMES[k]} ${before.stats[k]}→${c.stats[k]}`);
-    if (changes.length) this.log(changes.join('　'), 'good');
+    if (changes.length) this.log(changes.join('　'), 'good', FXP([c], 'lvup'));
     for (const e of removed) this.bag.push(e);
     if (removed.length) this.log(`${removed.map(e => itemName(e)).join('、')}は装備できなくなり、袋にしまった。`);
     yield 2;
@@ -701,7 +712,7 @@ export class Game {
       yield wasDoor ? 2 : 1;
 
       // 毒
-      if (this.stats.steps % 4 === 0) for (const c of this.party) if (c.poison && isAlive(c)) { c.hp -= 1; if (c.hp <= 0) { c.hp = 0; c.status = 'dead'; c.poison = false; this.log(`${c.name}は毒で力尽きた…`, 'bad'); yield 1; } }
+      if (this.stats.steps % 4 === 0) for (const c of this.party) if (c.poison && isAlive(c)) { c.hp -= 1; if (c.hp <= 0) { c.hp = 0; c.status = 'dead'; c.poison = false; this.log(`${c.name}は毒で力尽きた…`, 'bad', FXP([c], 'dmg')); yield 1; } }
 
       // 転移装置：部屋に入ると作動し、この階の転移装置が使えるようになる
       if (F.cell(this.x, this.y).type === 'elevator' && !this.elevators.includes(this.floor)) {
@@ -1074,11 +1085,11 @@ export class Game {
       if (!isAlive(c)) continue;
       if (c.poison) {
         const i = this.bag.findIndex(e => e.identified && ITEMS[e.id].use === 'cure');
-        if (i >= 0) { this.bag.splice(i, 1); c.poison = false; this.log(`${c.name}は毒消しを飲んだ。`); did = true; yield 1; }
+        if (i >= 0) { this.bag.splice(i, 1); c.poison = false; this.log(`${c.name}は毒消しを飲んだ。`, '', FXP([c], 'heal', c)); did = true; yield 1; }
       }
       if (c.hp < c.maxhp * 0.35) {
         const i = this.bag.findIndex(e => e.identified && ITEMS[e.id].use === 'heal');
-        if (i >= 0) { const it = ITEMS[this.bag[i].id]; this.bag.splice(i, 1); const h = R.roll(it.dice); c.hp = Math.min(c.maxhp, c.hp + h); this.log(`${c.name}は${it.name}を使った。（HP+${h}）`); did = true; yield 1; }
+        if (i >= 0) { const it = ITEMS[this.bag[i].id]; this.bag.splice(i, 1); const h = R.roll(it.dice); c.hp = Math.min(c.maxhp, c.hp + h); this.log(`${c.name}は${it.name}を使った。（HP+${h}）`, '', FXP([c], 'heal', c)); did = true; yield 1; }
       }
     }
     // 治療で麻痺が治ったり蘇生したりした仲間がいれば、隊列を組み直す（戦闘後と同じ並べ方）
@@ -1114,7 +1125,11 @@ export class Game {
       else if (t.status === 'dead') { t.status = 'ash'; msg += `${t.name}は灰になってしまった…`; }
       else { t.status = 'lost'; msg += `${t.name}は失われた…`; }
     }
-    if (!quiet) this.log(msg, 'spell');
+    if (!quiet) {
+      const tgt = sp.effect === 'heal' && sp.target === 'party' ? this.party.filter(isAlive) : ['floatLong', 'acLong', 'wardLong'].includes(sp.effect) ? this.party.filter(isAlive) : [t];
+      const kind = ['floatLong', 'acLong', 'wardLong'].includes(sp.effect) ? 'buff' : sp.effect === 'revive' && t && t.status !== 'ok' ? 'dmg' : 'heal';
+      this.log(msg, 'spell', FXP(tgt, kind, caster));
+    }
   }
 
   // 宝箱。this.chestView に表示状態（閉/開）を持たせ、画面に宝箱の絵を出す
