@@ -378,16 +378,16 @@ export class Game {
     }
     // 残りは有料の部屋で
     const reserveGold = this.goldReserve();
-    let weeks = 0;
+    let weeks = 0, innCost = 0;
     while (this.party.some(c => isAlive(c) && c.hp < c.maxhp) && weeks < 100) {
       const hurtN = this.party.filter(c => c.hp < c.maxhp).length;
       let room = [...INN_ROOMS].reverse().find(r => r.cost > 0 && r.cost * hurtN * 2 <= this.gold - reserveGold) || INN_ROOMS[1];
       if (room.cost * hurtN > this.gold) room = INN_ROOMS[0];
-      this.gold -= room.cost * hurtN;
+      this.gold -= room.cost * hurtN; innCost += room.cost * hurtN;
       this.restWeek(room);
       weeks++;
     }
-    if (more + weeks) { this.log(`さらに${more + weeks}週間休んだ。`, '', FXP(this.party.filter(isAlive), 'heal')); yield 1; }
+    if (more + weeks) { this.log(`さらに${more + weeks}週間休んだ。${innCost ? `（${innCost}G）` : ''}`, '', FXP(this.party.filter(isAlive), 'heal')); yield 1; }
     yield* this.levelUps();
     for (const c of this.party) restoreMP(c);
   }
@@ -446,7 +446,7 @@ export class Game {
   *identify() {
     this.leave();
     const bishop = this.party.find(c => c.cls === 'bishop' && canAct(c));
-    let sold = 0, income = 0;
+    let sold = 0, income = 0, fees = 0, paid = 0;
     for (const e of [...this.bag]) {
       if (e.identified) continue;
       const it = ITEMS[e.id];
@@ -460,7 +460,7 @@ export class Game {
         const fee = identifyFee(it);
         if (this.gold - fee <= this.goldReserve() * 0.5) continue;
         if (this.townState !== this.towns.shop) this.enter('shop');
-        this.gold -= fee; e.identified = true;
+        this.gold -= fee; fees += fee; paid++; e.identified = true;
         this.log(`${it.unknown}を鑑定してもらった。…${it.name}だ。（${fee}G）`); yield 1;
       }
       // いらない品なら、その場で売る
@@ -472,7 +472,11 @@ export class Game {
         this.bag.splice(this.bag.indexOf(e), 1);
       }
     }
-    if (sold) { this.log(`鑑定した品のうち、不要な${sold}個を売り、${income}Gを得た。`); yield 1; }
+    // お金の出入りがわかるよう、鑑定料の合計と売った額をまとめて示す
+    const parts = [];
+    if (paid > 1) parts.push(`鑑定料は${paid}個で計${fees}G`);
+    if (sold) parts.push(`不要な${sold}個を売って${income}Gを得た`);
+    if (parts.length) { this.log(`${parts.join('。')}。`); yield 1; }
   }
   // 売ってよい品か（消耗品は売らない。誰かの今の装備より良いものは残す）
   isJunk(it) {
@@ -529,10 +533,13 @@ export class Game {
     }
     // 消耗品
     const potions = this.bag.filter(e => e.id === 'potion').length;
-    for (let i = potions; i < 4 && this.gold - reserveGold > 300; i++) { this.gold -= ITEMS.potion.price; this.bag.push({ id: 'potion', identified: true }); }
+    let np = 0, na = 0;
+    for (let i = potions; i < 4 && this.gold - reserveGold > 300; i++) { this.gold -= ITEMS.potion.price; this.bag.push({ id: 'potion', identified: true }); np++; }
     const anti = this.bag.filter(e => e.id === 'antidote').length;
     const hasCure = this.party.some(c => maxSlots(c).priest[2] > 0);
-    for (let i = anti; i < (hasCure ? 0 : 2) && this.gold - reserveGold > 200; i++) { this.gold -= ITEMS.antidote.price; this.bag.push({ id: 'antidote', identified: true }); }
+    for (let i = anti; i < (hasCure ? 0 : 2) && this.gold - reserveGold > 200; i++) { this.gold -= ITEMS.antidote.price; this.bag.push({ id: 'antidote', identified: true }); na++; }
+    const bought = [np && `${ITEMS.potion.name}${np}個`, na && `${ITEMS.antidote.name}${na}個`].filter(Boolean);
+    if (bought.length) { this.log(`${bought.join('と')}を買い足した。（${np * ITEMS.potion.price + na * ITEMS.antidote.price}G）`); yield 1; }
     // 古い装備を売る
     for (let i = this.bag.length - 1; i >= 0; i--) {
       const e = this.bag[i]; const it = ITEMS[e.id];
