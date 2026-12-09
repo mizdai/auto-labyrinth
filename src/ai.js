@@ -1,6 +1,6 @@
 // AI：プレイヤーの代わりにすべての判断を行う
 import { SPELLS, SPELL_BY_ID } from './data.js';
-import { ITEMS, BAG_MAX, identifyFee } from './items.js';
+import { ITEMS, BAG_MAX } from './items.js';
 import { R, diceAvg } from './rng.js';
 import { isAlive, canAct, canCast, mpRatio, maxSlots } from './character.js';
 
@@ -301,7 +301,7 @@ export function shouldReturn(game) {
   // ・今回の探索で増えた品が3個未満（町で袋がほとんど空かなかった。戻ってもまたすぐ満杯になる）
   // ・帰っても鑑定できない（司教がおらず、どの未鑑定品の鑑定料も払えない）
   if (game.bag.length >= BAG_MAX && game.bag.some(e => !e.identified) && game.bag.length - (game.bagAtStart ?? 0) >= 3) {
-    const canIdentify = game.party.some(c => c.cls === 'bishop' && canAct(c)) || game.bag.some(e => !e.identified && identifyFee(ITEMS[e.id]) <= game.gold);
+    const canIdentify = game.party.some(c => c.cls === 'bishop' && canAct(c)) || game.bag.some(e => !e.identified && Math.ceil(ITEMS[e.id].price / 2) <= game.gold);
     if (canIdentify) return '持ち物がいっぱい';
   }
   if (game.party.some(x => x.poison) && !game.party.some(x => canCast(x, SPELL_BY_ID.gedoku)) && !game.bag.some(e => e.identified && ITEMS[e.id].use === 'cure')) return '毒を治すため';

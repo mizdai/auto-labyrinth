@@ -3,7 +3,7 @@ import { floorName } from './floorname.js';
 import { townNames } from './townname.js';
 import { R } from './rng.js';
 import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES } from './data.js';
-import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, identifyFee } from './items.js';
+import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX } from './items.js';
 import {
   isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
   canCast, roleOf, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
@@ -440,14 +440,14 @@ export class Game {
 
   goldReserve() { return Math.round(TEMPLE_COST.dead * partyLevel(this) * 1.2); }
 
-  // 鑑定：司教がいれば司教が、いなければ商店で（鑑定料は品の値段の1/4）。
-  // 鑑定料の安い品から順に鑑定し、いらない品はその場で売る（売値は値段の半分なので、鑑定料は戻ってきて、さらに残る）。
+  // 鑑定：司教がいれば司教が、いなければ商店で（鑑定料は品の値段の半分）。
+  // 鑑定料の安い品から順に鑑定し、いらない品はその場で売る（売値も値段の半分なので、鑑定料はほぼ戻ってくる）。
   // こうすると手元のお金は1個分の鑑定料があれば回せる。ふだんは蘇生費用の予備の半分には手を付けないが、
   // 袋がいっぱい近くまで詰まっているときは、袋を空けるのを優先して予備にも手を付ける
   *identify() {
     this.leave();
     const bishop = this.party.find(c => c.cls === 'bishop' && canAct(c));
-    const fee = (e) => identifyFee(ITEMS[e.id]);
+    const fee = (e) => Math.ceil(ITEMS[e.id].price / 2);
     const todo = this.bag.filter(e => !e.identified).sort((a, b) => fee(a) - fee(b));
     const crowded = this.bag.length >= BAG_MAX - 2;
     let sold = 0, income = 0;
