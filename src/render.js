@@ -381,10 +381,11 @@ export function drawBattle(ctx, game, w, h, dpr = 1) {
       drawMonster(ctx, g.mon, cx, bottom - size / 2, size * 0.8);
     }
   });
-  // 上：グループごとの名前と数。絵に重なっても読めるよう縁取りする
-  ctx.font = `${fp}px sans-serif`;
+  // 上：グループごとの名前と数。パーティ欄と同じ書体で、縁取りはしない（狭い画面で絵に重なる4行目だけ縁取る）
+  ctx.font = `${fp}px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif`;
   ctx.lineWidth = Math.max(2, fp * 0.22); ctx.strokeStyle = '#000'; ctx.lineJoin = 'round';
-  const text = (t, x, y) => { ctx.strokeText(t, x, y); ctx.fillText(t, x, y); };
+  let outline = false;
+  const text = (t, x, y) => { if (outline) ctx.strokeText(t, x, y); ctx.fillText(t, x, y); };
   // 「名前　総数 （動ける数）」を、表のように列をそろえて、全体を中央寄せで並べる
   const rows = groups.slice(0, 4).map(g => {
     const live = g.units.filter(u => u.hp > 0);
@@ -403,6 +404,7 @@ export function drawBattle(ctx, game, w, h, dpr = 1) {
   const rowW = nameW + gap + numW + fp * 0.4 + ableW;
   rows.forEach((r, i) => {
     const y = pad + fp * (1 + i * 1.45);
+    outline = y + fp * 0.3 > bottom - size;
     const by = Math.round(y - fp * 1.05), bh = Math.round(fp * 1.4), bx = Math.round(x0 - fp * 0.5), bw = Math.round(rowW + fp);
     if (r.act) { ctx.fillStyle = 'rgba(150, 200, 255, 0.10)'; ctx.fillRect(bx, by, bw, bh); }
     if (r.bg) { ctx.fillStyle = r.bg; ctx.fillRect(bx, by, bw, bh); }
