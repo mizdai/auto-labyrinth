@@ -269,10 +269,12 @@ function autoTargetFloor(game) {
   let f = 1;
   const deepest = game.deepest || 1;
   while (f < Math.min(10, deepest + 1) && readyFor(game, f + 1)) f++;
-  return Math.max(1, f - povertyMargin(game));
+  // 貧乏で浅くするときも、3階より浅くはしない（1〜2階は稼ぎが少なすぎて、かえって抜け出せない）。もともと3階より浅いときはそのまま
+  return Math.max(Math.min(f, POOR_FLOOR_MIN), f - povertyMargin(game));
 }
+const POOR_FLOOR_MIN = 3;
 // 貧乏なあいだは慎重に：全滅したとき全員を蘇生できるだけのお金がなければ、目標の階を浅くする。
-// 半分もなければ2階、それ以上あれば1階浅く。全滅しにくい階で稼ぎ、蘇生代が貯まったら元の深さに戻る
+// 半分もなければ2階、それ以上あれば1階浅く（ただし3階まで）。全滅しにくい階で稼ぎ、蘇生代が貯まったら元の深さに戻る
 export function povertyMargin(game) {
   const need = game.party.reduce((s, c) => s + TEMPLE_COST.dead * c.level, 0);
   if (game.gold >= need) return 0;
