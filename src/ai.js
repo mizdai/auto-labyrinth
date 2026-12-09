@@ -1,5 +1,5 @@
 // AI：プレイヤーの代わりにすべての判断を行う
-import { SPELLS, SPELL_BY_ID } from './data.js';
+import { SPELLS, SPELL_BY_ID, TEMPLE_COST } from './data.js';
 import { ITEMS, BAG_MAX } from './items.js';
 import { R, diceAvg } from './rng.js';
 import { isAlive, canAct, canCast, mpRatio, maxSlots } from './character.js';
@@ -269,7 +269,14 @@ function autoTargetFloor(game) {
   let f = 1;
   const deepest = game.deepest || 1;
   while (f < Math.min(10, deepest + 1) && readyFor(game, f + 1)) f++;
-  return f;
+  return Math.max(1, f - povertyMargin(game));
+}
+// 貧乏なあいだは慎重に：全滅したとき全員を蘇生できるだけのお金がなければ、目標の階を浅くする。
+// 半分もなければ2階、それ以上あれば1階浅く。全滅しにくい階で稼ぎ、蘇生代が貯まったら元の深さに戻る
+export function povertyMargin(game) {
+  const need = game.party.reduce((s, c) => s + TEMPLE_COST.dead * c.level, 0);
+  if (game.gold >= need) return 0;
+  return game.gold >= need / 2 ? 1 : 2;
 }
 
 export function partyCondition(game) {
