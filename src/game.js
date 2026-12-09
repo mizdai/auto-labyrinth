@@ -3,7 +3,7 @@ import { floorName } from './floorname.js';
 import { townNames } from './townname.js';
 import { R } from './rng.js';
 import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES } from './data.js';
-import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX } from './items.js';
+import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, identifyFee } from './items.js';
 import {
   isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
   canCast, roleOf, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
@@ -439,25 +439,44 @@ export class Game {
 
   goldReserve() { return Math.round(TEMPLE_COST.dead * partyLevel(this) * 1.2); }
 
+  // 鑑定：司教がいれば司教が、いなければ商店で（鑑定料は品の値段の1/4）。
+  // 鑑定していらない品だとわかったら、その場で売る（売値は値段の半分なので、鑑定料は戻ってきて、さらに残る）。
+  // こうすると、次の品の鑑定料にそのお金を回せる
   *identify() {
     this.leave();
     const bishop = this.party.find(c => c.cls === 'bishop' && canAct(c));
-    for (const e of this.bag) {
+    let sold = 0, income = 0;
+    for (const e of [...this.bag]) {
       if (e.identified) continue;
       const it = ITEMS[e.id];
       if (bishop) {
         for (let t = 0; t < 4 && !e.identified; t++) {
           if (R.chance(Math.min(0.95, 0.3 + bishop.level * 0.05 + (bishop.stats.iq - 10) * 0.02))) e.identified = true;
         }
-        if (e.identified) { this.log(`${bishop.name}は${it.unknown}を鑑定した。…${it.name}だ。`); yield 1; continue; }
+        if (e.identified) { this.log(`${bishop.name}は${it.unknown}を鑑定した。…${it.name}だ。`); yield 1; }
       }
-      const fee = Math.ceil(it.price / 2);
-      if (this.gold - fee > this.goldReserve() * 0.5) {
+      if (!e.identified) {
+        const fee = identifyFee(it);
+        if (this.gold - fee <= this.goldReserve() * 0.5) continue;
         if (this.townState !== this.towns.shop) this.enter('shop');
         this.gold -= fee; e.identified = true;
         this.log(`${it.unknown}を鑑定してもらった。…${it.name}だ。（${fee}G）`); yield 1;
       }
+      // いらない品なら、その場で売る
+      if (this.isJunk(it)) {
+        const price = it.cursed ? 1 : Math.floor(it.price / 2);
+        if (this.townState !== this.towns.shop) this.enter('shop');
+        this.gold += price; income += price; sold++;
+        if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
+        this.bag.splice(this.bag.indexOf(e), 1);
+      }
     }
+    if (sold) { this.log(`鑑定した品のうち、不要な${sold}個を売り、${income}Gを得た。`); yield 1; }
+  }
+  // 売ってよい品か（消耗品は売らない。誰かの今の装備より良いものは残す）
+  isJunk(it) {
+    if (it.type === 'item') return false;
+    return it.cursed || !this.party.some(c => itemScore(c, it) > this.bestScoreFor(c, it.type));
   }
 
   bestScoreFor(c, slot) { const e = c.equip[slot]; return e ? itemScore(c, ITEMS[e.id]) : 0; }
