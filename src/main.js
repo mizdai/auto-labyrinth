@@ -146,13 +146,15 @@ function updateCam(now) {
 // ---- 描画 ----
 let lastPartyHtml = '';
 function render() {
+  // 戦闘中（戦闘後の宝箱を開けてアイテムを得るまで）は、上段の横幅いっぱいの戦闘画面（地図と情報は隠す）。
+  // 画面の切り替えを先に行ってから大きさを測る（後だと、切り替えた最初の1コマが前の大きさで描かれ、
+  // 引き伸ばされて表示されたあと、次のコマで縮んで見える）
+  const battleScreen = !!(game.battle || game.chestView);
+  $('#stage').classList.toggle('battle', battleScreen);
   const rect = view.getBoundingClientRect();
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const w = Math.round(rect.width * dpr), h = Math.round(rect.height * dpr);
   if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
-  // 戦闘中（戦闘後の宝箱を開けてアイテムを得るまで）は、上段の横幅いっぱいの戦闘画面（地図と情報は隠す）
-  const battleScreen = !!(game.battle || game.chestView);
-  $('#stage').classList.toggle('battle', battleScreen);
   if (game.battle) drawBattle(vctx, game, w, h, dpr);
   else if (game.chestView) drawChest(vctx, game, w, h, dpr);
   else drawView(vctx, game, w, updateCam(performance.now()), h);
