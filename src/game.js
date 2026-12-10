@@ -396,7 +396,7 @@ export class Game {
     for (const c of this.party) for (const m of tryLevelUp(c)) {
       // 光らせるのは「レベルが上がった」と老衰の行だけ。能力値の行は上がった値を緑、下がった値を赤で示す
       const old = m.includes('老衰'), up = m.includes('に上がった'), stat = m.includes('→');
-      this.log(m, old ? 'bad' : stat ? 'stats' : 'good', old ? FXP([c], 'dmg') : up ? FXP([c], 'lvup') : null);
+      this.log(m, old ? 'bad' : stat ? 'stats' : up ? 'good' : '', old ? FXP([c], 'dmg') : up ? FXP([c], 'lvup') : null);   // 呪文を覚えた行は普通の色
       yield 1;
     }
   }
