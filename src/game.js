@@ -488,7 +488,7 @@ export class Game {
     if (paid > 1) parts.push(`鑑定料は${paid}個で計${fees}G`);
     if (sold) parts.push(`不要な${sold}個を売って${income}Gを得た`);
     if (parts.length) { this.log(`${parts.join('。')}。`); yield 1; }
-    if (gaveUp) { this.log(`鑑定料が足りず、${gaveUp}個は鑑定をあきらめた。`); yield 1; }
+    if (gaveUp) { this.log(`所持金が少ないので、${gaveUp}個は鑑定をあきらめた。`); yield 1; }
   }
   // 売ってよい品か（消耗品は売らない。誰かの今の装備より良いものは残す）
   isJunk(it) {
