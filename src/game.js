@@ -456,31 +456,42 @@ export class Game {
     this.leave();
     const bishop = this.party.find(c => c.cls === 'bishop' && canAct(c));
     let sold = 0, income = 0, fees = 0, paid = 0, gaveUp = 0;
-    for (const e of [...this.bag]) {
-      if (e.identified) continue;
-      const it = ITEMS[e.id];
-      if (bishop) {
-        // 1回の成功率は 10%＋レベル×3%（上限95%）。3回まで試し、だめなら商店へ
+    const fresh = [];   // この鑑定でわかった品（いらなければ商店で売る）
+    // まず司教が全部を鑑定する。1回の成功率は 10%＋レベル×3%（上限95%）で、3回まで試す
+    if (bishop) {
+      for (const e of this.bag) {
+        if (e.identified) continue;
+        const it = ITEMS[e.id];
         for (let t = 0; t < 3 && !e.identified; t++) {
           if (R.chance(Math.min(0.95, 0.10 + bishop.level * 0.03))) e.identified = true;
         }
-        if (e.identified) { this.log(`${bishop.name}は${it.unknown}を鑑定した。…${it.name}だ。`); yield 1; }
-        else { this.log(`${bishop.name}は${it.unknown}の鑑定に失敗した。`); yield 1; }
+        if (e.identified) { fresh.push(e); this.log(`${bishop.name}は${it.unknown}を鑑定した。…${it.name}だ。`); }
+        else this.log(`${bishop.name}は${it.unknown}の鑑定に失敗した。`);
+        yield 1;
       }
-      if (!e.identified) {
+    }
+    // いらない品なら売る（売値は値段の半分なので、鑑定料は戻ってきて、さらに残る）
+    const sellIfJunk = (e) => {
+      const it = ITEMS[e.id];
+      if (!this.isJunk(it)) return;
+      const price = it.cursed ? 1 : Math.floor(it.price / 2);
+      this.gold += price; income += price; sold++;
+      if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
+      this.bag.splice(this.bag.indexOf(e), 1);
+    };
+    // 次に商店へ：司教がわかった品のうちいらないものを売り、残りの未鑑定品をまとめて鑑定してもらう（1/4の鑑定料）。
+    // 鑑定していらないとわかった品は、その場で売って次の鑑定料に回す
+    const rest = this.bag.filter(e => !e.identified);
+    if (rest.length || fresh.some(e => this.isJunk(ITEMS[e.id]))) {
+      this.leave(); this.enter('shop');
+      for (const e of fresh) sellIfJunk(e);
+      for (const e of rest) {
+        const it = ITEMS[e.id];
         const fee = identifyFee(it);
         if (this.gold - fee <= this.goldReserve() * 0.5) { gaveUp++; continue; }
-        if (this.townState !== this.towns.shop) this.enter('shop');
         this.gold -= fee; fees += fee; paid++; e.identified = true;
         this.log(`${it.unknown}を鑑定してもらった。…${it.name}だ。（${fee}G）`); yield 1;
-      }
-      // いらない品なら、その場で売る
-      if (this.isJunk(it)) {
-        const price = it.cursed ? 1 : Math.floor(it.price / 2);
-        if (this.townState !== this.towns.shop) this.enter('shop');
-        this.gold += price; income += price; sold++;
-        if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
-        this.bag.splice(this.bag.indexOf(e), 1);
+        sellIfJunk(e);
       }
     }
     // お金の出入りがわかるよう、鑑定料の合計と売った額をまとめて示す
