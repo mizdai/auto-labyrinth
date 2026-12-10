@@ -319,8 +319,8 @@ function openInfo() {
   const st = game.stats;
   const bag = game.bag.map(e => itemName(e)).join('、') || 'なし';
   // 控えの冒険者：パーティ欄と同じ形の表（名前・職・Lv・状態）。行を押すとステータス画面
-  const reserve = game.reserve.length ? `<table class="roster"><tr><th>名前</th><th>職</th><th>Lv</th><th>状態</th></tr>${game.reserve.map((c, i) =>
-    `<tr data-r="${i}" class="${['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : c.status !== 'ok' ? 'bad' : ''}"><td>${c.name}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>${c.level}</td><td>${STATUS_NAMES[c.status] || '待機'}</td></tr>`).join('')}</table>` : '<div>なし</div>';
+  const reserve = game.reserve.length ? `<table class="roster"><colgroup><col class="c-name"><col class="c-cls"><col class="c-lv"><col class="c-st"><col></colgroup><tr><th>名前</th><th>職</th><th>Lv</th><th>状態</th><th></th></tr>${game.reserve.map((c, i) =>
+    `<tr data-r="${i}" class="${['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : c.status !== 'ok' ? 'bad' : ''}"><td>${c.name}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>${c.level}</td><td>${STATUS_NAMES[c.status] || '待機'}</td><td></td></tr>`).join('')}</table>` : '<div>なし</div>';
   openModal(`<div class="sheetScroll"><h2>冒険の記録</h2>
   <table>
   <tr><td>到達した最深部</td><td>地下${game.deepest}階</td></tr>
