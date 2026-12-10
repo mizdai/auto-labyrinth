@@ -455,7 +455,7 @@ export class Game {
   *identify() {
     this.leave();
     const bishop = this.party.find(c => c.cls === 'bishop' && canAct(c));
-    let sold = 0, income = 0, fees = 0, paid = 0;
+    let sold = 0, income = 0, fees = 0, paid = 0, gaveUp = 0;
     for (const e of [...this.bag]) {
       if (e.identified) continue;
       const it = ITEMS[e.id];
@@ -465,10 +465,11 @@ export class Game {
           if (R.chance(Math.min(0.95, 0.10 + bishop.level * 0.03))) e.identified = true;
         }
         if (e.identified) { this.log(`${bishop.name}は${it.unknown}を鑑定した。…${it.name}だ。`); yield 1; }
+        else { this.log(`${bishop.name}は${it.unknown}の鑑定に失敗した。`); yield 1; }
       }
       if (!e.identified) {
         const fee = identifyFee(it);
-        if (this.gold - fee <= this.goldReserve() * 0.5) continue;
+        if (this.gold - fee <= this.goldReserve() * 0.5) { gaveUp++; continue; }
         if (this.townState !== this.towns.shop) this.enter('shop');
         this.gold -= fee; fees += fee; paid++; e.identified = true;
         this.log(`${it.unknown}を鑑定してもらった。…${it.name}だ。（${fee}G）`); yield 1;
@@ -487,6 +488,7 @@ export class Game {
     if (paid > 1) parts.push(`鑑定料は${paid}個で計${fees}G`);
     if (sold) parts.push(`不要な${sold}個を売って${income}Gを得た`);
     if (parts.length) { this.log(`${parts.join('。')}。`); yield 1; }
+    if (gaveUp) { this.log(`鑑定料が足りず、${gaveUp}個は鑑定をあきらめた。`); yield 1; }
   }
   // 売ってよい品か（消耗品は売らない。誰かの今の装備より良いものは残す）
   isJunk(it) {
