@@ -81,7 +81,7 @@ function nextKind(target, have) {
 // 友好的な相手への対応
 export const FRIENDLY_POLICIES = { auto: 'おまかせ', fight: '襲いかかる', leave: '立ち去る', random: 'ランダム' };
 
-// 経歴：キャラの人生の節目を、そのときの年齢とともに c.bio に残す（加入・転職・全滅・深淵の主の討伐）
+// 経歴：キャラの人生の節目を、そのときの年齢とともに c.bio に残す（加入・転職・離脱と復帰・全滅・深淵の主の討伐）
 function addBio(c, text, age = c.age, extra = {}) { (c.bio || (c.bio = [])).push({ age, text, ...extra }); }
 const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}として加入${c.bonus != null ? `（ボーナスポイント${c.bonus}）` : ''}`;
 
@@ -299,6 +299,7 @@ export class Game {
         this.party[this.party.indexOf(weaker)] = r;
         this.reserve.splice(this.reserve.indexOf(r), 1);
         this.reserve.push(weaker);
+        addBio(r, 'パーティに復帰'); addBio(weaker, 'パーティを離れ、酒場で待機');
         this.log(`${r.name}がパーティに復帰し、${weaker.name}は酒場で待機することになった。`);
         yield 1;
       }
@@ -318,6 +319,7 @@ export class Game {
       if (c.status !== 'ok') {
         this.party.splice(this.party.indexOf(c), 1);
         this.reserve.push(c);
+        addBio(c, 'パーティを離れる（寺院に安置）');
         this.log(`${c.name}は寺院に安置され、パーティを離れた。`);
         yield 1;
       }
@@ -441,6 +443,7 @@ export class Game {
     if (bench) {
       this.party.splice(this.party.indexOf(bench), 1);
       this.reserve.push(bench);
+      addBio(bench, 'パーティを離れ、控えに回る');
       this.log(`${bench.name}（司教）は控えに回った。`);
       yield 1;
       yield* this.fillParty();
