@@ -299,7 +299,7 @@ function openSettings() {
   <h3>やり直し</h3>
   <p class="note">現在の冒険を破棄し、上の構成で新しいパーティを作ります。</p>
   <button id="sNew" class="danger">新しい冒険を始める</button></div>
-  <div class="navRow"><button id="sClose">閉じる</button></div>`, 'sheet');
+  <div class="navRow"><button id="sClose">閉じる</button></div>`, 'sheet settings');
   const bind = (id, key) => { $(id).onchange = (e) => { game.settings[key] = e.target.value; save(); }; };
   bind('#sDest', 'dest'); bind('#sPolicy', 'policy'); bind('#sFriendly', 'friendly'); bind('#sAlign', 'alignPolicy'); bind('#sComp', 'composition');
   $('#sClose').onclick = closeModal;

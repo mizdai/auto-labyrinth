@@ -94,4 +94,10 @@ body { overscroll-behavior: none; }
 
 #modalBody.sheet .sheetScroll > button { width: 100%; }
 #modalBody.sheet .navRow button { flex: 1; }
-#modalBody hr.sep { border: none; border-top: 1px solid #456; margin: 20px 0 4px; }
+#modalBody hr.sep { border: none; border-top: 1px solid #456; margin: 16px 0 4px; }
+/* スクロールする枠では、Safari で下の余白（padding）が効かないことがあるので、最後に余白の要素を置く */
+#modalBody.sheet .sheetScroll { padding-bottom: 0; }
+#modalBody.sheet .sheetScroll::after { content: ''; display: block; height: 12px; }
+/* 設定画面：項目の間隔を少し詰める */
+#modalBody.settings select { padding: 6px 8px; }
+#modalBody.settings p.note { margin: 6px 0 0; }
