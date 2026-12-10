@@ -104,7 +104,7 @@ body { overscroll-behavior: none; }
 #modalBody.settings hr.sep { margin: 16px 0 12px; }
 #modalBody.settings #sNew { margin-top: 0; }
 /* 記録画面の控えの冒険者：パーティ欄と同じ見た目の表 */
-/* 列の幅はパーティ欄と同じ割合（名前・職・Lv）。状態のあとは空けておく */
+/* 列の幅はパーティ欄と同じ（main.js で実際の幅を測って入れる。下の割合は測れなかったとき用）。状態のあとは空けておく */
 #modalBody table.roster { font-variant-numeric: tabular-nums; table-layout: fixed; font-size: 13px; }
 #modalBody table.roster col.c-name { width: 25%; } #modalBody table.roster col.c-cls { width: 20%; }
 #modalBody table.roster col.c-lv { width: 7%; } #modalBody table.roster col.c-st { width: 15%; }

@@ -340,6 +340,10 @@ function openInfo() {
   <div class="navRow"><button id="iClose">閉じる</button></div>`, 'sheet');
   $('#iClose').onclick = closeModal;
   for (const tr of document.querySelectorAll('#modalBody table.roster tr[data-r]')) tr.onclick = () => openChar(game.reserve[+tr.dataset.r]);
+  // 列の幅は、パーティ欄の実際の列の幅（px）をそのまま使う（割合だと、窓が狭いぶん細くなる）
+  const ths = document.querySelectorAll('#party thead th');
+  const cols = document.querySelectorAll('#modalBody table.roster col');
+  if (ths.length >= 7 && cols.length >= 4) [0, 1, 2, 6].forEach((k, j) => { cols[j].style.width = `${ths[k].getBoundingClientRect().width}px`; });
 }
 
 // 迷宮制覇：進行を止めて、記録を表示する
