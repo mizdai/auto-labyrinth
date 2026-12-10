@@ -100,4 +100,6 @@ body { overscroll-behavior: none; }
 #modalBody.sheet .sheetScroll::after { content: ''; display: block; height: 12px; }
 /* 設定画面：項目の間隔を少し詰める */
 #modalBody.settings select { padding: 6px 8px; }
-#modalBody.settings p.note { margin: 6px 0 0; }
+/* やり直し：上の「方針の設定／探索方針／選択欄」と同じ間隔（見出し・説明・ボタン） */
+#modalBody.settings hr.sep { margin: 16px 0 12px; }
+#modalBody.settings #sNew { margin-top: 0; }
