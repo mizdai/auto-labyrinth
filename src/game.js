@@ -2,7 +2,7 @@
 import { floorName } from './floorname.js';
 import { townNames } from './townname.js';
 import { R } from './rng.js';
-import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES } from './data.js';
+import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN_NAMES } from './data.js';
 import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee } from './items.js';
 import {
   isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
@@ -81,6 +81,10 @@ function nextKind(target, have) {
 // 友好的な相手への対応
 export const FRIENDLY_POLICIES = { auto: 'おまかせ', fight: '襲いかかる', leave: '立ち去る', random: 'ランダム' };
 
+// 経歴：キャラの人生の節目を、そのときの年齢とともに c.bio に残す（加入・転職・全滅・深淵の主の討伐）
+function addBio(c, text, age = c.age, extra = {}) { (c.bio || (c.bio = [])).push({ age, text, ...extra }); }
+const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}として加入${c.bonus != null ? `（ボーナスポイント${c.bonus}）` : ''}`;
+
 export class Game {
   constructor() {
     this.seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
@@ -114,6 +118,7 @@ export class Game {
       const c = createRecruit(kind, recruitAlignOf(g.settings.alignPolicy, nE > nG ? 'E' : 'G'), used);
       used.add(c.name);
       g.party.push(c);
+      addBio(c, joinText(c));
       g.gold += R.range(100, 200);
     }
     g.log('訓練場で6人の冒険者が名乗りを上げた。', 'sys');
@@ -330,6 +335,7 @@ export class Game {
       // 新人は支度金を持ってくる
       this.gold += R.range(100, 200);
       this.party.push(c);
+      addBio(c, joinText(c));
       this.log(`新たな仲間${c.name}（${CLASSES[c.cls].name}）を加えた。`, 'sys');
       yield 1;
     }
@@ -419,6 +425,7 @@ export class Game {
     const before = { age: c.age, level: c.level, stats: { ...c.stats } };
     const { from, removed } = changeClass(c, cls);
     this.log(`${c.name}が${CLASSES[from].name}から${CLASSES[cls].name}に転職した！`, 'good', FXP([c], 'lvup'));
+    addBio(c, `レベル${before.level}で${CLASSES[cls].name}に転職`, before.age);
     if (c.goal === cls) c.goal = 'auto';   // 目標の職業に就いたら、目標は「おまかせ」に戻す
     // レベルアップのときと同じ形で、変わった値だけを並べる
     const changes = [];
@@ -1328,6 +1335,12 @@ export class Game {
     this.stats.wipes++;
     this.victoryPending = false;   // ラスボスを倒しても、城下町に帰り着く前に全滅したら制覇にならない
     this.log('パーティは全滅した…', 'bad');
+    // 経歴：同じ階での全滅が続いたら、1行にまとめて回数を数える（「地下10階でパーティ全滅（3回）」）
+    for (const c of this.party) {
+      const last = c.bio && c.bio[c.bio.length - 1];
+      if (last && last.wipe === this.floor) { last.n = (last.n || 1) + 1; last.text = `地下${this.floor}階でパーティ全滅（${last.n}回）`; }
+      else addBio(c, `地下${this.floor}階でパーティ全滅`, c.age, { wipe: this.floor });
+    }
     yield 3;
     const lost = Math.floor(this.gold / 4);
     this.gold -= lost;
@@ -1339,6 +1352,8 @@ export class Game {
 
   *victory() {
     this.bossBeaten = true;
+    // 経歴：深淵の主を倒したのは、その仲間にとって初めてのときだけ記す
+    for (const c of this.party) if (!(c.bio || []).some(b => b.boss)) addBio(c, '深淵の主ザル=ガドラを討ち果たす', c.age, { boss: true });
     this.stats.bossKills = (this.stats.bossKills || 0) + 1;
     if (this.cleared) {
       // 制覇後の再戦

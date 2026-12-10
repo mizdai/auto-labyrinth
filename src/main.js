@@ -374,6 +374,13 @@ function goalRow(c) {
   return `<div class="goalRow">目標の職業 ${sel} <span class="goalNote">${note}</span></div>`;
 }
 
+// 経歴（加入・転職・全滅・深淵の主の討伐）。記録を始める前からいた仲間は、加入の行がない
+function bioHtml(c) {
+  const bio = c.bio || [];
+  const lines = bio.map(b => `<div>${b.age}歳：${b.text}</div>`);
+  if (!bio.some(b => b.text.includes('として加入'))) lines.unshift('<div class="note">（経歴の記録を始める前に加入）</div>');
+  return `<div class="bio">${lines.join('')}</div>`;
+}
 function openChar(c) {
   if (!c) return;
   const cl = CLASSES[c.cls];
@@ -419,7 +426,8 @@ function openChar(c) {
   ${goalRow(c)}
   <table class="sec"><tr>${stats.slice(0, 3).join('')}</tr><tr>${stats.slice(3).join('')}</tr></table>
   <table class="sec">${eq}</table>
-  ${slots ? `<table class="sec">${slots}</table>` : ''}</div>
+  ${slots ? `<table class="sec">${slots}</table>` : ''}
+  <h3>経歴</h3>${bioHtml(c)}</div>
   <div class="navRow"><button id="cPrev">◀</button><button id="cClose">閉じる</button><button id="cNext">▶</button></div>`, 'charSheet');
   $('#cClose').onclick = closeModal;
   $('#cGoal').onchange = (e) => { c.goal = e.target.value; save(); openChar(c); };

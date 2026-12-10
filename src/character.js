@@ -266,7 +266,7 @@ export function createRecruit(kind, alignOf, used = new Set()) {
   }
   const c = CLASSES[cls];
   const ch = {
-    id: nextId++, name: randomName(used), race, cls, align,
+    id: nextId++, name: randomName(used), race, cls, align, bonus,   // bonus：作ったときのボーナスポイント（経歴に出す）
     level: 1, exp: 0, stats, age: START_AGE + R.int(4), weeks: 0,
     hp: 0, maxhp: 0, status: 'ok', poison: false,
     equip: { weapon: null, armor: null, shield: null, helm: null, gloves: null, acc: null },
