@@ -84,10 +84,13 @@ body { overscroll-behavior: none; }
 #modalBody .navRow button { margin-top: 0; }
 #modalBody .navRow #cPrev, #modalBody .navRow #cNext { flex: 0 0 22%; }
 #modalBody table.sec td:first-child { white-space: nowrap; vertical-align: top; }
-/* ステータス画面：枠の大きさを固定。内容は上の枠の中でスクロールし、◀ 閉じる ▶ は下に固定 */
-#modalBody.charSheet { height: min(86dvh, 640px); display: flex; flex-direction: column; gap: 8px; overflow: hidden; background: none; border: none; padding: 0; }
-#modalBody.charSheet .sheetScroll { flex: 1; min-height: 0; overflow-y: auto; background: #0b1118; border: 1px solid #456; border-radius: 8px; padding: 12px; }
-#modalBody.charSheet .navRow { flex: none; margin-top: 0; background: #0b1118; border: 1px solid #456; border-radius: 8px; padding: 8px; }
+/* ステータス画面・記録・設定・制覇：枠の大きさを固定。内容は上の枠の中でスクロールし、閉じるボタンは下に固定 */
+#modalBody.sheet { height: min(86dvh, 640px); display: flex; flex-direction: column; gap: 8px; overflow: hidden; background: none; border: none; padding: 0; }
+#modalBody.sheet .sheetScroll { flex: 1; min-height: 0; overflow-y: auto; background: #0b1118; border: 1px solid #456; border-radius: 8px; padding: 12px; }
+#modalBody.sheet .navRow { flex: none; margin-top: 0; background: #0b1118; border: 1px solid #456; border-radius: 8px; padding: 8px; }
 #modalBody .goalRow { margin-top: 6px; }
 #modalBody select.goal { width: auto; padding: 2px 6px; font-size: 13px; display: inline-block; }
 #modalBody .goalNote { color: #aab; margin-left: 4px; }
+
+#modalBody.sheet .sheetScroll > button { width: 100%; }
+#modalBody.sheet .navRow button { flex: 1; }

@@ -284,7 +284,7 @@ function destOptions(cur) {
 
 function openSettings() {
   const s = game.settings;
-  openModal(`<h2>方針の設定</h2>
+  openModal(`<div class="sheetScroll"><h2>方針の設定</h2>
   <label>探索方針（撤退の早さ・挑む階の深さ）</label>
   <select id="sPolicy">${options(POLICIES, s.policy)}</select>
   <label>行き先</label>
@@ -295,10 +295,10 @@ function openSettings() {
   <select id="sAlign">${options(ALIGN_POLICIES, s.alignPolicy || 'auto')}</select>
   <label>編成方針（新しい冒険・欠員補充に使用）</label>
   <select id="sComp">${options(FORMATIONS, Object.keys(FORMATIONS).find(k => FORMATIONS[k] === formationOf(s)))}</select>
-  <button id="sClose">閉じる</button>
   <h3>やり直し</h3>
   <p class="note">現在の冒険を破棄し、上の構成で新しいパーティを作ります。</p>
-  <button id="sNew" class="danger">新しい冒険を始める</button>`);
+  <button id="sNew" class="danger">新しい冒険を始める</button></div>
+  <div class="navRow"><button id="sClose">閉じる</button></div>`, 'sheet');
   const bind = (id, key) => { $(id).onchange = (e) => { game.settings[key] = e.target.value; save(); }; };
   bind('#sDest', 'dest'); bind('#sPolicy', 'policy'); bind('#sFriendly', 'friendly'); bind('#sAlign', 'alignPolicy'); bind('#sComp', 'composition');
   $('#sClose').onclick = closeModal;
@@ -318,7 +318,7 @@ function openInfo() {
   const st = game.stats;
   const bag = game.bag.map(e => itemName(e)).join('、') || 'なし';
   const reserve = game.reserve.map(c => `${c.name}（${CLASSES[c.cls].ab}Lv${c.level}・${STATUS_NAMES[c.status] || '待機'}）`).join('、') || 'なし';
-  openModal(`<h2>冒険の記録</h2>
+  openModal(`<div class="sheetScroll"><h2>冒険の記録</h2>
   <table>
   <tr><td>到達した最深部</td><td>地下${game.deepest}階</td></tr>
   <tr><td>現在の目標</td><td>地下${targetFloor(game)}階</td></tr>
@@ -333,8 +333,8 @@ function openInfo() {
   <tr><td>迷宮制覇</td><td>${game.cleared ? `達成！（ザル=ガドラ撃破${st.bossKills || 1}回）` : 'まだ'}</td></tr>
   </table>
   <h3>持ち物（共有の袋）</h3><div>${bag}</div>
-  <h3>控えの冒険者</h3><div>${reserve}</div>
-  <button id="iClose">閉じる</button>`);
+  <h3>控えの冒険者</h3><div>${reserve}</div></div>
+  <div class="navRow"><button id="iClose">閉じる</button></div>`, 'sheet');
   $('#iClose').onclick = closeModal;
 }
 
@@ -342,7 +342,7 @@ function openInfo() {
 function openVictory() {
   const st = game.stats;
   const members = game.party.map(c => `<tr><td>${c.name}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>Lv${c.level}</td></tr>`).join('');
-  openModal(`<h2>★ 迷宮制覇 ★</h2>
+  openModal(`<div class="sheetScroll"><h2>★ 迷宮制覇 ★</h2>
   <p>深淵の主ザル=ガドラは倒れ、迷宮を覆っていた瘴気は晴れた。</p>
   <table>
   <tr><td>プレイ時間</td><td>${fmtTime((st.clearedAt || Date.now()) - st.startedAt)}</td></tr>
@@ -354,8 +354,8 @@ function openVictory() {
   </table>
   <h3>制覇したパーティ</h3>
   <table>${members}</table>
-  <p class="note">このあとも冒険は続きます。ザル=ガドラには、町に戻るたびに何度でも挑めます。</p>
-  <button id="vClose">冒険を続ける</button>`);
+  <p class="note">このあとも冒険は続きます。ザル=ガドラには、町に戻るたびに何度でも挑めます。</p></div>
+  <div class="navRow"><button id="vClose">冒険を続ける</button></div>`, 'sheet');
   $('#vClose').onclick = () => { closeModal(); paused = false; updateSpeedLabel(); };
 }
 
@@ -434,7 +434,7 @@ function openChar(c) {
   <table class="sec">${eq}</table>
   ${slots ? `<table class="spellTbl">${slots}</table>` : ''}
   <h3>経歴</h3>${bioHtml(c)}</div>
-  <div class="navRow"><button id="cPrev">◀</button><button id="cClose">閉じる</button><button id="cNext">▶</button></div>`, 'charSheet');
+  <div class="navRow"><button id="cPrev">◀</button><button id="cClose">閉じる</button><button id="cNext">▶</button></div>`, 'sheet charSheet');
   $('#cClose').onclick = closeModal;
   $('#cGoal').onchange = (e) => { c.goal = e.target.value; save(); openChar(c); };
   // 前後の仲間に切り替え（パーティの並び順、端から端へは折り返す）
