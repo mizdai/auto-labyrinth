@@ -1,6 +1,6 @@
 // 画面・入力・メインループ
 import { floorName } from './floorname.js';
-import { Game, SAVE_KEY, FORMATIONS, formationOf, ALIGN_POLICIES, FRIENDLY_POLICIES } from './game.js';
+import { Game, SAVE_KEY, FORMATIONS, formationOf, ALIGN_POLICIES, FRIENDLY_POLICIES, RESERVE_MAX } from './game.js';
 import { POLICIES, SPELL_USE, partyLevel, targetFloor, goalOf, goalReachable } from './ai.js';
 import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest, preloadTown } from './render.js';
 import { MONSTERS } from './monsters.js';
@@ -295,6 +295,7 @@ function openSettings() {
   <select id="sAlign">${options(ALIGN_POLICIES, s.alignPolicy || 'auto')}</select>
   <label>編成方針（新しい冒険・欠員補充に使用）</label>
   <select id="sComp">${options(FORMATIONS, Object.keys(FORMATIONS).find(k => FORMATIONS[k] === formationOf(s)))}</select>
+  <hr class="sep">
   <h3>やり直し</h3>
   <p class="note">現在の冒険を破棄し、上の構成で新しいパーティを作ります。</p>
   <button id="sNew" class="danger">新しい冒険を始める</button></div>
@@ -332,8 +333,8 @@ function openInfo() {
   <tr><td>プレイ開始から</td><td>${fmtTime(Date.now() - st.startedAt)}</td></tr>
   <tr><td>迷宮制覇</td><td>${game.cleared ? `達成！（ザル=ガドラ撃破${st.bossKills || 1}回）` : 'まだ'}</td></tr>
   </table>
-  <h3>持ち物（共有の袋）</h3><div>${bag}</div>
-  <h3>控えの冒険者</h3><div>${reserve}</div></div>
+  <h3>持ち物 ${game.bag.length}/${BAG_MAX}</h3><div>${bag}</div>
+  <h3>控えの冒険者 ${game.reserve.length}/${RESERVE_MAX}</h3><div>${reserve}</div></div>
   <div class="navRow"><button id="iClose">閉じる</button></div>`, 'sheet');
   $('#iClose').onclick = closeModal;
 }

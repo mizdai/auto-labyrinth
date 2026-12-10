@@ -85,6 +85,8 @@ export const FRIENDLY_POLICIES = { auto: 'おまかせ', fight: '襲いかかる
 function addBio(c, text, age = c.age, extra = {}) { (c.bio || (c.bio = [])).push({ age, text, ...extra }); }
 const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}として加入${c.bonus != null ? `（ボーナスポイント${c.bonus}）` : ''}`;
 
+export const RESERVE_MAX = 6;   // 控えの冒険者の上限（町に戻ったとき、超えた分は有用さの低い者から引退・埋葬）
+
 export class Game {
   constructor() {
     this.seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
@@ -302,9 +304,9 @@ export class Game {
       }
     }
     // 控えが多すぎる場合は有用さの低い者から引退・埋葬
-    if (this.reserve.length > 6) {
+    if (this.reserve.length > RESERVE_MAX) {
       this.reserve.sort((a, b) => charValue(b) - charValue(a));
-      const gone = this.reserve.splice(6);
+      const gone = this.reserve.splice(RESERVE_MAX);
       for (const c of gone) this.log(c.status === 'ok' ? `${c.name}は冒険者を引退した。` : `${c.name}は墓地に葬られた。`);
       yield 1;
     }
