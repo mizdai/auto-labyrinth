@@ -297,7 +297,7 @@ function openSettings() {
   <select id="sComp">${options(FORMATIONS, Object.keys(FORMATIONS).find(k => FORMATIONS[k] === formationOf(s)))}</select>
   <hr class="sep">
   <h2>やり直し</h2>
-  <label>今の冒険を破棄し、上の構成で新しいパーティを作ります。</label>
+  <label>上の構成で初期化して、最初から始めます。</label>
   <button id="sNew" class="danger">新しい冒険を始める</button></div>
   <div class="navRow"><button id="sClose">閉じる</button></div>`, 'sheet settings');
   const bind = (id, key) => { $(id).onchange = (e) => { game.settings[key] = e.target.value; save(); }; };
