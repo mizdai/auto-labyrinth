@@ -72,6 +72,14 @@ body { overscroll-behavior: none; }
 #modalBody.charSheet h2 { margin-bottom: 4px; }
 #modalBody.charSheet table.sec { margin-top: 8px; }
 #modalBody.charSheet td.spells { white-space: normal; color: #c8d0d8; padding-right: 0; }
+/* ステータス画面の呪文：レベルごとに1行（少し小さい文字）。残りが0のレベルは暗く */
+#modalBody table.spellTbl { width: 100%; margin-top: 8px; font-size: 12px; line-height: 1.45; }
+#modalBody table.spellTbl td { border: none; padding: 0 8px 0 0; vertical-align: top; }
+#modalBody table.spellTbl td:first-child { white-space: nowrap; color: #aab; padding-left: 0.6em; }
+#modalBody table.spellTbl td.cnt { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+#modalBody table.spellTbl td.school { color: #aab; padding: 4px 0 0; font-size: 13px; }
+#modalBody table.spellTbl td.spells { width: 100%; white-space: normal; color: #c8d0d8; padding-right: 0; }
+#modalBody table.spellTbl tr.spent td { opacity: 0.45; }
 #modalBody .navRow { display: flex; gap: 8px; margin-top: 12px; }
 #modalBody .navRow button { margin-top: 0; }
 #modalBody .navRow #cPrev, #modalBody .navRow #cNext { flex: 0 0 22%; }

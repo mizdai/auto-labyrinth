@@ -5,7 +5,7 @@ import { POLICIES, SPELL_USE, partyLevel, targetFloor, goalOf, goalReachable } f
 import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest, preloadTown } from './render.js';
 import { MONSTERS } from './monsters.js';
 import { loadNameOverrides } from './names.js';
-import { CLASSES, RACES, ALIGN_NAMES, STAT_NAMES, STATS, STATUS_NAMES, SCHOOL_NAMES } from './data.js';
+import { CLASSES, RACES, ALIGN_NAMES, STAT_NAMES, STATS, STATUS_NAMES } from './data.js';
 import { ITEMS, SLOTS, SLOT_NAMES, itemName, BAG_MAX } from './items.js';
 import { charAC, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './character.js';
 import { diceStr } from './rng.js';
@@ -381,6 +381,7 @@ function bioHtml(c) {
   if (!bio.some(b => b.text.includes('として加入'))) lines.unshift('<div class="note">（経歴の記録を始める前に加入）</div>');
   return `<div class="bio">${lines.join('')}</div>`;
 }
+const SPELL_HEAD = { mage: '魔術師呪文', priest: '僧侶呪文' };
 function openChar(c) {
   if (!c) return;
   const cl = CLASSES[c.cls];
@@ -412,12 +413,17 @@ function openChar(c) {
   const ms = maxSlots(c);
   // 職業が使える系統は、まだ覚えていないレベルも 0/0 で表示
   const schools = ['mage', 'priest'].filter(sc => cl.spells[sc] || ms[sc].some(v => v > 0));
-  // 呪文：系統ごとに、残り回数/最大回数の行と、覚えている呪文の行
+  // 呪文：系統ごとに見出し（魔術師呪文・僧侶呪文）と、レベルごとに「Lv1　残り/最大　呪文名」の行。
+  // 使えるレベル（最大回数が1以上）だけを出し、残りが0のレベルは暗くする
   const known = knownSpells(c);
   const slots = schools.map(sc => {
-    const names = known.filter(s => s.school === sc).map(s => s.name).join('、') || 'なし';
-    return `<tr><td>${SCHOOL_NAMES[sc]}</td><td>${c.mp[sc].map((v, i) => `<span class="slot">${ms[sc][i] ? v : 0}/${ms[sc][i]}</span>`).join('')}</td></tr>`
-      + `<tr><td></td><td class="spells">${names}</td></tr>`;
+    const rows = ms[sc].map((m, i) => {
+      if (!m) return '';
+      const names = known.filter(s => s.school === sc && s.lv === i + 1).map(s => s.name).join('、') || '―';
+      const v = Math.min(c.mp[sc][i], m);
+      return `<tr class="${v ? '' : 'spent'}"><td>Lv${i + 1}</td><td class="cnt">${v}/${m}</td><td class="spells">${names}</td></tr>`;
+    }).join('');
+    return `<tr><td colspan="3" class="school">${SPELL_HEAD[sc]}</td></tr>${rows || '<tr><td colspan="3" class="spells">まだ使えない</td></tr>'}`;
   }).join('');
   openModal(`<div class="sheetScroll"><h2>${c.name}</h2>
   <div>${RACES[c.race].name}・${ALIGN_NAMES[c.align]}・${cl.name}${c.history && c.history.length ? `（元${c.history.map(k => CLASSES[k].name).join('・')}）` : ''}　Lv${c.level}　${c.age}歳</div>
@@ -426,7 +432,7 @@ function openChar(c) {
   ${goalRow(c)}
   <table class="sec"><tr>${stats.slice(0, 3).join('')}</tr><tr>${stats.slice(3).join('')}</tr></table>
   <table class="sec">${eq}</table>
-  ${slots ? `<table class="sec">${slots}</table>` : ''}
+  ${slots ? `<table class="spellTbl">${slots}</table>` : ''}
   <h3>経歴</h3>${bioHtml(c)}</div>
   <div class="navRow"><button id="cPrev">◀</button><button id="cClose">閉じる</button><button id="cNext">▶</button></div>`, 'charSheet');
   $('#cClose').onclick = closeModal;
