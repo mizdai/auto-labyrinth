@@ -315,7 +315,7 @@ function openSettings() {
 
 function fmtTime(ms) { const m = Math.floor(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}時間${m % 60}分` : `${m}分`; }
 
-function openInfo() {
+function openInfo(scroll = 0) {
   const st = game.stats;
   const bag = game.bag.map(e => itemName(e)).join('、') || 'なし';
   // 控えの冒険者：パーティ欄と同じ形の表（名前・職・Lv・状態）。行を押すとステータス画面
@@ -339,7 +339,8 @@ function openInfo() {
   <h3>控えの冒険者 ${game.reserve.length}/${RESERVE_MAX}</h3>${reserve}</div>
   <div class="navRow"><button id="iClose">閉じる</button></div>`, 'sheet');
   $('#iClose').onclick = closeModal;
-  for (const tr of document.querySelectorAll('#modalBody table.roster tr[data-r]')) tr.onclick = () => openChar(game.reserve[+tr.dataset.r]);
+  if (scroll) $('#modalBody .sheetScroll').scrollTop = scroll;   // 控えのステータスから戻ったときは、元の位置に
+  for (const tr of document.querySelectorAll('#modalBody table.roster tr[data-r]')) tr.onclick = () => { const top = $('#modalBody .sheetScroll').scrollTop; openChar(game.reserve[+tr.dataset.r], () => openInfo(top)); };
   // 列の幅は、パーティ欄の実際の列の幅（px）をそのまま使う（割合だと、窓が狭いぶん細くなる）
   const ths = document.querySelectorAll('#party thead th');
   const cols = document.querySelectorAll('#modalBody table.roster col');
@@ -390,7 +391,8 @@ function bioHtml(c) {
   return `<div class="bio">${lines.join('')}</div>`;
 }
 const SPELL_HEAD = { mage: '魔術師呪文', priest: '僧侶呪文' };
-function openChar(c) {
+// back：閉じたときに戻る画面（記録画面の控えから開いたとき）。なければ閉じる
+function openChar(c, back = null) {
   if (!c) return;
   const cl = CLASSES[c.cls];
   const stats = STATS.map(k => `<td>${STAT_NAMES[k]}</td><td>${c.stats[k]}</td>`);
@@ -443,13 +445,13 @@ function openChar(c) {
   ${slots ? `<table class="spellTbl">${slots}</table>` : ''}
   <h3>経歴</h3>${bioHtml(c)}</div>
   <div class="navRow"><button id="cPrev">◀</button><button id="cClose">閉じる</button><button id="cNext">▶</button></div>`, 'sheet charSheet');
-  $('#cClose').onclick = closeModal;
-  $('#cGoal').onchange = (e) => { c.goal = e.target.value; save(); openChar(c); };
+  $('#cClose').onclick = back || closeModal;
+  $('#cGoal').onchange = (e) => { c.goal = e.target.value; save(); openChar(c, back); };
   // 前後の仲間に切り替え（パーティの並び順、端から端へは折り返す）
   const list = game.party.includes(c) ? game.party : game.reserve.includes(c) ? game.reserve : [c];
   const i = list.indexOf(c);
-  $('#cPrev').onclick = () => openChar(list[(i - 1 + list.length) % list.length]);
-  $('#cNext').onclick = () => openChar(list[(i + 1) % list.length]);
+  $('#cPrev').onclick = () => openChar(list[(i - 1 + list.length) % list.length], back);
+  $('#cNext').onclick = () => openChar(list[(i + 1) % list.length], back);
 }
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
