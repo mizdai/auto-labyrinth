@@ -1060,14 +1060,19 @@ export class Game {
     const su = steps(toUp, F.up.x, F.up.y), se = steps(toLift, E.x, E.y);
     if (se === Infinity) return stairs;
     if (su === Infinity) return lift;
+    // 一度決めた行き先は、その階を出るまで変えない（境目の区画で毎歩判断し直すと、
+    // 1歩ごとに階段と転移装置を行き来して、同じ2区画を往復し続けることがあった）
+    const key = `${this.stats.trips}:${this.floor}:${this.mode}`;
+    if (this.upPick && this.upPick.key === key) return this.upPick.label === 'lift' ? lift : stairs;
+    const pick = (r) => { this.upPick = { key, label: r.label }; return r; };
     // 目的の階（帰還中は地上＝0階）。そこへ着くまでに通り抜ける階の歩数を足す
     const T = this.mode === 'return' ? 0 : targetFloor(this);
     let viaStairs = su, viaLift = se;
     for (let k = T + 1; k < this.floor; k++) viaStairs += this.crossSteps(k, 'down');
     if (dest > T) { viaLift += this.crossSteps(dest, 'elevator'); for (let k = T + 1; k < dest; k++) viaLift += this.crossSteps(k, 'down'); }
-    if (viaLift >= viaStairs) return stairs;
-    if (partyCondition(this).hp < LOW_HP && se - su > LIFT_DETOUR) return stairs;
-    return lift;
+    if (viaLift >= viaStairs) return pick(stairs);
+    if (partyCondition(this).hp < LOW_HP && se - su > LIFT_DETOUR) return pick(stairs);
+    return pick(lift);
   }
   // 別の階を、下り階段（または転移装置）から上り階段まで通り抜ける歩数。地図で道が分かっていればその歩数、
   // 分からなければ平均的な歩数で見積もる。その階の地図はいまは変わらないので、地図の広さで覚えておく
