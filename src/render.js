@@ -229,22 +229,25 @@ export function drawMap(ctx, game, size, zoom = 0) {
       if (d === 2) { ctx.moveTo(x0, y0 + cs); ctx.lineTo(x0 + cs, y0 + cs); }
       if (d === 3) { ctx.moveTo(x0, y0); ctx.lineTo(x0, y0 + cs); }
       if (w === DOOR || w === SEAL) doors.push([x, y, d, w]);
-      else if (isOneWay(w) && F.passable(x, y, d)) doors.push([x, y, d, DOOR]);   // 一方通行は通れる側の区画から
+      else if (isOneWay(w) && F.passable(x, y, d)) doors.push([x, y, d, DOOR, true]);   // 一方通行は通れる側の区画から
     }
   }
   ctx.stroke();
-  // 扉：壁を横切る2本の短い線（縦の壁なら「＝」、横の壁なら「‖」）
+  // 扉：壁を横切る2本の短い線（縦の壁なら「＝」、横の壁なら「‖」）。
+  // 一方通行の扉は、扉に見える側（通れる側）にだけ線を出し、壁の反対側には突き抜けない
   const half = cs * 0.3, gap = Math.max(lw * 1.5, cs * 0.12);
-  for (const [x, y, d, w] of doors) {
+  for (const [x, y, d, w, oneWay] of doors) {
     ctx.strokeStyle = w === SEAL ? SEALC : DOORC;
     ctx.beginPath();
     const x0 = x * cs, y0 = y * cs;
     if (d === 0 || d === 2) {          // 横の壁
       const wy = d === 0 ? y0 : y0 + cs, mx = x0 + cs / 2;
-      for (const o of [-gap, gap]) { ctx.moveTo(mx + o, wy - half); ctx.lineTo(mx + o, wy + half); }
+      const a = oneWay && d === 0 ? wy : wy - half, b = oneWay && d === 2 ? wy : wy + half;
+      for (const o of [-gap, gap]) { ctx.moveTo(mx + o, a); ctx.lineTo(mx + o, b); }
     } else {                            // 縦の壁
       const wx = d === 3 ? x0 : x0 + cs, my = y0 + cs / 2;
-      for (const o of [-gap, gap]) { ctx.moveTo(wx - half, my + o); ctx.lineTo(wx + half, my + o); }
+      const a = oneWay && d === 3 ? wx : wx - half, b = oneWay && d === 1 ? wx : wx + half;
+      for (const o of [-gap, gap]) { ctx.moveTo(a, my + o); ctx.lineTo(b, my + o); }
     }
     ctx.stroke();
   }
