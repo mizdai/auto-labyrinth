@@ -1,12 +1,13 @@
 // モンスター定義（オリジナル）
 // [id, 名前, Lv, HP, AC, 攻撃, 出現数, 出現階, 種別, 特殊能力]
 // 特殊能力: poison paralyze stone sleep drainN crit breath regen mageN priestN resistN noSleep flee call undead boss
+//   physHalf（武器のダメージ半減：硬い体・不定形・霊体）spellHalf（攻撃呪文のダメージ半減：竜の鱗）
 import { parseDice, Rng } from './rng.js';
 
 const RAW = [
   ['rat',        '大ネズミ',       1, '1d4',  8, '1d3',           '2d3', '1-2', 'beast', ''],
   ['bat',        '洞窟コウモリ',   1, '1d3',  7, '1d2',           '2d4', '1-2', 'beast', 'flee'],
-  ['slime',      '青い粘塊',       1, '2d4',  9, '1d4',           '1d4', '1-2', 'slime', 'noSleep'],
+  ['slime',      '青い粘塊',       1, '2d4',  9, '1d4',           '1d4', '1-2', 'slime', 'noSleep physHalf'],
   ['kobold',     '犬頭の小鬼',     1, '1d6',  8, '1d4',           '1d5', '1-3', 'humanoid', ''],
   ['footpad',    '追い剥ぎ',       1, '1d6',  9, '1d5',           '1d3', '1-2', 'human', 'flee'],
   ['apprentice', '見習い呪術師',   1, '1d4', 10, '1d3',           '1d3', '1-3', 'caster', 'mage1'],
@@ -20,10 +21,10 @@ const RAW = [
   ['bandit',     '鎧の野盗',       3, '3d8',  5, '1d8',           '1d4', '3-5', 'human', ''],
   ['spider',     '大毒蜘蛛',       3, '3d6',  6, '1d4',           '1d3', '3-5', 'insect', 'paralyze'],
   ['sorcerer',   '呪術師',         3, '3d4',  9, '1d4',           '1d4', '3-5', 'caster', 'mage2'],
-  ['beetle',     '鋼甲虫',         3, '3d8',  3, '1d6',           '1d3', '3-5', 'insect', ''],
+  ['beetle',     '鋼甲虫',         3, '3d8',  3, '1d6',           '1d3', '3-5', 'insect', 'physHalf'],
   ['orc',        '豚鬼の戦士',     4, '4d8',  5, '1d8',           '2d3', '4-6', 'humanoid', ''],
   ['ghoul',      '屍喰らい',       4, '4d6',  6, '1d3,1d3,1d6',   '1d4', '4-6', 'undead', 'undead paralyze noSleep'],
-  ['wisp',       '鬼火',           4, '3d6',  2, '1d6',           '1d4', '4-6', 'spirit', 'resist30 noSleep mage2'],
+  ['wisp',       '鬼火',           4, '3d6',  2, '1d6',           '1d4', '4-6', 'spirit', 'resist20 noSleep mage2 physHalf'],
   ['magician',   '魔術師',         5, '4d6',  8, '1d4',           '1d4', '4-6', 'caster', 'mage3'],
   ['werewolf',   '人狼',           5, '5d8',  5, '1d4,1d4,1d6',   '1d3', '4-6', 'beast', ''],
   ['vampbat',    '吸血大蝙蝠',     5, '4d8',  4, '1d6',           '2d3', '5-6', 'beast', 'poison flee'],
@@ -35,23 +36,23 @@ const RAW = [
   ['firespirit', '炎の精',         7, '6d8',  3, '2d6',           '1d2', '6-8', 'spirit', 'breath noSleep resist20'],
   ['chimera',    '合成獣',         8, '8d8',  3, '1d8,1d8,2d6',   '1d2', '6-8', 'beast', 'breath'],
   ['archmage',   '大魔術師',       8, '6d8',  4, '1d6',           '1d3', '6-8', 'caster', 'mage5 resist20'],
-  ['golem',      '岩の巨像',       8, '10d8', 1, '3d6',           '1d1', '6-8', 'golem', 'noSleep resist40'],
-  ['youngdragon','若き竜',         9, '9d8',  0, '1d10,1d10,2d8', '1d2', '7-9', 'dragon', 'breath'],
+  ['golem',      '岩の巨像',       8, '10d8', 1, '3d6',           '1d1', '6-8', 'golem', 'noSleep resist40 physHalf'],
+  ['youngdragon','若き竜',         9, '9d8',  0, '1d10,1d10,2d8', '1d2', '7-9', 'dragon', 'breath spellHalf'],
   ['vampire',    '吸精鬼',        10, '10d8', 0, '1d10',          '1d2', '7-9', 'undead', 'undead drain2 regen mage3 noSleep'],
-  ['gargoyle',   '石像鬼',         8, '8d8',  0, '1d6,1d6,1d8',   '1d4', '7-9', 'demon', 'noSleep'],
+  ['gargoyle',   '石像鬼',         8, '8d8',  0, '1d6,1d6,1d8',   '1d4', '7-9', 'demon', 'noSleep physHalf'],
   ['assassin',   '影の暗殺者',     9, '8d8',  0, '1d8,1d8',       '1d3', '7-9', 'human', 'crit poison'],
   ['frostgiant', '霜の巨人',      11, '12d8', 2, '3d8,3d8',       '1d2', '8-10', 'giant', 'breath'],
   ['lesserdemon','下級魔神',      11, '11d8',-1, '2d6,2d6',       '1d3', '8-10', 'demon', 'mage5 resist30 call'],
   ['necromancer','死霊術師',      12, '9d8',  2, '1d8',           '1d2', '8-10', 'caster', 'mage6 priest4 resist20'],
-  ['poisondragon','毒竜',         12, '12d8',-1, '2d8,2d8,3d6',   '1d2', '8-10', 'dragon', 'breath poison'],
-  ['elderdragon','古の竜',        15, '15d10',-3, '3d8,3d8,4d6',  '1d2', '9-10', 'dragon', 'breath resist30'],
+  ['poisondragon','毒竜',         12, '12d8',-1, '2d8,2d8,3d6',   '1d2', '8-10', 'dragon', 'breath poison spellHalf'],
+  ['elderdragon','古の竜',        15, '15d10',-3, '3d8,3d8,4d6',  '1d2', '9-10', 'dragon', 'breath resist20 spellHalf'],
   ['lich',       '不死の王',      15, '12d10',-2, '1d10',         '1d1', '9-10', 'undead', 'undead drain2 paralyze mage7 resist50 noSleep'],
   ['greaterdemon','上級魔神',     16, '14d10',-4, '3d6,3d6',      '1d2', '9-10', 'demon', 'mage6 resist50 call noSleep'],
   ['shadowmaster','闇忍びの頭目', 14, '12d8',-4, '2d8,2d8',       '1d3', '9-10', 'human', 'crit'],
   // ---- 追加の45種（ゲームごとに各階の約6割が選ばれる） ----
   ['mosshopper', '苔ガエル',       1, '1d5',  8, '1d3',           '2d3', '1-2', 'beast', ''],
-  ['cavecrab',   '洞窟ガニ',       1, '1d6',  6, '1d4',           '1d4', '1-2', 'beast', ''],
-  ['greenooze',  '緑の粘塊',       1, '2d4',  9, '1d3',           '1d3', '1-3', 'slime', 'poison noSleep'],
+  ['cavecrab',   '洞窟ガニ',       1, '1d6',  6, '1d4',           '1d4', '1-2', 'beast', 'physHalf'],
+  ['greenooze',  '緑の粘塊',       1, '2d4',  9, '1d3',           '1d3', '1-3', 'slime', 'poison noSleep physHalf'],
   ['pickpocket', '掏摸',           1, '1d5',  9, '1d4',           '1d4', '1-2', 'human', 'flee'],
   ['imp',        '小悪魔',         1, '1d4',  7, '1d2',           '2d4', '1-3', 'demon', 'flee'],
   ['streetseer', '辻の占い師',     1, '1d5', 10, '1d3',           '1d2', '1-3', 'caster', 'priest1'],
@@ -63,16 +64,16 @@ const RAW = [
   ['hedgewitch', '藪の魔女',       3, '2d6',  9, '1d4',           '1d2', '2-4', 'caster', 'mage1 priest1'],
   ['lizardman',  '蜥蜴人の槍兵',   3, '3d8',  5, '1d8',           '1d4', '3-5', 'humanoid', ''],
   ['crow',       '屍肉鴉',         3, '2d8',  5, '1d4,1d4',       '2d3', '3-5', 'beast', 'flee'],
-  ['jar',        '人喰い壺',       4, '4d8',  4, '2d4',           '1d2', '3-5', 'golem', 'noSleep paralyze'],
-  ['bogshade', '沼の影', 4, '3d8', 4, '1d6', '1d3', '3-5', 'spirit', 'noSleep resist20 mage2'],
-  ['ironhound', '鉄の猟犬', 4, '4d6', 3, '1d6', '1d4', '4-6', 'golem', 'noSleep breath'],
+  ['jar',        '人喰い壺',       4, '4d8',  4, '2d4',           '1d2', '3-5', 'golem', 'noSleep paralyze physHalf'],
+  ['bogshade', '沼の影', 4, '3d8', 4, '1d6', '1d3', '3-5', 'spirit', 'noSleep resist10 mage2 physHalf'],
+  ['ironhound', '鉄の猟犬', 4, '4d6', 3, '1d6', '1d4', '4-6', 'golem', 'noSleep breath physHalf'],
   ['cultist', '邪教の信徒', 4, '3d8', 7, '1d6', '1d4', '4-6', 'caster', 'priest3'],
   ['banditchief', '野盗の頭', 5, '5d8', 4, '1d8,1d8', '1d2', '4-6', 'human', ''],
   ['harpy',      '歌う鳥女',       5, '5d6',  4, '1d6',           '1d2', '4-6', 'humanoid', 'paralyze poison'],
   ['mummy', '包帯の死者', 5, '6d8', 5, '1d8', '1d3', '4-6', 'undead', 'undead noSleep poison'],
   ['dustdevil',  '塵の旋風',       5, '4d8',  2, '1d6',           '1d3', '5-6', 'spirit', 'breath noSleep'],
   ['ogre', '人喰い大鬼', 6, '6d8', 5, '2d8,1d8', '1d3', '5-6', 'giant', ''],
-  ['ghostwolf', '幽狼', 6, '6d8', 3, '1d8,1d8', '2d3', '5-7', 'spirit', 'noSleep resist20'],
+  ['ghostwolf', '幽狼', 6, '6d8', 3, '1d8,1d8', '2d3', '5-7', 'spirit', 'noSleep resist10 physHalf'],
   ['mercenary', '雇われ剣士', 6, '6d8', 2, '1d10,1d8', '1d4', '5-7', 'human', ''],
   ['witchdoctor','呪医',           6, '5d8',  6, '1d6',           '1d3', '5-7', 'caster', 'priest3 mage2'],
   ['gorgon',     '蛇髪の魔女',     7, '6d8',  4, '1d6',           '1d2', '6-8', 'caster', 'stone mage3'],
@@ -81,19 +82,19 @@ const RAW = [
   ['icesprite',  '氷の精',         7, '5d8',  2, '1d8',           '1d3', '6-8', 'spirit', 'breath noSleep resist20'],
   ['bonegiant',  '骨の巨人',       8, '9d8',  3, '3d6',           '1d1', '6-8', 'undead', 'undead noSleep'],
   ['hydra',      '多頭の大蛇',     9, '10d8', 3, '1d8,1d8,1d8,1d8','1d1','7-8', 'dragon', 'regen'],
-  ['blackknight', '黒鉄の騎士', 8, '8d8', 0, '2d8,1d10', '1d3', '7-8', 'human', ''],
-  ['wyvern',     '飛竜',          10, '10d8', 1, '2d6,1d8',       '1d2', '7-9', 'dragon', 'poison'],
+  ['blackknight', '黒鉄の騎士', 8, '8d8', 0, '2d8,1d10', '1d3', '7-8', 'human', 'physHalf'],
+  ['wyvern',     '飛竜',          10, '10d8', 1, '2d6,1d8',       '1d2', '7-9', 'dragon', 'poison spellHalf'],
   ['banshee',    '嘆きの霊女',    10, '8d8',  0, '1d8',           '1d2', '7-9', 'undead', 'undead drain1 noSleep resist30 mage4'],
   ['nightmare', '悪夢の黒馬', 10, '9d8', 0, '2d6,2d6', '1d2', '8-10', 'demon', 'breath noSleep mage4'],
   ['warlock', '魔導卿', 11, '8d8', 2, '1d8', '1d2', '8-10', 'caster', 'mage7 resist40'],
   ['highpriest', '邪神の大神官', 12, '9d8', 1, '1d8', '1d2', '8-10', 'caster', 'priest6 resist20 call'],
   ['chaosbeast', '混沌の獣', 12, '12d8', -1, '2d8,2d8,1d10', '1d2', '8-10', 'beast', 'paralyze regen breath'],
   ['nightmaiden', '夜魔', 11, '9d8', -1, '1d8,1d8', '1d2', '8-10', 'demon', 'drain1 priest4 mage5 resist30'],
-  ['titan', '岩巨人の長', 14, '15d8', 0, '3d10,3d10', '1d1', '9-10', 'giant', 'resist20'],
-  ['colossus', '鋼の巨兵', 13, '16d8', -2, '4d8', '1d1', '9-10', 'golem', 'noSleep resist50 breath'],
+  ['titan', '岩巨人の長', 14, '15d8', 0, '3d10,3d10', '1d1', '9-10', 'giant', 'resist20 physHalf'],
+  ['colossus', '鋼の巨兵', 13, '16d8', -2, '4d8', '1d1', '9-10', 'golem', 'noSleep resist50 breath physHalf'],
   ['deathknight', '死の騎士', 13, '12d8', -3, '2d8,2d8', '1d2', '9-10', 'undead', 'undead drain2 noSleep mage5'],
-  ['firedrake', '炎竜', 14, '15d8', -2, '2d8,2d8,3d6', '1d2', '9-10', 'dragon', 'breath resist20'],
-  ['phantom',    '幻影の剣士',    12, '10d8',-3, '2d8,2d8',       '1d3', '9-10', 'spirit', 'crit noSleep resist30'],
+  ['firedrake', '炎竜', 14, '15d8', -2, '2d8,2d8,3d6', '1d2', '9-10', 'dragon', 'breath resist20 spellHalf'],
+  ['phantom',    '幻影の剣士',    12, '10d8',-3, '2d8,2d8',       '1d3', '9-10', 'spirit', 'crit noSleep resist20 physHalf'],
   ['abysslord',  '深淵の主ザル=ガドラ', 20, '45d10+80', -6, '4d8,4d8', '1d1', '0-0', 'demon', 'mage7 priest5 resist60 noSleep boss breath'],
 ];
 
@@ -128,7 +129,7 @@ for (const [id, name, lv, hp, ac, atk, grp, fl, type, flags] of RAW) {
   m.hitBonus = meleeBonus(m);
   // 経験値・所持金はLvと能力から算出
   let bonus = 1;
-  for (const k of ['poison', 'paralyze', 'stone', 'drain', 'crit', 'breath', 'regen', 'mage', 'priest', 'call']) if (m.flags[k]) bonus += 0.25;
+  for (const k of ['poison', 'paralyze', 'stone', 'drain', 'crit', 'breath', 'regen', 'mage', 'priest', 'call', 'physHalf', 'spellHalf']) if (m.flags[k]) bonus += 0.25;
   m.exp = Math.round((Math.pow(lv, 2.1) * 30 + 10) * bonus);
   m.gold = lv * 6 + 4;
   MONSTERS[id] = m;

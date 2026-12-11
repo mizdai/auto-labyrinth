@@ -204,6 +204,7 @@ function* partyAction(game, B, c, act) {
           let d = Math.max(1, R.roll(weaponDice(c)) + strBonus(c));
           if (tgt.asleep || tgt.paralyzed) d *= 2;
           if (w && w.slay && (w.slay === g.mon.type || (w.slay === 'undead' && g.mon.flags.undead) || (w.slay === 'caster' && (g.mon.flags.mage || g.mon.flags.priest)))) d *= 2;
+          if (g.mon.flags.physHalf) d = Math.max(1, Math.ceil(d / 2));   // 硬い体・不定形・霊体：武器のダメージ半減
           dmg += d; tgt.hp -= d;
           // 忍者・名刀の急所攻撃
           const critP = (c.cls === 'ninja' && !c.equip.weapon ? Math.min(0.4, c.level * 0.02) : 0) + (w && w.crit ? w.crit : 0);
@@ -214,7 +215,7 @@ function* partyAction(game, B, c, act) {
         }
       }
       if (hits === 0) game.log(`${c.name}は${g.mon.name}に斬りかかったが、外れた。`, '', FX(P(c)));
-      else if (!killed) game.log(`${c.name}は${g.mon.name}に${hits}回命中、${dmg}のダメージ。`, '', FX(P(c), [[G(g), 'dmg']]));
+      else if (!killed) game.log(`${c.name}は${g.mon.name}に${hits}回命中、${dmg}のダメージ。${halfNote(B, g, 'phys')}`, '', FX(P(c), [[G(g), 'dmg']]));
       if (tgt.hp <= 0) { onKill(game, B, g, tgt, c); }
       yield 1;
       return;
@@ -239,6 +240,16 @@ function* partyAction(game, B, c, act) {
       yield 1; return;
     }
   }
+}
+
+// ダメージ半減の特性：その戦闘でその群れに初めて半減したときだけ、ひとこと添える
+function halfNote(B, g, kind) {
+  if (!(kind === 'phys' ? g.mon.flags.physHalf : g.mon.flags.spellHalf)) return '';
+  const seen = B.halfSeen || (B.halfSeen = new Set());
+  const key = kind + ':' + g.mon.id;
+  if (seen.has(key)) return '';
+  seen.add(key);
+  return kind === 'phys' ? '（刃が通りにくい！）' : '（呪文の力が弱まった！）';
 }
 
 function onKill(game, B, g, u, killer) {
@@ -271,14 +282,15 @@ function* castSpell(game, B, c, sp, target) {
         const r = byGroup.get(g) || { ds: [], kills: 0, resisted: 0, n: 0 };
         byGroup.set(g, r); r.n++;
         if (isResisted(B, g)) { r.resisted++; continue; }
-        const d = R.roll(sp.dice);
+        let d = R.roll(sp.dice);
+        if (g.mon.flags.spellHalf) d = Math.max(1, Math.ceil(d / 2));   // 竜の鱗：攻撃呪文のダメージ半減
         u.hp -= d; r.ds.push(d);
         if (u.hp <= 0) { r.kills++; onKillQuiet(B, g, u, c); }
       }
       for (const [g, r] of byGroup) {
         const name = g.mon.name;
         if (!r.ds.length) { game.log(`${name}には呪文が効かなかった。`); continue; }
-        let msg = `${name}${r.n > 1 ? r.n + '体' : ''}に${rangeStr(r.ds)}のダメージ。`;
+        let msg = `${name}${r.n > 1 ? r.n + '体' : ''}に${rangeStr(r.ds)}のダメージ。${halfNote(B, g, 'spell')}`;
         if (r.kills) msg += r.n > 1 ? `${r.kills}体を倒した。` : '倒した。';
         if (r.resisted) msg += `${r.resisted}体には効かなかった。`;
         game.log(msg, '', FX(null, [[G(g), 'dmg']]));
