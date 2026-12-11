@@ -527,7 +527,7 @@ function* monsterAction(game, B, g, u) {
   }
   // 呪文
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0;
-  if ((mlv || plv) && !u.silenced && R.chance(m.flags.boss ? 0.55 : 0.45)) {
+  if ((mlv || plv) && !u.silenced && R.chance(m.flags.cast ? m.flags.cast / 100 : m.flags.boss ? 0.55 : 0.45)) {
     const pool = [];
     for (let l = Math.max(1, mlv - 2); l <= mlv; l++) if (MON_MAGE[l]) pool.push(...MON_MAGE[l]);
     for (let l = Math.max(1, plv - 2); l <= plv; l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);

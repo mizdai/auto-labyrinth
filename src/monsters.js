@@ -1,6 +1,6 @@
 // モンスター定義（オリジナル）
 // [id, 名前, Lv, HP, AC, 攻撃, 出現数, 出現階, 種別, 特殊能力]
-// 特殊能力: poison paralyze stone sleep drainN crit breath regen mageN priestN resistN noSleep flee call undead boss
+// 特殊能力: poison paralyze stone sleep drainN crit breath regen mageN priestN resistN noSleep flee call undead boss castN（呪文を唱える確率％）
 //   physHalf（武器のダメージ半減：硬い体・不定形・霊体）spellHalf（攻撃呪文のダメージ半減：竜の鱗）
 import { parseDice, Rng } from './rng.js';
 
@@ -87,7 +87,7 @@ const RAW = [
   ['banshee',    '嘆きの霊女',    10, '8d8',  0, '1d8',           '1d2', '7-9', 'undead', 'undead drain1 noSleep resist30 mage4'],
   ['nightmare', '悪夢の黒馬', 10, '9d8', 0, '2d6,2d6', '1d2', '8-10', 'demon', 'breath noSleep mage4'],
   ['warlock', '魔導卿', 11, '8d8', 2, '1d8', '1d2', '8-10', 'caster', 'mage7 resist40'],
-  ['highpriest', '邪神の大神官', 12, '9d8', 1, '1d8', '1d2', '8-10', 'caster', 'priest7 resist20 call'],
+  ['highpriest', '邪神の大神官', 12, '9d8', 1, '1d8', '1d2', '8-10', 'caster', 'priest7 resist20 call cast70'],
   ['chaosbeast', '混沌の獣', 12, '12d8', -1, '2d8,2d8,1d10', '1d2', '8-10', 'beast', 'paralyze regen breath'],
   ['nightmaiden', '夜魔', 11, '9d8', -1, '1d8,1d8', '1d2', '8-10', 'demon', 'drain1 priest4 mage5 resist30'],
   ['titan', '岩巨人の長', 14, '15d8', 0, '3d10,3d10', '1d1', '9-10', 'giant', 'resist20 physHalf'],
