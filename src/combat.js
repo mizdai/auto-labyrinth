@@ -492,11 +492,13 @@ const MON_MAGE = [
 ];
 const MON_PRIEST = [
   null,
-  [{ id: 'iyashi', heal: [1, 8] }],
+  [{ id: 'tsubute', single: [1, 8] }, { id: 'iyashi', heal: [1, 8] }],
   [{ id: 'shizume', silence: true }],
   [{ id: 'naoshi', heal: [2, 8] }],
-  [{ id: 'ooiyashi', heal: [4, 8] }],
-  [{ id: 'ikazuchi', single: [6, 8] }],
+  [{ id: 'seijin', all: [4, 4] }, { id: 'ooiyashi', heal: [4, 8] }],
+  [{ id: 'ikazuchi', single: [6, 8] }, { id: 'shibire', paralyze: true }],
+  [{ id: 'suitori', drain: [6, 10] }, { id: 'kaifuku', heal: 'full' }],
+  [{ id: 'tenbatsu', all: [12, 6] }],
 ];
 
 function* monsterAction(game, B, g, u) {
@@ -528,7 +530,7 @@ function* monsterAction(game, B, g, u) {
   if ((mlv || plv) && !u.silenced && R.chance(m.flags.boss ? 0.55 : 0.45)) {
     const pool = [];
     for (let l = Math.max(1, mlv - 2); l <= mlv; l++) if (MON_MAGE[l]) pool.push(...MON_MAGE[l]);
-    for (let l = Math.max(1, plv - 2); l <= Math.min(plv, 5); l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);
+    for (let l = Math.max(1, plv - 2); l <= plv; l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);
     let sp = R.pick(pool);
     if (sp.heal && !g.units.some(x => x.hp > 0 && x.hp < x.max * 0.6)) sp = pool.find(s => !s.heal) || sp;
     game.log(`${m.name}は${SPELL_BY_ID[sp.id].name}を唱えた！`, 'bad', FX(G(g)));
@@ -538,7 +540,9 @@ function* monsterAction(game, B, g, u) {
     else if (sp.all) damageParty(game, alive.map(t => { let d = R.dice(sp.all[0], sp.all[1]); if (R.chance(saveChance(t))) d = Math.floor(d / 2); return [t, wardCut(B, d)]; }));
     else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && !R.chance(saveChance(t)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } game.log(hit.length ? `${hit.length}人が眠ってしまった。` : '誰も眠らなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
     else if (sp.silence) { const hit = []; for (const t of alive) if (!R.chance(saveChance(t)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } game.log(hit.length ? `${hit.length}人が呪文を封じられた。` : '呪文封じは効かなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
-    else if (sp.heal) { const t = g.units.filter(x => x.hp > 0).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (t) t.hp = Math.min(t.max, t.hp + R.dice(sp.heal[0], sp.heal[1])); game.log(`${m.name}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
+    else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && !R.chance(saveChance(t)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } game.log(hit.length ? `${hit.length}人が麻痺した！` : '誰も麻痺しなかった。', hit.length ? 'bad' : '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
+    else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, R.dice(sp.drain[0], sp.drain[1])); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }
+    else if (sp.heal) { const t = g.units.filter(x => x.hp > 0).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (t) t.hp = sp.heal === 'full' ? t.max : Math.min(t.max, t.hp + R.dice(sp.heal[0], sp.heal[1])); game.log(`${m.name}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
     yield 1; return;
   }
   // 打撃：前列にいる（グループ番号0,1）魔物のみ

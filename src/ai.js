@@ -121,7 +121,7 @@ function chooseActionsInner(game, B) {
     // 2. 攻撃呪文
     if (dg >= spellBar || B.boss || groups.reduce((s, g) => s + liveUnits(g).length, 0) >= 5 && dg >= spellBar * 0.5) {
       // 障壁：ブレスや全体呪文を使う魔物がいれば、序盤に張る（50%に届くまで重ねる）
-      const harsh = groups.some(g => g.mon.flags.breath || (g.mon.flags.mage || 0) >= 3);
+      const harsh = groups.some(g => g.mon.flags.breath || (g.mon.flags.mage || 0) >= 3 || (g.mon.flags.priest || 0) >= 4);
       if ((harsh || B.boss) && B.round <= 3 && (B.ward || 0) < 0.5 && !groupSpellsCast.has('ward') && usable(c, SPELL_BY_ID.kekkai)) {
         acts.set(c, { type: 'spell', spell: 'kekkai' }); groupSpellsCast.add('ward'); return;
       }
