@@ -2,7 +2,7 @@
 // [id, 名前, Lv, HP, AC, 攻撃, 出現数, 出現階, 種別, 特殊能力]
 // 特殊能力: poison paralyze stone sleep drainN crit breath regen mageN priestN resistN noSleep flee call undead boss castN（呪文を唱える確率％）
 //   physHalf（武器のダメージ半減：硬い体・不定形・霊体）spellHalf（攻撃呪文のダメージ半減：竜の鱗）
-import { parseDice, Rng } from './rng.js';
+import { parseDice, diceAvg, Rng } from './rng.js';
 
 const RAW = [
   ['rat',        '大ネズミ',       1, '1d4',  8, '1d3',           '2d3', '1-2', 'beast', ''],
@@ -110,6 +110,44 @@ function meleeBonus(m) {
   return Math.min(MELEE_CAP, Math.round(Math.max(0, m.lv - 2) * MELEE_K * body / m.atk.length));
 }
 
+// 魔物の打撃の命中：必要な出目 = 19 − Lv × MON_HIT_LV − 相手のAC（d20、1は必ず外れ、20は必ず当たる）
+export const MON_HIT_LV = 1.2;
+
+// 魔物の強さ（経験値の元）。自動プレイで測った「1体あたりの実害」に合うよう重みを決めた。
+//   √(① 倒しにくさ × (② 戦闘中の被害 ＋ ③ 後に残る損失))
+const SPELL_PT = { mage: 4, priest: 2, pow: 1.5 };            // 呪文の点数：係数 × 使えるレベル^1.5
+const LOSS = { death: 1, stone: 0.8, drain: 0.6, paralyze: 0.4, poison: 0.1 };   // 損失の重さ（死亡＝1）
+const PARTY_PHYS = 0.7;   // パーティの与えるダメージのうち打撃の割合（残りは呪文）
+const PARTY_SAVE = 0.35;  // 冒険者の抵抗の目安
+const EXP_K = 14.6, EXP_E = 1.446;   // 強さ → 経験値（全体の水準は旧来の式に合わせた）
+export function monsterPower(m) {
+  const F = m.flags, hp = diceAvg(m.hp);
+  // ① 倒しにくさ：HP ÷ パーティの攻撃1点が実際に効く割合
+  const H = 2 + Math.floor(m.lv / 3);
+  const p = Math.min(0.95, Math.max(0.1, (21 - (15 - H - m.ac)) / 20));
+  const spellMul = (1 - (F.resist || 0)) * (F.spellHalf ? 0.55 : 1);
+  const dealt = PARTY_PHYS * p * (F.physHalf ? 0.55 : 1) + (1 - PARTY_PHYS) * spellMul;
+  let tough = (hp + (F.regen ? Math.floor(m.lv / 2) * 2 : 0)) / dealt;
+  if (F.noSleep) tough *= 1.05;
+  if (F.call) tough *= 1.3;
+  // ② 戦闘中の被害（1行動あたり）：打撃・呪文・ブレス
+  const need = 19 - m.lv * MON_HIT_LV - (3 - m.lv);   // 出会う頃のパーティのAC ≒ 3 − Lv
+  const hit = Math.min(0.95, Math.max(0.05, (21 - need) / 20));
+  const melee = m.atk.reduce((s, a) => s + diceAvg(a) + (m.hitBonus || 0), 0) * hit * 2.4;
+  const spell = (SPELL_PT.mage * Math.pow(F.mage || 0, SPELL_PT.pow) + SPELL_PT.priest * Math.pow(F.priest || 0, SPELL_PT.pow)) * (F.cast ? F.cast / 100 : 0.45) / 0.45;
+  const pb = F.breath ? 0.3 : 0, ps = (F.mage || F.priest) ? 0.45 : 0;
+  const dmg = pb * hp / 2 * 5 * (1 - PARTY_SAVE / 2) + (1 - pb) * (melee + spell);
+  // ③ 後に残る損失（1行動あたり、死亡換算の人数 × 冒険者1人のHP）
+  const pm = (1 - pb) * (1 - ps) * (1 - Math.pow(0.4, m.atk.length)) * (1 - PARTY_SAVE);
+  let loss = 0;
+  if (F.crit) loss += pm * (0.05 + m.lv * 0.005) * LOSS.death;
+  if (F.stone) loss += pm * LOSS.stone;
+  if (F.drain) loss += pm * LOSS.drain * F.drain;
+  if (F.paralyze) loss += pm * LOSS.paralyze;
+  if (F.poison) loss += pm * LOSS.poison;
+  return Math.sqrt(tough * Math.max(1, dmg + loss * (10 * m.lv + 10)));
+}
+
 export const MONSTERS = {};
 for (const [id, name, lv, hp, ac, atk, grp, fl, type, flags] of RAW) {
   const [f1, f2] = fl.split('-').map(Number);
@@ -127,10 +165,12 @@ for (const [id, name, lv, hp, ac, atk, grp, fl, type, flags] of RAW) {
   }
   if (m.flags.resist) m.flags.resist /= 100;
   m.hitBonus = meleeBonus(m);
-  // 経験値・所持金はLvと能力から算出
-  let bonus = 1;
-  for (const k of ['poison', 'paralyze', 'stone', 'drain', 'crit', 'breath', 'regen', 'mage', 'priest', 'call', 'physHalf', 'spellHalf']) if (m.flags[k]) bonus += 0.25;
-  m.exp = Math.round((Math.pow(lv, 2.1) * 30 + 10) * bonus);
+  // 経験値は強さ（monsterPower）から算出。ラスボスだけは従来どおりLvから
+  if (m.flags.boss) {
+    let bonus = 1;
+    for (const k of ['poison', 'paralyze', 'stone', 'drain', 'crit', 'breath', 'regen', 'mage', 'priest', 'call', 'physHalf', 'spellHalf']) if (m.flags[k]) bonus += 0.25;
+    m.exp = Math.round((Math.pow(lv, 2.1) * 30 + 10) * bonus);
+  } else m.exp = Math.max(5, Math.round(EXP_K * Math.pow(monsterPower(m), EXP_E) / 5) * 5);
   m.gold = lv * 6 + 4;
   MONSTERS[id] = m;
 }

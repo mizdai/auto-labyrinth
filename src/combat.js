@@ -1,6 +1,6 @@
 // 戦闘処理（ジェネレーター。yield ごとに1メッセージ分の時間が進む）
 import { R, diceAvg } from './rng.js';
-import { MONSTERS, monstersForFloor } from './monsters.js';
+import { MONSTERS, monstersForFloor, MON_HIT_LV } from './monsters.js';
 import { SPELLS, SPELL_BY_ID, CLASSES, ALIGN_NAMES } from './data.js';
 import { ITEMS } from './items.js';
 import {
@@ -554,7 +554,7 @@ function* monsterAction(game, B, g, u) {
   let hits = 0, dmg = 0;
   for (const a of m.atk) {
     const roll = R.d(20);
-    const need = 19 - m.lv - charAC(t, B.partyAC + (t._acBuff || 0)) + (t.status === 'asleep' ? -5 : 0);
+    const need = 19 - m.lv * MON_HIT_LV - charAC(t, B.partyAC + (t._acBuff || 0)) + (t.status === 'asleep' ? -5 : 0);
     if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += R.roll(a) + (m.hitBonus || 0); }
   }
   if (!hits) { game.log(`${m.name}の攻撃。${t.name}はかわした。`, '', FX(G(g))); yield 1; return; }
