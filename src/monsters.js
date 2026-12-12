@@ -5,8 +5,8 @@
 import { parseDice, diceAvg, Rng } from './rng.js';
 
 const RAW = [
-  ['rat',        '大ネズミ',       1, '1d4',  8, '1d3',           '2d3', '1-2', 'beast', ''],
-  ['bat',        '洞窟コウモリ',   1, '1d3',  7, '1d2',           '2d4', '1-2', 'beast', 'flee'],
+  ['rat',        '大ネズミ',       1, '1d4',  8, '1d3',           '2d3', '1-1', 'beast', ''],
+  ['bat',        '洞窟コウモリ',   1, '1d3',  7, '1d2',           '2d4', '1-1', 'beast', 'flee'],
   ['slime',      '青い粘塊',       1, '2d4',  9, '1d4',           '1d4', '1-2', 'slime', 'noSleep physHalf'],
   ['kobold',     '犬頭の小鬼',     1, '1d6',  8, '1d4',           '1d5', '1-3', 'humanoid', ''],
   ['footpad',    '追い剥ぎ',       1, '1d6',  9, '1d5',           '1d3', '1-2', 'human', 'flee'],
@@ -17,7 +17,7 @@ const RAW = [
   ['viper',      '毒蛇',           2, '2d5',  6, '1d3',           '1d3', '2-4', 'beast', 'poison'],
   ['zombie',     '腐れ死体',       2, '2d8',  9, '1d6',           '1d4', '2-4', 'undead', 'undead noSleep'],
   ['acolyte',    '堕ちた修道士',   2, '2d6',  8, '1d4',           '1d3', '2-4', 'caster', 'priest1'],
-  ['skeleton',   '骸骨兵',         3, '3d6',  5, '1d7',           '2d3', '3-5', 'undead', 'undead noSleep'],
+  ['skeleton',   '骸骨兵',         3, '3d6',  5, '1d7',           '2d3', '2-5', 'undead', 'undead noSleep'],
   ['bandit',     '鎧の野盗',       3, '3d8',  5, '1d8',           '1d4', '3-5', 'human', ''],
   ['spider',     '大毒蜘蛛',       3, '3d6',  6, '1d4',           '1d3', '3-5', 'insect', 'paralyze'],
   ['sorcerer',   '呪術師',         3, '3d4',  9, '1d4',           '1d4', '3-5', 'caster', 'mage2'],
@@ -50,7 +50,7 @@ const RAW = [
   ['greaterdemon','上級魔神',     16, '14d10',-4, '3d6,3d6',      '1d2', '9-10', 'demon', 'mage6 resist50 call noSleep'],
   ['shadowmaster','闇忍びの頭目', 14, '12d8',-4, '2d8,2d8',       '1d3', '9-10', 'human', 'crit'],
   // ---- 追加の45種（ゲームごとに各階の約6割が選ばれる） ----
-  ['mosshopper', '苔ガエル',       1, '1d5',  8, '1d3',           '2d3', '1-2', 'beast', ''],
+  ['mosshopper', '苔ガエル',       1, '1d5',  8, '1d3',           '2d3', '1-1', 'beast', ''],
   ['cavecrab',   '洞窟ガニ',       1, '1d6',  6, '1d4',           '1d4', '1-2', 'beast', 'physHalf'],
   ['greenooze',  '緑の粘塊',       1, '2d4',  9, '1d3',           '1d3', '1-3', 'slime', 'poison noSleep physHalf'],
   ['genin',      '下忍',           4, '4d8',  4, '1d6,1d4',       '2d2', '3-5', 'human', 'crit'],
@@ -62,8 +62,8 @@ const RAW = [
   ['wanderbone', 'さまよう骨',     2, '2d5',  8, '1d5',           '1d4', '2-4', 'undead', 'undead noSleep'],
   ['mudman',     '泥人形',         2, '3d6',  8, '1d6',           '1d3', '2-4', 'golem', 'noSleep'],
   ['hedgewitch', '藪の魔女',       3, '2d6',  9, '1d4',           '1d2', '2-4', 'caster', 'mage1 priest1'],
-  ['lizardman',  '蜥蜴人の槍兵',   3, '3d8',  5, '1d8',           '1d4', '3-5', 'humanoid', ''],
-  ['crow',       '屍肉鴉',         3, '2d8',  5, '1d4,1d4',       '2d3', '3-5', 'beast', 'flee'],
+  ['lizardman',  '蜥蜴人の槍兵',   3, '3d8',  5, '1d8',           '1d4', '2-5', 'humanoid', ''],
+  ['crow',       '屍肉鴉',         3, '2d8',  5, '1d4,1d4',       '2d3', '2-5', 'beast', 'flee'],
   ['jar',        '人喰い壺',       4, '3d8',  4, '1d6',           '1d2', '3-5', 'golem', 'noSleep paralyze'],
   ['bogshade', '沼の影', 4, '3d8', 4, '1d6', '1d3', '3-5', 'spirit', 'noSleep resist10 mage1 physHalf'],
   ['ironhound', '鉄の猟犬', 4, '3d6', 3, '1d6', '1d4', '4-6', 'golem', 'noSleep breath physHalf'],
