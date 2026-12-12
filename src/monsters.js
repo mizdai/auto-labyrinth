@@ -45,9 +45,9 @@ const RAW = [
   ['lesserdemon','下級魔神',      11, '11d8',-1, '2d6,2d6',       '1d3', '8-10', 'demon', 'mage5 resist30 call'],
   ['necromancer','死霊術師',      12, '9d8',  2, '1d8',           '1d2', '8-10', 'caster', 'mage6 priest4 resist20'],
   ['poisondragon','毒竜',         12, '12d8',-1, '2d8,2d8,3d6',   '1d2', '8-10', 'dragon', 'breath poison spellHalf'],
-  ['elderdragon','古の竜',        15, '15d10',-3, '3d8,3d8,4d6',  '1d2', '9-10', 'dragon', 'breath resist20 spellHalf'],
-  ['lich',       '不死の王',      15, '12d10',-2, '1d10',         '1d1', '9-10', 'undead', 'undead drain2 paralyze mage7 resist50 noSleep'],
-  ['greaterdemon','上級魔神',     16, '14d10',-4, '3d6,3d6',      '1d2', '9-10', 'demon', 'mage6 resist50 call noSleep'],
+  ['elderdragon','古の竜',        15, '15d10',-3, '3d8,3d8,4d6',  '1d2', '10-10', 'dragon', 'breath resist20 spellHalf'],
+  ['lich',       '不死の王',      15, '12d10',-2, '1d10',         '1d1', '10-10', 'undead', 'undead drain2 paralyze mage7 resist50 noSleep'],
+  ['greaterdemon','上級魔神',     16, '14d10',-4, '3d6,3d6',      '1d2', '10-10', 'demon', 'mage6 resist50 call noSleep'],
   ['shadowmaster','闇忍びの頭目', 14, '12d8',-4, '2d8,2d8',       '1d3', '9-10', 'human', 'crit'],
   // ---- 追加の45種（ゲームごとに各階の約6割が選ばれる） ----
   ['mosshopper', '苔ガエル',       1, '1d5',  8, '1d3',           '2d3', '1-1', 'beast', ''],
@@ -172,7 +172,7 @@ for (const [id, name, lv, hp, ac, atk, grp, fl, type, flags] of RAW) {
     for (const k of ['poison', 'paralyze', 'stone', 'drain', 'crit', 'breath', 'regen', 'mage', 'priest', 'call', 'physHalf', 'spellHalf']) if (m.flags[k]) bonus += 0.25;
     m.exp = Math.round((Math.pow(lv, 2.1) * 30 + 10) * bonus);
   } else m.exp = Math.max(5, Math.round(EXP_K * Math.pow(monsterPower(m), EXP_E) / 5) * 5);
-  m.gold = lv * 6 + 4;
+  m.gold = lv * 10 + 10;
   MONSTERS[id] = m;
 }
 
