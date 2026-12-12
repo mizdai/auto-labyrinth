@@ -115,11 +115,12 @@ export const MON_HIT_LV = 1.2;
 
 // 魔物の強さ（経験値の元）。自動プレイで測った「1体あたりの実害」に合うよう重みを決めた。
 //   √(① 倒しにくさ × (② 戦闘中の被害 ＋ ③ 後に残る損失))
-const SPELL_PT = { mage: 4, priest: 2, pow: 1.5 };            // 呪文の点数：係数 × 使えるレベル^1.5
-const LOSS = { death: 1, stone: 0.8, drain: 0.6, paralyze: 0.4, poison: 0.1 };   // 損失の重さ（死亡＝1）
+const SPELL_PT = { mage: 3, priest: 1, pow: 2 };              // 呪文の点数：係数 × 使えるレベル^2
+const LOSS = { death: 1.5, stone: 0.4, drain: 0.3, paralyze: 0.4, poison: 0.1 };   // 損失の重さ（死亡＝1）
 const PARTY_PHYS = 0.7;   // パーティの与えるダメージのうち打撃の割合（残りは呪文）
 const PARTY_SAVE = 0.35;  // 冒険者の抵抗の目安
-const EXP_K = 14.6, EXP_E = 1.446;   // 強さ → 経験値（全体の水準は旧来の式に合わせた）
+const BREATH_K = 3.75;    // 息1回の被害 ＝ HP × この値（5人に当たる分を含む）
+const EXP_K = 16.6, EXP_E = 1.388;   // 強さ → 経験値（全体の水準は旧来の式に合わせた）
 export function monsterPower(m) {
   const F = m.flags, hp = diceAvg(m.hp);
   // ① 倒しにくさ：HP ÷ パーティの攻撃1点が実際に効く割合
@@ -136,7 +137,7 @@ export function monsterPower(m) {
   const melee = m.atk.reduce((s, a) => s + diceAvg(a) + (m.hitBonus || 0), 0) * hit * 2.4;
   const spell = (SPELL_PT.mage * Math.pow(F.mage || 0, SPELL_PT.pow) + SPELL_PT.priest * Math.pow(F.priest || 0, SPELL_PT.pow)) * (F.cast ? F.cast / 100 : 0.45) / 0.45;
   const pb = F.breath ? 0.3 : 0, ps = (F.mage || F.priest) ? 0.45 : 0;
-  const dmg = pb * hp / 2 * 5 * (1 - PARTY_SAVE / 2) + (1 - pb) * (melee + spell);
+  const dmg = pb * hp * BREATH_K * (1 - PARTY_SAVE / 2) + (1 - pb) * (melee + spell);
   // ③ 後に残る損失（1行動あたり、死亡換算の人数 × 冒険者1人のHP）
   const pm = (1 - pb) * (1 - ps) * (1 - Math.pow(0.4, m.atk.length)) * (1 - PARTY_SAVE);
   let loss = 0;
