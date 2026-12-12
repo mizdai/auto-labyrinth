@@ -500,7 +500,7 @@ const MON_PRIEST = [
   [{ id: 'seijin', all: DC('seijin') }, { id: 'ooiyashi', heal: DC('ooiyashi') }],
   [{ id: 'ikazuchi', single: DC('ikazuchi') }, { id: 'shibire', paralyze: true }],
   [{ id: 'suitori', drain: true }, { id: 'kaifuku', heal: 'full' }],
-  [{ id: 'tenbatsu', all: DC('tenbatsu') }],
+  [{ id: 'tenbatsu', all: DC('tenbatsu') }, { id: 'mimegumi', heal: DC('mimegumi'), group: true }],
 ];
 
 function* monsterAction(game, B, g, u) {
@@ -544,6 +544,7 @@ function* monsterAction(game, B, g, u) {
     else if (sp.silence) { const hit = []; for (const t of alive) if (!R.chance(saveChance(t)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } game.log(hit.length ? `${hit.length}人が呪文を封じられた。` : '呪文封じは効かなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && !R.chance(saveChance(t)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } game.log(hit.length ? `${hit.length}人が麻痺した！` : '誰も麻痺しなかった。', hit.length ? 'bad' : '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
     else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, t.hp - Math.min(t.hp, R.d(8))); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }   // 味方のスイトリと同じく、相手のHPを1d8まで吸い取る
+    else if (sp.heal && sp.group) { for (const x of g.units) if (x.hp > 0) x.hp = Math.min(x.max, x.hp + R.roll(sp.heal)); game.log(`${m.name}${liveUnits(g).length > 1 ? "たち" : ""}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
     else if (sp.heal) { const t = g.units.filter(x => x.hp > 0).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (t) t.hp = sp.heal === 'full' ? t.max : Math.min(t.max, t.hp + R.roll(sp.heal)); game.log(`${m.name}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
     yield 1; return;
   }
