@@ -79,11 +79,11 @@ const RAW = [
   ['gorgon',     '蛇髪の魔女',     7, '6d8',  4, '1d6',           '1d2', '6-8', 'caster', 'stone mage3'],
   ['manticore',  '針尾獣',         7, '7d8',  3, '1d8,1d8,1d6',   '1d2', '6-8', 'beast', 'poison'],
   ['cockatrice', '石化の怪鳥',     6, '5d8',  2, '1d6',           '1d3', '6-8', 'beast', 'stone'],
-  ['icesprite',  '氷の精',         7, '5d8',  2, '1d8',           '1d3', '6-8', 'spirit', 'breath noSleep resist20'],
+  ['icesprite',  '氷の精',         7, '7d8',  2, '1d8',           '1d3', '6-8', 'spirit', 'breath noSleep resist20'],
   ['bonegiant',  '骨の巨人',       8, '18d8',  3, '3d6',           '1d1', '6-8', 'undead', 'undead noSleep'],
   ['hydra',      '多頭の大蛇',     9, '10d8', 3, '1d8,1d8,1d8,1d8','1d1','7-8', 'dragon', 'regen'],
   ['blackknight', '黒鉄の騎士', 8, '8d8', 0, '2d8,1d10', '1d3', '7-8', 'human', 'physHalf'],
-  ['wyvern',     '飛竜',          10, '10d8', 1, '2d6,1d8',       '1d2', '7-9', 'dragon', 'poison spellHalf'],
+  ['wyvern',     '飛竜',          10, '15d8', 1, '2d6,1d8',       '1d2', '7-9', 'dragon', 'poison spellHalf'],
   ['banshee',    '嘆きの霊女',    10, '8d8',  0, '1d8',           '1d2', '7-9', 'undead', 'undead drain1 noSleep resist30 mage4'],
   ['nightmare', '悪夢の黒馬', 10, '9d8', 0, '2d6,2d6', '1d2', '8-10', 'demon', 'breath noSleep mage4'],
   ['warlock', '魔導卿', 11, '8d8', 2, '1d8', '1d2', '8-10', 'caster', 'mage7 resist40'],
@@ -140,7 +140,7 @@ export function monsterPower(m) {
   // ③ 後に残る損失（1行動あたり、死亡換算の人数 × 冒険者1人のHP）
   const pm = (1 - pb) * (1 - ps) * (1 - Math.pow(0.4, m.atk.length)) * (1 - PARTY_SAVE);
   let loss = 0;
-  if (F.crit) loss += pm * (0.05 + m.lv * 0.005) * LOSS.death;
+  if (F.crit) loss += pm * (0.08 + m.lv * 0.008) * LOSS.death;
   if (F.stone) loss += pm * LOSS.stone;
   if (F.drain) loss += pm * LOSS.drain * F.drain;
   if (F.paralyze) loss += pm * LOSS.paralyze;
