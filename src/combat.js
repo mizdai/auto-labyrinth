@@ -282,7 +282,7 @@ function* castSpell(game, B, c, sp, target) {
         const r = byGroup.get(g) || { ds: [], kills: 0, resisted: 0, n: 0 };
         byGroup.set(g, r); r.n++;
         if (isResisted(B, g)) { r.resisted++; continue; }
-        let d = R.roll(sp.dice);
+        let d = Math.round(R.roll(sp.dice) * (1 + c.stats.iq / 100));   // 知恵の値（%）だけダメージが増える
         if (g.mon.flags.spellHalf) d = Math.max(1, Math.ceil(d / 2));   // 竜の鱗：攻撃呪文のダメージ半減
         u.hp -= d; r.ds.push(d);
         if (u.hp <= 0) { r.kills++; onKillQuiet(B, g, u, c); }
@@ -539,7 +539,7 @@ function* monsterAction(game, B, g, u) {
     yield 1;
     const alive = party.filter(isAlive);
     if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, wardCut(B, R.roll(sp.single))); }
-    else if (sp.all) damageParty(game, alive.map(t => { let d = R.roll(sp.all); if (R.chance(saveChance(t))) d = Math.floor(d / 2); return [t, wardCut(B, d)]; }));
+    else if (sp.all) damageParty(game, alive.map(t => [t, wardCut(B, Math.round(R.roll(sp.all) * (1 - Math.min(0.9, t.stats.pie / 100))))]));   // 攻撃呪文は抵抗で半減せず、信仰の値（%）だけ減る
     else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && !R.chance(saveChance(t)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } game.log(hit.length ? `${hit.length}人が眠ってしまった。` : '誰も眠らなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
     else if (sp.silence) { const hit = []; for (const t of alive) if (!R.chance(saveChance(t)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } game.log(hit.length ? `${hit.length}人が呪文を封じられた。` : '呪文封じは効かなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && !R.chance(saveChance(t)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } game.log(hit.length ? `${hit.length}人が麻痺した！` : '誰も麻痺しなかった。', hit.length ? 'bad' : '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
