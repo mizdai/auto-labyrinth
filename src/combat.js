@@ -5,7 +5,7 @@ import { SPELLS, SPELL_BY_ID, CLASSES, ALIGN_NAMES } from './data.js';
 import { ITEMS } from './items.js';
 import {
   isAlive, canAct, charAC, hitBonus, numAttacks, weaponDice, strBonus, agiBonus,
-  saveChance, statusResist, drainLevel, maxSlots, shiftAlignment,
+  statusResist, drainLevel, maxSlots, shiftAlignment,
 } from './character.js';
 import { chooseActions, friendlyChoice } from './ai.js';
 import { MAX_FLOOR } from './dungeon.js';
@@ -529,7 +529,7 @@ function* monsterAction(game, B, g, u) {
     const hits = [];
     for (const c of party) {
       if (!isAlive(c)) continue;
-      hits.push([c, wardCut(B, R.chance(saveChance(c)) ? Math.floor(base / 2) : base)]);
+      hits.push([c, wardCut(B, R.chance(statusResist(c, m.lv)) ? Math.floor(base / 2) : base)]);
       if (m.flags.poison && R.chance(0.5) && !R.chance(statusResist(c, m.lv))) c.poison = true;
     }
     damageParty(game, hits);
