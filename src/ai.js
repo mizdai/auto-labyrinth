@@ -273,10 +273,10 @@ function autoTargetFloor(game) {
   return Math.max(Math.min(f, POOR_FLOOR_MIN), f - povertyMargin(game));
 }
 const POOR_FLOOR_MIN = 3;
-// 貧乏なあいだは慎重に：全滅したとき全員を蘇生できるだけのお金がなければ、目標の階を浅くする。
-// 半分もなければ2階、それ以上あれば1階浅く（ただし3階まで）。全滅しにくい階で稼ぎ、蘇生代が貯まったら元の深さに戻る
+// 貧乏なあいだは慎重に：パーティの半分を蘇生できるだけのお金（全員分の蘇生代の半額）がなければ、目標の階を浅くする。
+// その半分もなければ2階、それ以上あれば1階浅く（ただし3階まで）。全滅しにくい階で稼ぎ、蘇生代が貯まったら元の深さに戻る
 export function povertyMargin(game) {
-  const need = game.party.reduce((s, c) => s + TEMPLE_COST.dead * c.level, 0);
+  const need = game.party.reduce((s, c) => s + TEMPLE_COST.dead * c.level, 0) / 2;
   if (game.gold >= need) return 0;
   return game.gold >= need / 2 ? 1 : 2;
 }
