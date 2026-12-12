@@ -206,7 +206,7 @@ export class Game {
     this.visited = new Set(); this.visitPending = null;
     this.dungeonWard = 0;   // 迷宮にいるあいだ続く障壁・守りは、地上に戻ると消える
     this.dungeonAC = 0;
-    this.dungeonFloat = false;   // ウキミ（落とし穴にかからない）も地上に戻ると切れる
+    this.dungeonFloat = false;   // <浮遊>（落とし穴にかからない）も地上に戻ると切れる
     this.bossBeaten = false;   // ラスボスは1回の探索につき1度まで（制覇後も、町に戻ればまた戦える）
     this.battle = null;
     this.log(this.stats.trips ? `${this.towns.town}の城下町に帰還した。` : `${this.towns.town}の城下町にたどり着いた。`, 'sys');
@@ -873,13 +873,13 @@ export class Game {
     return F._lairSet.has(room) ? room : null;
   }
 
-  // 帰還の呪文（キカン・テンイ）で地上へ。唱えられる仲間がいなければ false
+  // 帰還の呪文（<帰還の祈り>・<転移の門>）で地上へ。唱えられる仲間がいなければ false
   *castReturn(prefix = '') {
     const caster = this.party.find(c => canCast(c, SPELL_BY_ID.kikan)) || this.party.find(c => canCast(c, SPELL_BY_ID.teni));
     if (!caster) return false;
     const sp = canCast(caster, SPELL_BY_ID.kikan) ? SPELL_BY_ID.kikan : SPELL_BY_ID.teni;
     caster.mp[sp.school][sp.lv - 1]--;
-    this.log(`${prefix}${caster.name}は${sp.name}を唱えた。パーティは光に包まれ、城下町へ戻った。`, 'spell');
+    this.log(`${prefix}${caster.name}は<${sp.name}>を唱えた。パーティは光に包まれ、城下町へ戻った。`, 'spell');
     yield 2;
     this.location = 'town';
     return true;
@@ -1177,7 +1177,7 @@ export class Game {
 
   applyCampSpell(caster, sp, t, quiet = false) {
     caster.mp[sp.school][sp.lv - 1]--;
-    let msg = `${caster.name}は${sp.name}を唱えた。`;
+    let msg = `${caster.name}は<${sp.name}>を唱えた。`;
     if (sp.effect === 'floatLong') {
       this.dungeonFloat = true;
       msg += 'パーティの体がふわりと浮いた（迷宮にいるあいだ落とし穴にかからない）。';
@@ -1227,7 +1227,7 @@ export class Game {
     const trap = traps[ti];
     // 罠の識別・解除（初代の仕様が基準。素早さと運の両方を反映）
     //  基準値＝（素早さ＋運）÷2（切り捨て）
-    //  識別：基準値×職業倍率（盗賊6・忍者4・ほか1）％、上限95％。ミヌキは95％
+    //  識別：基準値×職業倍率（盗賊6・忍者4・ほか1）％、上限95％。<真実の眼>は95％
     //  解除：解除能力値＝レベル−階＋（盗賊・忍者は50）。0〜69の乱数がこれ未満なら成功（70以上は必ず成功、0以下は必ず失敗）
     //  解除に失敗したとき（罠の種類は正しい）：基準値×5％（上限95％）で発動を避け、もう一度挑戦できる
     //  罠の種類を間違えていたら、必ず発動する
@@ -1241,7 +1241,7 @@ export class Game {
     const detector = this.party.find(c => canCast(c, SPELL_BY_ID.minuki));
     const actor = disarmer;
 
-    // 1. 罠を調べる：識別の得意な仲間（盗賊・忍者）がいればその仲間、識別率がミヌキより低ければミヌキも使う
+    // 1. 罠を調べる：識別の得意な仲間（盗賊・忍者）がいればその仲間、識別率が<真実の眼>より低ければ<真実の眼>も使う
     let guess = null;
     const bestRate = identifier ? identifyRate(identifier) : 0;
     if (trapper.length && bestRate >= 80) {
@@ -1252,7 +1252,7 @@ export class Game {
       yield 1;
     } else if (detector && (floor >= 2 || setting === 'always')) {
       detector.mp.priest[1]--;
-      this.log(`${detector.name}はミヌキを唱えた。`, 'spell');
+      this.log(`${detector.name}は<${SPELL_BY_ID.minuki.name}>を唱えた。`, 'spell');
       yield 1;
       guess = R.int(100) < 95 ? trap : R.pick(traps);
       this.log(guess === 'なし' ? '罠はないようだ。' : `罠は「${guess}」だ。`);

@@ -34,8 +34,8 @@ export function danger(game, B) {
 }
 
 const HEALS = ['iyashi', 'naoshi', 'ooiyashi', 'kaifuku'].map(id => SPELL_BY_ID[id]);
-// ---- 帰還の呪文（キカン・テンイ）の温存 ----
-// どちらもレベル6で、同じレベル6の呪文（カイフク・ゴウカ）と回数を共有している。
+// ---- 帰還の呪文（<帰還の祈り>・<転移の門>）の温存 ----
+// どちらもレベル6で、同じレベル6の呪文（<生命の恩寵>・<業火>）と回数を共有している。
 // 迷宮の中では、パーティ全体で帰還の呪文を最低1回分残す。非常時と城下町では温存しない。
 let reserveCtx = null;   // { game, emergency }
 function returnSlots(game) {
@@ -43,8 +43,8 @@ function returnSlots(game) {
   for (const m of game.party) {
     if (!canAct(m)) continue;
     const ms = maxSlots(m);
-    if (ms.priest[5] > 0) n += m.mp.priest[5];   // キカン
-    if (ms.mage[5] > 0) n += m.mp.mage[5];       // テンイ
+    if (ms.priest[5] > 0) n += m.mp.priest[5];   // <帰還の祈り>
+    if (ms.mage[5] > 0) n += m.mp.mage[5];       // <転移の門>
   }
   return n;
 }

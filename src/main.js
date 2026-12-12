@@ -429,7 +429,7 @@ function openChar(c, back = null) {
   const slots = schools.map(sc => {
     const rows = ms[sc].map((m, i) => {
       if (!m) return '';
-      const names = known.filter(s => s.school === sc && s.lv === i + 1).map(s => s.name).join('、') || '―';
+      const names = known.filter(s => s.school === sc && s.lv === i + 1).map(s => `<span class="spn">${s.name}</span>`).join('、') || '―';
       const v = Math.min(c.mp[sc][i], m);
       return `<tr class="${v ? '' : 'spent'}"><td>Lv${i + 1}</td><td class="cnt">${v}/${m}</td><td class="spells">${names}</td></tr>`;
     }).join('');

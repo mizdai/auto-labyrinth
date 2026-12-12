@@ -72,6 +72,7 @@ body { overscroll-behavior: none; }
 #modalBody.charSheet h2 { margin-bottom: 4px; }
 #modalBody.charSheet table.sec { margin-top: 8px; }
 #modalBody.charSheet td.spells { white-space: normal; color: #c8d0d8; padding-right: 0; }
+#modalBody td.spells .spn { white-space: nowrap; }
 /* ステータス画面の呪文：レベルごとに1行（少し小さい文字）。残りが0のレベルは暗く */
 #modalBody table.spellTbl { width: 100%; margin-top: 8px; font-size: 12px; line-height: 1.45; }
 #modalBody table.spellTbl td { border: none; padding: 0 8px 0 0; vertical-align: top; }
