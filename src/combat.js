@@ -576,7 +576,7 @@ function* monsterAction(game, B, g, u) {
     if (m.flags.paralyze && t.status === 'ok' && !R.chance(statusResist(t, m.lv))) { t.status = 'paralyzed'; game.log(`${t.name}は麻痺した！`, 'bad', FX(null, [[P(t), 'st']])); }
     if (m.flags.stone && t.status !== 'stoned' && !R.chance(statusResist(t, m.lv))) { t.status = 'stoned'; game.log(`${t.name}は石になった！`, 'bad', FX(null, [[P(t), 'st']])); }
     if (m.flags.drain && !R.chance(statusResist(t, m.lv))) { drainLevel(t, m.flags.drain); game.log(`${t.name}はレベルを吸い取られた！（Lv${t.level}）`, 'bad', FX(null, [[P(t), 'st']])); }
-    if (m.flags.crit && R.chance(0.08 + m.lv * 0.008) && !R.chance(statusResist(t, m.lv))) { t.hp = 0; t.status = 'dead'; game.log(`${m.name}は${t.name}の急所を貫いた！`, 'bad', FX(G(g), [[P(t), 'dmg']])); }
+    if (m.flags.crit && R.chance((m.lv * 2 + 1) / 100) && !R.chance(statusResist(t, m.lv))) { t.hp = 0; t.status = 'dead'; game.log(`${m.name}は${t.name}の急所を貫いた！`, 'bad', FX(G(g), [[P(t), 'dmg']])); }
   }
   yield 1;
 }

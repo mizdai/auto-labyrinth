@@ -140,7 +140,7 @@ export function monsterPower(m) {
   // ③ 後に残る損失（1行動あたり、死亡換算の人数 × 冒険者1人のHP）
   const pm = (1 - pb) * (1 - ps) * (1 - Math.pow(0.4, m.atk.length)) * (1 - PARTY_SAVE);
   let loss = 0;
-  if (F.crit) loss += pm * (0.08 + m.lv * 0.008) * LOSS.death;
+  if (F.crit) loss += pm * ((m.lv * 2 + 1) / 100) * LOSS.death;
   if (F.stone) loss += pm * LOSS.stone;
   if (F.drain) loss += pm * LOSS.drain * F.drain;
   if (F.paralyze) loss += pm * LOSS.paralyze;
