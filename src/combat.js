@@ -480,25 +480,27 @@ function onKillQuiet(B, g, u, killer) {
 
 // --- 魔物の行動 ---
 // 魔物が唱える呪文（名前は呪文の定義から引くので、名前を変えると連動する）
+// 魔物の呪文。ダイスは味方が使う同じ呪文（data.js）と同じものを使う
+const DC = (id) => SPELL_BY_ID[id].dice;
 const MON_MAGE = [
   null,
-  [{ id: 'hibana', single: [1, 8] }, { id: 'nemuri', sleep: true }],
-  [{ id: 'tsurara', single: [3, 6] }],
-  [{ id: 'homura', all: [4, 6] }],
-  [{ id: 'hyouga', all: [6, 6] }],
-  [{ id: 'raimei', all: [8, 6] }],
-  [{ id: 'gouka', all: [9, 6] }],
-  [{ id: 'metsubou', all: [10, 10] }],
+  [{ id: 'hibana', single: DC('hibana') }, { id: 'nemuri', sleep: true }],
+  [{ id: 'tsurara', single: DC('tsurara') }],
+  [{ id: 'homura', all: DC('homura') }],
+  [{ id: 'hyouga', all: DC('hyouga') }, { id: 'tsuranuki', single: DC('tsuranuki') }],
+  [{ id: 'raimei', all: DC('raimei') }, { id: 'ugachi', single: DC('ugachi') }],
+  [{ id: 'gouka', all: DC('gouka') }],
+  [{ id: 'metsubou', all: DC('metsubou') }],
 ];
 const MON_PRIEST = [
   null,
-  [{ id: 'tsubute', single: [1, 8] }, { id: 'iyashi', heal: [1, 8] }],
+  [{ id: 'tsubute', single: DC('tsubute') }, { id: 'iyashi', heal: DC('iyashi') }],
   [{ id: 'shizume', silence: true }],
-  [{ id: 'naoshi', heal: [2, 8] }],
-  [{ id: 'seijin', all: [4, 4] }, { id: 'ooiyashi', heal: [4, 8] }],
-  [{ id: 'ikazuchi', single: [6, 8] }, { id: 'shibire', paralyze: true }],
-  [{ id: 'suitori', drain: [6, 10] }, { id: 'kaifuku', heal: 'full' }],
-  [{ id: 'tenbatsu', all: [12, 6] }],
+  [{ id: 'naoshi', heal: DC('naoshi') }],
+  [{ id: 'seijin', all: DC('seijin') }, { id: 'ooiyashi', heal: DC('ooiyashi') }],
+  [{ id: 'ikazuchi', single: DC('ikazuchi') }, { id: 'shibire', paralyze: true }],
+  [{ id: 'suitori', drain: true }, { id: 'kaifuku', heal: 'full' }],
+  [{ id: 'tenbatsu', all: DC('tenbatsu') }],
 ];
 
 function* monsterAction(game, B, g, u) {
@@ -536,13 +538,13 @@ function* monsterAction(game, B, g, u) {
     game.log(`${m.name}は${SPELL_BY_ID[sp.id].name}を唱えた！`, 'bad', FX(G(g)));
     yield 1;
     const alive = party.filter(isAlive);
-    if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, wardCut(B, R.dice(sp.single[0], sp.single[1]))); }
-    else if (sp.all) damageParty(game, alive.map(t => { let d = R.dice(sp.all[0], sp.all[1]); if (R.chance(saveChance(t))) d = Math.floor(d / 2); return [t, wardCut(B, d)]; }));
+    if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, wardCut(B, R.roll(sp.single))); }
+    else if (sp.all) damageParty(game, alive.map(t => { let d = R.roll(sp.all); if (R.chance(saveChance(t))) d = Math.floor(d / 2); return [t, wardCut(B, d)]; }));
     else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && !R.chance(saveChance(t)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } game.log(hit.length ? `${hit.length}人が眠ってしまった。` : '誰も眠らなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
     else if (sp.silence) { const hit = []; for (const t of alive) if (!R.chance(saveChance(t)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } game.log(hit.length ? `${hit.length}人が呪文を封じられた。` : '呪文封じは効かなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && !R.chance(saveChance(t)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } game.log(hit.length ? `${hit.length}人が麻痺した！` : '誰も麻痺しなかった。', hit.length ? 'bad' : '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
-    else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, R.dice(sp.drain[0], sp.drain[1])); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }
-    else if (sp.heal) { const t = g.units.filter(x => x.hp > 0).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (t) t.hp = sp.heal === 'full' ? t.max : Math.min(t.max, t.hp + R.dice(sp.heal[0], sp.heal[1])); game.log(`${m.name}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
+    else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, t.hp - Math.min(t.hp, R.d(8))); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }   // 味方のスイトリと同じく、相手のHPを1d8まで吸い取る
+    else if (sp.heal) { const t = g.units.filter(x => x.hp > 0).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (t) t.hp = sp.heal === 'full' ? t.max : Math.min(t.max, t.hp + R.roll(sp.heal)); game.log(`${m.name}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
     yield 1; return;
   }
   // 打撃：前列にいる（グループ番号0,1）魔物のみ
