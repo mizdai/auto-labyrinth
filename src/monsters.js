@@ -53,7 +53,7 @@ const RAW = [
   ['mosshopper', '苔ガエル',       1, '1d5',  8, '1d3',           '2d3', '1-2', 'beast', ''],
   ['cavecrab',   '洞窟ガニ',       1, '1d6',  6, '1d4',           '1d4', '1-2', 'beast', 'physHalf'],
   ['greenooze',  '緑の粘塊',       1, '2d4',  9, '1d3',           '1d3', '1-3', 'slime', 'poison noSleep physHalf'],
-  ['genin',      '下忍',           4, '4d8',  4, '1d8,1d6',       '2d2', '3-5', 'human', 'crit'],
+  ['genin',      '下忍',           4, '4d8',  4, '1d6,1d4',       '2d2', '3-5', 'human', 'crit'],
   ['imp',        '小悪魔',         1, '1d4',  7, '1d2',           '2d4', '1-3', 'demon', 'flee'],
   ['streetseer', '辻の占い師',     1, '1d5', 10, '1d3',           '1d2', '1-3', 'caster', 'priest1'],
   ['deserter',   '逃亡兵',         2, '2d6',  7, '1d6',           '1d4', '1-3', 'human', ''],
