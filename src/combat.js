@@ -306,7 +306,7 @@ function* castSpell(game, B, c, sp, target) {
       if (!pool.length) return;
       for (const u of one ? [R.pick(pool)] : pool) {
         if (g.mon.flags.noSleep || g.mon.flags.boss || (isResisted(B, g))) continue;
-        if (R.chance((one ? 0.95 : 0.75) - g.mon.lv * 0.05)) { u.asleep = R.range(2, one ? 5 : 4); n++; }
+        if (R.chance(vsMon(sp, c, g.mon))) { u.asleep = R.range(2, one ? 5 : 4); n++; }
       }
       game.log(n ? `${g.mon.name}が${n}体眠った。` : `${g.mon.name}は眠らなかった。`, '', n ? FX(null, [[G(g), 'st']]) : null);
       yield 1; return;
@@ -315,7 +315,7 @@ function* castSpell(game, B, c, sp, target) {
       const gs = sp.target === 'all' ? liveGroups(B) : [B.groups.includes(target) ? target : liveGroups(B)[0]].filter(Boolean);
       if (!gs.length) return;
       let n = 0;
-      for (const g of gs) for (const u of liveUnits(g)) if (!(isResisted(B, g)) && R.chance(0.7 - g.mon.lv * 0.03)) { u.silenced = true; n++; }
+      for (const g of gs) for (const u of liveUnits(g)) if (!(isResisted(B, g)) && R.chance(vsMon(sp, c, g.mon))) { u.silenced = true; n++; }
       const who = sp.target === 'all' ? '魔物たち' : gs[0].mon.name;
       game.log(n ? `${who}${n}体の呪文を封じた。` : `${who}には効かなかった。`, '', n ? FX(null, gs.map(g => [G(g), 'st'])) : null);
       yield 1; return;
@@ -326,7 +326,7 @@ function* castSpell(game, B, c, sp, target) {
       let n = 0;
       for (const u of liveUnits(g)) {
         if (g.mon.lv > sp.maxLv || g.mon.flags.boss || (isResisted(B, g))) continue;
-        if (R.chance(0.7)) { n++; onKillQuiet(B, g, u, c); }
+        if (R.chance(vsMon(sp, c, g.mon))) { n++; onKillQuiet(B, g, u, c); }
       }
       game.log(n ? `${g.mon.name}${n}体の命を奪った。` : `${g.mon.name}には効かなかった。`, '', n ? FX(null, [[G(g), 'dmg']]) : null);
       yield 1; return;
@@ -336,7 +336,7 @@ function* castSpell(game, B, c, sp, target) {
       if (!g) return;
       if (!g.mon.flags.undead) { game.log(`${g.mon.name}には効かない。`); yield 1; return; }
       let n = 0;
-      for (const u of liveUnits(g)) if (!g.mon.flags.boss && R.chance(0.95 - g.mon.lv * 0.05 + c.level * 0.02)) { n++; onKillQuiet(B, g, u, c); }
+      for (const u of liveUnits(g)) if (!g.mon.flags.boss && R.chance(vsMon(sp, c, g.mon))) { n++; onKillQuiet(B, g, u, c); }
       game.log(n ? `${g.mon.name}${n}体が塵と消えた。` : `${g.mon.name}は祓えなかった。`, '', n ? FX(null, [[G(g), 'dmg']]) : null);
       yield 1; return;
     }
@@ -365,7 +365,7 @@ function* castSpell(game, B, c, sp, target) {
       const gs = sp.target === 'all' ? liveGroups(B) : [B.groups.includes(target) && liveUnits(target).length ? target : liveGroups(B)[0]].filter(Boolean);
       for (const g of gs) {
         g.acMod = (g.acMod || 0) + sp.amount;
-        if (sp.effect === 'fear') for (const u of liveUnits(g)) if (!g.mon.flags.boss && !(isResisted(B, g)) && R.chance(0.6)) u.afraid = R.range(2, 3);
+        if (sp.effect === 'fear') for (const u of liveUnits(g)) if (!g.mon.flags.boss && !(isResisted(B, g)) && R.chance(vsMon(sp, c, g.mon))) u.afraid = R.range(2, 3);
       }
       const who = sp.target === 'all' ? '魔物たち' : (gs[0] ? gs[0].mon.name : '魔物');
       game.log(sp.effect === 'fear' ? `${who}は怯えている（AC+${sp.amount}）。` : `${who}は闇に包まれた（AC+${sp.amount}）。`, '', FX(null, gs.map(g => [G(g), 'st'])));
@@ -378,8 +378,7 @@ function* castSpell(game, B, c, sp, target) {
       let n = 0;
       for (const u of liveUnits(g)) {
         if (g.mon.flags.boss || (isResisted(B, g))) continue;
-        const p = (sp.effect === 'stone' ? 0.7 : 0.65) - g.mon.lv * 0.03;
-        if (!R.chance(p)) continue;
+        if (!R.chance(vsMon(sp, c, g.mon))) continue;
         n++;
         if (sp.effect === 'stone') onKillQuiet(B, g, u, c); else u.paralyzed = true;
       }
@@ -392,13 +391,11 @@ function* castSpell(game, B, c, sp, target) {
       const g = B.groups.includes(target) && liveUnits(target).length ? target : liveGroups(B)[0];
       if (!g) return;
       if (sp.effect === 'banish' && g.mon.type !== 'demon') { game.log(`${g.mon.name}には効かない。`); yield 1; return; }
-      const tough = ['undead', 'demon', 'insect', 'golem'].includes(g.mon.type) || g.mon.flags.undead;
       const units = sp.effect === 'deathGroup' ? liveUnits(g) : [R.pick(liveUnits(g))];
       let n = 0;
       for (const u of units) {
         if (g.mon.flags.boss || (isResisted(B, g))) continue;
-        const p = sp.effect === 'banish' ? 0.9 : sp.effect === 'deathOne' ? (tough ? 0.3 : 0.9) : (tough ? 0.15 : 0.4);
-        if (R.chance(p)) { n++; onKillQuiet(B, g, u, c); }
+        if (R.chance(vsMon(sp, c, g.mon))) { n++; onKillQuiet(B, g, u, c); }
       }
       game.log(n ? `${g.mon.name}${n > 1 ? n + '体' : ''}の命を奪った。` : `${g.mon.name}には効かなかった。`, '', n ? FX(null, [[G(g), 'dmg']]) : null);
       yield 1; return;
@@ -407,7 +404,7 @@ function* castSpell(game, B, c, sp, target) {
       // 敵1体ごとに、眠り・麻痺・呪文封じ・恐怖・石化のどれかをランダムにかける（ボスには効かない）
       const counts = { 眠った: 0, 麻痺した: 0, 呪文を封じられた: 0, 怯えた: 0, 石になった: 0 };
       for (const g of liveGroups(B)) for (const u of liveUnits(g)) {
-        if (g.mon.flags.boss || isResisted(B, g) || !R.chance(0.8 - g.mon.lv * 0.02)) continue;
+        if (g.mon.flags.boss || isResisted(B, g) || !R.chance(vsMon(sp, c, g.mon))) continue;
         const r = R.next();
         if (r < 0.25) { if (g.mon.flags.noSleep) continue; u.asleep = R.range(2, 4); counts.眠った++; }
         else if (r < 0.45) { u.paralyzed = true; counts.麻痺した++; }
@@ -426,7 +423,7 @@ function* castSpell(game, B, c, sp, target) {
       for (const g of liveGroups(B)) for (const u of liveUnits(g)) {
         total++;
         if (g.mon.flags.boss || isResisted(B, g)) continue;
-        if (R.chance(0.3)) { n++; onKillQuiet(B, g, u, c); }
+        if (R.chance(vsMon(sp, c, g.mon))) { n++; onKillQuiet(B, g, u, c); }
       }
       game.log(n ? `死の風が吹き抜けた。魔物${n}体の命を奪った。` : '死の風は魔物たちに届かなかった。', '', n ? FX(null, before.map(g => [G(g), 'dmg'])) : null);
       yield 1; return;
@@ -480,6 +477,17 @@ function onKillQuiet(B, g, u, killer) {
 
 // --- 魔物の行動 ---
 // 魔物が唱える呪文（名前は呪文の定義から引くので、名前を変えると連動する）
+// 状態異常の呪文の成功率（敵味方共通）：基本成功率 ＋（術者Lv − 対象Lv）× 5 ＋ 弱点補正。5〜95%
+const STATUS_BASE = { utatane: 50, nemuri: 50, shizume: 50, shizuka: 50, shizumari: 50, shibire: 50, ishikure: 65, hirumi: 60, osore: 60, midare: 60, shinokaze: 30, inochitori: 95, shinotsukai: 40, shinigami: 70, harai: 95, akumabarai: 90 };
+// 弱点補正：即死の呪文は、不死・悪魔・虫・巨像に効きにくい
+const TOUGH_KIND = (mon) => ['undead', 'demon', 'insect', 'golem'].includes(mon.type) || !!mon.flags.undead;
+const WEAK = { inochitori: (mon) => TOUGH_KIND(mon) ? -60 : 0, shinotsukai: (mon) => TOUGH_KIND(mon) ? -25 : 0 };
+export function statusChance(spellId, casterLv, targetLv, weak = 0) {
+  const p = (STATUS_BASE[spellId] ?? 50) + (casterLv - targetLv) * 5 + weak;
+  return Math.max(5, Math.min(95, p)) / 100;
+}
+const vsMon = (sp, c, mon) => statusChance(sp.id, c.level, mon.lv, WEAK[sp.id] ? WEAK[sp.id](mon) : 0);
+
 // 魔物の呪文。ダイスは味方が使う同じ呪文（data.js）と同じものを使う
 const DC = (id) => SPELL_BY_ID[id].dice;
 const MON_MAGE = [
@@ -540,9 +548,9 @@ function* monsterAction(game, B, g, u) {
     const alive = party.filter(isAlive);
     if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, wardCut(B, R.roll(sp.single))); }
     else if (sp.all) damageParty(game, alive.map(t => [t, wardCut(B, Math.round(R.roll(sp.all) * (1 - Math.min(0.9, t.stats.pie / 100))))]));   // 攻撃呪文は抵抗で半減せず、信仰の値（%）だけ減る
-    else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && !R.chance(saveChance(t)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } game.log(hit.length ? `${hit.length}人が眠ってしまった。` : '誰も眠らなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
-    else if (sp.silence) { const hit = []; for (const t of alive) if (!R.chance(saveChance(t)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } game.log(hit.length ? `${hit.length}人が呪文を封じられた。` : '呪文封じは効かなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
-    else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && !R.chance(saveChance(t)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } game.log(hit.length ? `${hit.length}人が麻痺した！` : '誰も麻痺しなかった。', hit.length ? 'bad' : '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
+    else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } game.log(hit.length ? `${hit.length}人が眠ってしまった。` : '誰も眠らなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
+    else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } game.log(hit.length ? `${hit.length}人が呪文を封じられた。` : '呪文封じは効かなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
+    else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } game.log(hit.length ? `${hit.length}人が麻痺した！` : '誰も麻痺しなかった。', hit.length ? 'bad' : '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
     else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, t.hp - Math.min(t.hp, R.d(8))); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }   // 味方のスイトリと同じく、相手のHPを1d8まで吸い取る
     else if (sp.heal && sp.group) { for (const x of g.units) if (x.hp > 0) x.hp = Math.min(x.max, x.hp + R.roll(sp.heal)); game.log(`${m.name}${liveUnits(g).length > 1 ? "たち" : ""}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
     else if (sp.heal) { const t = g.units.filter(x => x.hp > 0).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (t) t.hp = sp.heal === 'full' ? t.max : Math.min(t.max, t.hp + R.roll(sp.heal)); game.log(`${m.name}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
