@@ -24,6 +24,7 @@ const SPEEDS = [
 let game = null, runner = null, paused = false;
 let pendingLogs = [];
 let mapZoom = false; // 地図の拡大表示（現在地のまわり）
+let mapFloor = null;  // 地図で見ている階（null：現在地。別の階は全体表示だけ）
 
 function boot() {
   const saved = localStorage.getItem(SAVE_KEY);
@@ -164,7 +165,7 @@ function render() {
     const ms = Math.round(mr.width * dpr);
     if (ms > 0) {
       if (mapC.width !== ms) { mapC.width = ms; mapC.height = ms; }
-      drawMap(mctx, game, ms, mapZoom ? 9 : 0);
+      drawMap(mctx, game, ms, mapFloor === null && mapZoom ? 9 : 0, mapFloor);
     }
   }
 
@@ -173,6 +174,7 @@ function render() {
   setText('#locFloor', town ? game.towns.town : `地下${game.floor}階`);
   // 城下町では今いる施設（商店・宿屋など）を、迷宮では階の名前を横に出す
   setText('#locName', town ? (game.townState || '') : floorName(game.seed, game.floor));
+  updateMapNav();
   // 地図の下の情報欄
   setText('#infoGold', `所持金 ${game.gold.toLocaleString()}G`);
   setText('#infoBag', `持ち物 ${game.bag.length}/${BAG_MAX}`);
@@ -280,7 +282,29 @@ logEl.addEventListener('scroll', () => {
 $('#btnX2').onclick = () => { game.settings.speed ^= 1; updateSpeedLabel(); };
 $('#btnX4').onclick = () => { game.settings.speed ^= 2; updateSpeedLabel(); };
 // 地図のタップで、現在地のまわりの拡大表示と、全体の表示を切り替える（地図の枠は右上のまま）
-mapC.onclick = () => { mapZoom = !mapZoom; };
+mapC.onclick = () => { if (mapFloor === null) mapZoom = !mapZoom; };   // 別の階を見ているときは拡大しない
+// 地図の階の切り替え：◀ は浅い階、▶ は深い階、まん中は現在地に戻る。
+// 歩いたことのある階だけを順にたどる（城下町は地下1階より上の扱い）
+const mapFloors = () => Object.keys(game.known).map(Number).filter(f => game.known[f].some(v => v)).sort((a, b) => a - b);
+const mapViewing = () => mapFloor ?? (game.location === 'dungeon' ? game.floor : 0);
+function mapStep(dir) {
+  const cur = mapViewing(), fs = mapFloors();
+  const f = dir < 0 ? fs.filter(v => v < cur).pop() : fs.find(v => v > cur);
+  if (f === undefined) return;
+  mapZoom = false;
+  mapFloor = game.location === 'dungeon' && f === game.floor ? null : f;
+}
+$('#mapPrev').onclick = () => mapStep(-1);
+$('#mapNext').onclick = () => mapStep(1);
+$('#mapHere').onclick = () => { mapFloor = null; mapZoom = false; };
+function updateMapNav() {
+  const fs = mapFloors();
+  if (mapFloor !== null && ((game.location === 'dungeon' && mapFloor === game.floor) || !fs.includes(mapFloor))) mapFloor = null;
+  const cur = mapViewing();
+  $('#mapPrev').disabled = !fs.some(v => v < cur);
+  $('#mapNext').disabled = !fs.some(v => v > cur);
+  setText('#mapHere', mapFloor === null ? '現在地' : `地下${mapFloor}階`);
+}
 $('#btnSettings').onclick = openSettings;
 $('#btnInfo').onclick = openInfo;
 $('#party tbody').onclick = (e) => {
@@ -326,6 +350,7 @@ function openSettings() {
     if (!confirm('本当に最初からやり直しますか？（今の冒険は消えます）')) return;
     const settings = { ...game.settings };
     game = Game.newGame(settings);
+    mapFloor = null; mapZoom = false;
     logEl.innerHTML = '';
     for (const l of game.logs) appendLog(l.text, l.cls);
     attach(); save(); closeModal();

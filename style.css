@@ -12,6 +12,12 @@ body { overscroll-behavior: none; }
 #view { width: 100%; height: 100%; display: block; }
 #side { width: 38%; display: flex; flex-direction: column; gap: 6px; }
 #map { width: 100%; aspect-ratio: 1; border: 1px solid #445; border-radius: 4px; display: block; flex: none; }
+#mapNav { flex: none; display: flex; gap: 4px; }
+#mapNav button { background: #111a24; color: #d8e0e8; border: 1px solid #456; border-radius: 6px; padding: 4px 0; font-size: 13px; line-height: 1.4; }
+#mapNav #mapPrev, #mapNav #mapNext { flex: 0 0 26%; }
+#mapNav #mapHere { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+#mapNav button:active { background: #234; }
+#mapNav button:disabled { opacity: 0.35; }
 #info { flex: 1; border: 1px solid #334; border-radius: 4px; padding: 4px 6px; font-size: 13px; line-height: 1.5; overflow: hidden; }
 #infoGold { color: #c8d0d8; } #infoState { color: #9cf; } #infoBag { color: #c8d0d8; } #infoGoal { color: #9cf; }
 #stage.battle #side, #stage.battle #loc { display: none; }

@@ -1,5 +1,5 @@
 // 描画：ワイヤーフレームの疑似3D視点、ミニマップ、魔物の簡易スプライト
-import { W, H, DX, DY, WALL, DOOR, SEAL, ONEWAY_POS, ONEWAY_NEG, isOneWay } from './dungeon.js';
+import { W, H, DX, DY, WALL, DOOR, SEAL, ONEWAY_POS, ONEWAY_NEG, isOneWay, getFloor } from './dungeon.js';
 
 const LINE = '#d8e0e8';
 const DOORC = '#e8c060';
@@ -192,12 +192,17 @@ function drawTown(ctx, size) {
 
 // ミニマップ：既知の区画だけ描く
 // zoom：0なら全体、数を指定するとその区画数の範囲を、現在地を中心に拡大して描く
-export function drawMap(ctx, game, size, zoom = 0) {
+// floor：別の階を見るときの階（null なら現在地の階）。別の階は全体表示だけで、現在地の印は出さない
+export function drawMap(ctx, game, size, zoom = 0, floor = null) {
   ctx.clearRect(0, 0, size, size);
   ctx.fillStyle = 'rgba(0,0,0,0.78)';
   ctx.fillRect(0, 0, size, size);
-  if (game.location !== 'dungeon') return;
-  const F = game.F, known = game.knownMap();
+  const here = game.location === 'dungeon' && (floor === null || floor === game.floor);
+  if (!here && floor === null) return;
+  const f = here ? game.floor : floor;
+  const F = here ? game.F : getFloor(game.seed, f), known = game.known[f];
+  if (!known) return;
+  if (!here) zoom = 0;
   const cs = size / (zoom || W);
   ctx.save();
   if (zoom) ctx.translate(Math.round((zoom / 2 - game.x - 0.5) * cs), Math.round((zoom / 2 - game.y - 0.5) * cs));
@@ -252,14 +257,16 @@ export function drawMap(ctx, game, size, zoom = 0) {
     ctx.stroke();
   }
   // 現在地
-  const px = (game.x + 0.5) * cs, py = (game.y + 0.5) * cs;
-  ctx.fillStyle = '#40ff80';
-  ctx.beginPath();
-  const a = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][game.dir];
-  ctx.moveTo(px + Math.cos(a) * cs * 0.45, py + Math.sin(a) * cs * 0.45);
-  ctx.lineTo(px + Math.cos(a + 2.4) * cs * 0.4, py + Math.sin(a + 2.4) * cs * 0.4);
-  ctx.lineTo(px + Math.cos(a - 2.4) * cs * 0.4, py + Math.sin(a - 2.4) * cs * 0.4);
-  ctx.fill();
+  if (here) {
+    const px = (game.x + 0.5) * cs, py = (game.y + 0.5) * cs;
+    ctx.fillStyle = '#40ff80';
+    ctx.beginPath();
+    const a = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][game.dir];
+    ctx.moveTo(px + Math.cos(a) * cs * 0.45, py + Math.sin(a) * cs * 0.45);
+    ctx.lineTo(px + Math.cos(a + 2.4) * cs * 0.4, py + Math.sin(a + 2.4) * cs * 0.4);
+    ctx.lineTo(px + Math.cos(a - 2.4) * cs * 0.4, py + Math.sin(a - 2.4) * cs * 0.4);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
