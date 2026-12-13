@@ -12,7 +12,7 @@ export const ONEWAY_POS = 4, ONEWAY_NEG = 5;
 export const isOneWay = (w) => w === ONEWAY_POS || w === ONEWAY_NEG;
 // 壁の値 w を、向き d に進むとき通れるか
 export const wallPassable = (w, d) => w === OPEN || w === DOOR || (w === ONEWAY_POS && (d === 1 || d === 2)) || (w === ONEWAY_NEG && (d === 0 || d === 3));
-export const MAP_VERSION = 20;
+export const MAP_VERSION = 21;
 export const MAX_FLOOR = 10;
 
 export class Floor {
@@ -124,7 +124,7 @@ export function getFloor(worldSeed, floor) {
 
 // フロアのテーマ
 //  A: 直線の通路の横に部屋が並ぶ   B: 幅1の迷路（扉と小部屋が少し）   C: 幅の広い通路
-//  D: 通路少なめ、部屋どうしが直接つながる   E: 区画ごとの部屋を折れ曲がる通路で結ぶ（Rogue 風）
+//  D: 通路少なめ、部屋どうしが直接つながる   E: 散らした小部屋を短い通路で結ぶ（Rogue 風）
 //  G: 同じ大きさの部屋が碁盤の目に並ぶ   H: 柱の並ぶ大広間を小部屋が囲む   I: 同心の四角い環（回廊）
 //  J: でこぼこの岩盤のあいだの洞穴
 //  F: 通路→部屋→通路→部屋…と順番に進む（最終フロア限定）
@@ -959,118 +959,128 @@ function genRings(rng, floor, up, needShortcut) {
 }
 
 // E：部屋を通路で結ぶ階（Rogue や「不思議のダンジョン」のつなぎ方）。
-// 階を縦横の区画（3×3・3×4・4×4 など）に分け、区画ごとに部屋を1つ置く。部屋を置かない区画は、通路の合流点になる。
-// 隣り合う区画どうしを、部屋の壁の扉から出て途中で1回折れ曲がる通路で結ぶ（全体が1つにつながる木＋少しの輪）。
-// 通路は交わったり、合流点で分かれたりする。ときどき行き止まりの枝道もある
+// 小さめの部屋を階じゅうに散らして置き、近くの部屋どうしを、扉から出て1〜2回折れ曲がる短い通路で結ぶ
+// （全体が1つにつながる木＋少しの輪）。通路は交わって十字路や丁字路になり、ときどき行き止まりの枝道もある
 function genLinked(rng, floor, up, needShortcut) {
   const T = blankFloor(floor, 'E');
-  const { F, rooms } = T;
+  const { F, rooms, inRect } = T;
   const idx = (x, y) => y * W + x;
-  const [nx, ny] = rng.pick([[3, 3], [3, 3], [4, 3], [3, 4], [4, 4]]);
-  F.linkStyle = nx + '×' + ny;
-  const cut = (n, len) => { const b = [0]; for (let k = 1; k < n; k++) b.push(Math.round(len * k / n) + rng.range(-1, 1)); b.push(len); return b; };
-  const bx = cut(nx, W), by = cut(ny, H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) T.solid(x, y);
   const open = (x, y) => { F.cell(x, y).solid = false; };
   const link = (x0, y0, x1, y1) => { const d = [0, 1, 2, 3].find(dd => x0 + DX[dd] === x1 && y0 + DY[dd] === y1); F.setWall(x0, y0, d, OPEN); };
-  const nodeP = nx * ny >= 12 ? 0.25 : 0.15;   // 部屋を置かない区画の割合
-  // 区画ごとの中身：部屋（rect）か合流点（node）
-  const cells = [];
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const R = { x: bx[i], y: by[j], w: bx[i + 1] - bx[i], h: by[j + 1] - by[j] };
-    const upHere = up.x >= R.x && up.x < R.x + R.w && up.y >= R.y && up.y < R.y + R.h;
-    // 部屋は区画の内側に、四方1区画ずつ空けて置く（区画の境目に沿って通路が通れるように）
-    const maxW = Math.min(5, R.w - 2), maxH = Math.min(5, R.h - 2);
-    let room = null;
-    if (maxW >= 2 && maxH >= 2 && (upHere || !rng.chance(nodeP))) {
-      for (let t = 0; t < 30 && !room; t++) {
-        let w = rng.range(2, maxW), h = rng.range(2, maxH);
-        if (w * h > 16) { w = Math.min(w, 4); h = Math.min(h, 4); }
-        const r = { x: R.x + 1 + rng.int(R.w - 1 - w), y: R.y + 1 + rng.int(R.h - 1 - h), w, h };
-        if (upHere && !(up.x >= r.x && up.x < r.x + r.w && up.y >= r.y && up.y < r.y + r.h)) continue;
-        room = r;
-      }
-    }
-    if (room) {
-      for (let yy = room.y; yy < room.y + room.h; yy++) for (let xx = room.x; xx < room.x + room.w; xx++) open(xx, yy);
-      const ri = T.addRoom(room);
-      for (let yy = room.y; yy < room.y + room.h; yy++) for (let xx = room.x; xx < room.x + room.w; xx++) {
-        if (xx < room.x + room.w - 1) F.setWall(xx, yy, 1, OPEN);
-        if (yy < room.y + room.h - 1) F.setWall(xx, yy, 2, OPEN);
-      }
-      cells.push({ i, j, R, room, ri });
-    } else {
-      // 合流点：区画の内側の1区画（上り階段があればそこ）
-      const p = upHere ? { x: up.x, y: up.y } : { x: R.x + 1 + rng.int(Math.max(1, R.w - 2)), y: R.y + 1 + rng.int(Math.max(1, R.h - 2)) };
-      open(p.x, p.y);
-      cells.push({ i, j, R, node: p });
-    }
-  }
-  if (rooms.length < 6) return null;
-  const at = (i, j) => cells[j * nx + i];
-  // 区画の出口：部屋なら向かう側の壁の外の1区画（扉をつける）、合流点ならその区画
-  const exitOf = (c, d) => {
-    if (c.node) return { x: c.node.x, y: c.node.y, door: null };
-    const r = c.room;
-    if (d === 1) { const y = r.y + rng.int(r.h); return { x: r.x + r.w, y, door: [r.x + r.w - 1, y, 1] }; }
-    if (d === 3) { const y = r.y + rng.int(r.h); return { x: r.x - 1, y, door: [r.x, y, 3] }; }
-    if (d === 2) { const x = r.x + rng.int(r.w); return { x, y: r.y + r.h, door: [x, r.y + r.h - 1, 2] }; }
-    const x = r.x + rng.int(r.w); return { x, y: r.y - 1, door: [x, r.y, 0] };
+  // 部屋を散らして置く。部屋どうしは最低1区画空ける（あいだに通路が通れるように）
+  const want = rng.range(12, 16);
+  const fits = (r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H &&
+    rooms.every(o => r.x > o.x + o.w || o.x > r.x + r.w || r.y > o.y + o.h || o.y > r.y + r.h);
+  const size = () => {
+    let w = rng.range(2, 4), h = rng.range(2, 4);
+    if (rng.chance(0.15)) { if (rng.chance(0.5)) w = 5; else h = 5; if (w * h > 15) { w = Math.min(w, 3); h = Math.min(h, 3); w === 3 && h === 3 && (rng.chance(0.5) ? w = 5 : h = 5); } }
+    return [w, h];
   };
+  const place = (r) => {
+    T.addRoom(r);
+    for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) {
+      open(xx, yy);
+      if (xx < r.x + r.w - 1) F.setWall(xx, yy, 1, OPEN);
+      if (yy < r.y + r.h - 1) F.setWall(xx, yy, 2, OPEN);
+    }
+  };
+  // 上り階段は部屋の中に
+  for (let t = 0; t < 50 && !rooms.length; t++) {
+    const [w, h] = size();
+    const r = { x: up.x - rng.int(w), y: up.y - rng.int(h), w, h };
+    if (fits(r)) place(r);
+  }
+  if (!rooms.length) return null;
+  // 置ける候補をいくつか作り、いちばん周りの部屋から離れたものを選ぶ（階じゅうにむらなく散らす）
+  const nearGap = (r) => Math.min(...rooms.map(o => Math.max(0, r.x - (o.x + o.w), o.x - (r.x + r.w)) + Math.max(0, r.y - (o.y + o.h), o.y - (r.y + r.h))));
+  for (let t = 0; t < 40 && rooms.length < want; t++) {
+    let best = null, bg = -1;
+    for (let k = 0; k < 60; k++) {
+      const [w, h] = size();
+      const r = { x: rng.int(W - w + 1), y: rng.int(H - h + 1), w, h };
+      if (!fits(r)) continue;
+      const g = Math.min(nearGap(r), 3) + rng.next();
+      if (g > bg) { best = r; bg = g; }
+    }
+    if (best) place(best);
+  }
+  if (rooms.length < 9) return null;
+  F.linkStyle = '部屋' + rooms.length;
+  // 部屋どうしの距離（壁と壁のあいだの区画数）
+  const gap = (a, b) => Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)) + Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h));
   const corr = new Uint8Array(W * H);
-  const carvePath = (pts) => {
-    for (const p of pts) { if (F.cell(p.x, p.y).room >= 0) return false; }
-    for (let k = 0; k < pts.length; k++) {
-      open(pts[k].x, pts[k].y); corr[idx(pts[k].x, pts[k].y)] = 1;
-      if (k) link(pts[k - 1].x, pts[k - 1].y, pts[k].x, pts[k].y);
+  // 部屋 r の d 側の壁の外の1区画（扉の位置）
+  const exitsOf = (r, d) => {
+    const out = [];
+    if (d === 0 || d === 2) for (let x = r.x; x < r.x + r.w; x++) out.push({ x, y: d === 0 ? r.y - 1 : r.y + r.h, door: [x, d === 0 ? r.y : r.y + r.h - 1, d] });
+    else for (let y = r.y; y < r.y + r.h; y++) out.push({ x: d === 3 ? r.x - 1 : r.x + r.w, y, door: [d === 3 ? r.x : r.x + r.w - 1, y, d] });
+    return out.filter(e => F.inside(e.x, e.y) && F.cell(e.x, e.y).room < 0);
+  };
+  const seg = (pts, x1, y1) => {
+    let { x, y } = pts[pts.length - 1];
+    while (x !== x1 || y !== y1) { if (x !== x1) x += Math.sign(x1 - x); else y += Math.sign(y1 - y); pts.push({ x, y }); }
+  };
+  // 2つの出口のあいだの通路の候補（L字か、途中で2回折れるZ字）
+  const routes = (ea, eb) => {
+    const out = [];
+    const mk = (via) => { const pts = [{ x: ea.x, y: ea.y }]; for (const v of via) seg(pts, v[0], v[1]); seg(pts, eb.x, eb.y); return pts; };
+    out.push(mk([[eb.x, ea.y]]), mk([[ea.x, eb.y]]));
+    const [x0, x1] = [Math.min(ea.x, eb.x), Math.max(ea.x, eb.x)], [y0, y1] = [Math.min(ea.y, eb.y), Math.max(ea.y, eb.y)];
+    const mx = rng.range(x0, x1), my = rng.range(y0, y1);
+    out.push(mk([[mx, ea.y], [mx, eb.y]]), mk([[ea.x, my], [eb.x, my]]));
+    return out.filter(p => p.every(q => F.cell(q.x, q.y).room < 0));
+  };
+  const connect = (a, b) => {
+    const ra = rooms[a], rb = rooms[b];
+    // 相手の部屋の方を向いた壁から出る
+    const sides = (r, o) => {
+      const s = [];
+      if (o.y + o.h <= r.y) s.push(0); if (o.x >= r.x + r.w) s.push(1);
+      if (o.y >= r.y + r.h) s.push(2); if (o.x + o.w <= r.x) s.push(3);
+      return s;
+    };
+    let best = null;
+    for (let t = 0; t < 12; t++) {
+      const da = rng.pick(sides(ra, rb)), db = rng.pick(sides(rb, ra));
+      const ea = rng.pick(exitsOf(ra, da)), eb = rng.pick(exitsOf(rb, db));
+      if (!ea || !eb) continue;
+      for (const p of routes(ea, eb)) if (!best || p.length < best.p.length) best = { p, ea, eb };
+    }
+    if (!best) return false;
+    const { p, ea, eb } = best;
+    for (let k = 0; k < p.length; k++) { open(p[k].x, p[k].y); corr[idx(p[k].x, p[k].y)] = 1; if (k) link(p[k - 1].x, p[k - 1].y, p[k].x, p[k].y); }
+    for (const e of [ea, eb]) {
+      const [x, y, d] = e.door;
+      // すでに扉がある壁ならそのまま
+      F.setWall(x, y, d, rng.chance(0.2) ? OPEN : DOOR);
     }
     return true;
   };
-  // a（左か上）と b（右か下）を結ぶ。途中の、区画の境目あたりで1回折れる
-  const connect = (a, b, horiz) => {
-    const ea = exitOf(a, horiz ? 1 : 2), eb = exitOf(b, horiz ? 3 : 0);
-    const pts = [];
-    if (horiz) {
-      const lo = Math.min(ea.x, eb.x), hi = Math.max(ea.x, eb.x);
-      const mx = rng.range(Math.max(lo, b.R.x - 1), Math.min(hi, b.R.x));
-      for (let x = ea.x; x !== mx; x += Math.sign(mx - ea.x)) pts.push({ x, y: ea.y });
-      for (let y = ea.y; y !== eb.y; y += Math.sign(eb.y - ea.y)) pts.push({ x: mx, y });
-      for (let x = mx; ; x += Math.sign(eb.x - mx)) { pts.push({ x, y: eb.y }); if (x === eb.x) break; }
-    } else {
-      const lo = Math.min(ea.y, eb.y), hi = Math.max(ea.y, eb.y);
-      const my = rng.range(Math.max(lo, b.R.y - 1), Math.min(hi, b.R.y));
-      for (let y = ea.y; y !== my; y += Math.sign(my - ea.y)) pts.push({ x: ea.x, y });
-      for (let x = ea.x; x !== eb.x; x += Math.sign(eb.x - ea.x)) pts.push({ x, y: my });
-      for (let y = my; ; y += Math.sign(eb.y - my)) { pts.push({ x: eb.x, y }); if (y === eb.y) break; }
-    }
-    // 同じ区画が続いたら1つにまとめる
-    const path = pts.filter((p, k) => !k || p.x !== pts[k - 1].x || p.y !== pts[k - 1].y);
-    if (!carvePath(path)) return false;
-    for (const e of [ea, eb]) if (e.door) F.setWall(e.door[0], e.door[1], e.door[2], rng.chance(0.2) ? OPEN : DOOR);
-    return true;
-  };
-  // 区画どうしの辺：全体がつながる木（ランダム）＋輪を少し
-  const edges = [];
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    if (i + 1 < nx) edges.push([i, j, i + 1, j, true]);
-    if (j + 1 < ny) edges.push([i, j, i, j + 1, false]);
-  }
-  rng.shuffle(edges);
-  const par = cells.map((_, k) => k);
+  // 近い部屋どうしの辺（各部屋から近い順に3つ）
+  const cand = new Map();
+  rooms.forEach((r, a) => {
+    const near = rooms.map((o, b) => [b, gap(r, o)]).filter(([b]) => b !== a).sort((p, q) => p[1] - q[1]).slice(0, 3);
+    for (const [b, g] of near) { const k = Math.min(a, b) * 64 + Math.max(a, b); if (!cand.has(k)) cand.set(k, [Math.min(a, b), Math.max(a, b), g + rng.next() * 2]); }
+  });
+  const edges = [...cand.values()].sort((p, q) => p[2] - q[2]);
+  const par = rooms.map((_, k) => k);
   const find = (k) => par[k] === k ? k : (par[k] = find(par[k]));
   const unused = [];
-  for (const e of edges) {
-    const ka = e[1] * nx + e[0], kb = e[3] * nx + e[2];
-    if (find(ka) === find(kb)) { unused.push(e); continue; }
-    if (!connect(at(e[0], e[1]), at(e[2], e[3]), e[4])) return null;
-    par[find(ka)] = find(kb);
+  for (const [a, b] of edges) {
+    if (find(a) === find(b)) { unused.push([a, b]); continue; }
+    if (connect(a, b)) par[find(a)] = find(b);
   }
-  let loops = rng.range(1, nx * ny >= 12 ? 4 : 3);
-  for (const e of unused) { if (loops <= 0) break; if (connect(at(e[0], e[1]), at(e[2], e[3]), e[4])) loops--; }
+  // 候補だけでつながらなければ、離れた組も試す
+  for (let a = 0; a < rooms.length; a++) for (let b = 0; b < rooms.length; b++) {
+    if (find(a) !== find(b) && connect(a, b)) par[find(a)] = find(b);
+  }
+  if (rooms.some((_, k) => find(k) !== find(0))) return null;
+  let loops = rng.range(2, 4);
+  for (const [a, b] of rng.shuffle(unused)) { if (loops <= 0) break; if (connect(a, b)) loops--; }
   // 行き止まりの枝道：通路の途中から岩盤へまっすぐ2〜3区画
   let stubs = rng.range(0, 2);
-  const cc = rng.shuffle(F.openCells().filter(p => corr[idx(p.x, p.y)]));
-  for (const p of cc) {
+  for (const p of rng.shuffle(F.openCells().filter(q => corr[idx(q.x, q.y)]))) {
     if (stubs <= 0) break;
     const d = rng.int(4), len = rng.range(2, 3);
     const pts = [];
@@ -1078,12 +1088,12 @@ function genLinked(rng, floor, up, needShortcut) {
     for (let k = 0; k < len; k++) {
       x += DX[d]; y += DY[d];
       if (!F.inside(x, y) || !F.cell(x, y).solid) { ok = false; break; }
-      // 部屋や別の通路と隣り合わない
       if ([0, 1, 2, 3].some(e => e !== (d + 2) % 4 && F.inside(x + DX[e], y + DY[e]) && !F.cell(x + DX[e], y + DY[e]).solid)) { ok = false; break; }
       pts.push({ x, y });
     }
     if (!ok) continue;
-    carvePath([p, ...pts]);
+    let prev = p;
+    for (const q of pts) { open(q.x, q.y); corr[idx(q.x, q.y)] = 1; link(prev.x, prev.y, q.x, q.y); prev = q; }
     stubs--;
   }
   return finishOpen(F, rng, floor, up, rooms, new Set(), [0, 0], needShortcut);
