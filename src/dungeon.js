@@ -12,7 +12,7 @@ export const ONEWAY_POS = 4, ONEWAY_NEG = 5;
 export const isOneWay = (w) => w === ONEWAY_POS || w === ONEWAY_NEG;
 // 壁の値 w を、向き d に進むとき通れるか
 export const wallPassable = (w, d) => w === OPEN || w === DOOR || (w === ONEWAY_POS && (d === 1 || d === 2)) || (w === ONEWAY_NEG && (d === 0 || d === 3));
-export const MAP_VERSION = 23;   // 迷宮全体に関わる作りを変えたときだけ上げる（読み込むと全階の地図の記録などを消す）
+export const MAP_VERSION = 24;   // 迷宮全体に関わる作りを変えたときだけ上げる（読み込むと全階の地図の記録などを消す）
 // テーマごとの作り方の版：あるテーマの作り方だけを変えたときは、MAP_VERSION ではなくこちらを上げる。
 // 読み込むときは、版の変わったテーマの最初の階から下だけ地図の記録などを消す
 // （上り階段は1つ上の階の下り階段とつながっているので、変わった階より下の階もすべて変わる）
@@ -1252,31 +1252,73 @@ function genLinked(rng, floor, up, needShortcut) {
   return finishOpen(F, rng, floor, up, rooms, new Set(), [0, 0], needShortcut);
 }
 
-// J：洞窟。でこぼこの岩盤のあいだを、広くなったり狭くなったりする洞穴が続く。ところどころに小部屋
+// J：洞窟。いびつな溜まりを曲がりくねった洞穴で結び、洞穴は途中で分かれたり行き止まりの枝をのばしたりする。
+// 岩盤の奥（洞穴から離れた所）には小部屋や枝道を掘り、使われない岩盤を減らす。ところどころに小部屋
 function genCave(rng, floor, up, needShortcut) {
   const T = blankFloor(floor, 'J');
   const { F } = T;
   const idx = (x, y) => y * W + x;
-  // セル・オートマトンで岩盤の形を作る
-  let rock = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) rock[idx(x, y)] = rng.chance(0.5) ? 1 : 0;
-  for (let it = 0; it < 4; it++) {
-    const nr = new Uint8Array(W * H);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      let n = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const xx = x + dx, yy = y + dy;
-        n += (xx < 0 || yy < 0 || xx >= W || yy >= H) ? 1 : rock[idx(xx, yy)];
-      }
-      // 最初の2回は、ひらけすぎた場所にも岩を生やす（洞穴が細く曲がりくねるように）
-      let n2 = 0;
-      if (it < 2) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-        const xx = x + dx, yy = y + dy;
-        n2 += (xx < 0 || yy < 0 || xx >= W || yy >= H) ? 1 : rock[idx(xx, yy)];
-      }
-      nr[idx(x, y)] = n >= 5 || (it < 2 && n2 <= 2) ? 1 : 0;
+  // 洞穴：いくつかの「溜まり」（いびつな小さい空洞）を、曲がりくねった細い洞穴で結ぶ。
+  // ところどころで洞穴が分かれ、行き止まりの枝も伸びる（大広間にしない）
+  const rock = new Uint8Array(W * H).fill(1);
+  const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+  const dig = (x, y) => { if (inside(x, y)) rock[idx(x, y)] = 0; };
+  // 溜まりの位置：階じゅうに散らす（上り階段も1つ）
+  const nodes = [{ x: up.x, y: up.y }];
+  const nNodes = rng.range(9, 12);
+  for (let t = 0; t < 400 && nodes.length < nNodes; t++) {
+    let best = null, bd = -1;
+    for (let k = 0; k < 12; k++) {
+      const p = { x: rng.range(1, W - 2), y: rng.range(1, H - 2) };
+      const dmin = Math.min(...nodes.map(n => Math.abs(n.x - p.x) + Math.abs(n.y - p.y)));
+      if (dmin > bd) { bd = dmin; best = p; }
     }
-    rock = nr;
+    if (bd >= 4) nodes.push(best);
+  }
+  // 溜まり：中心のまわりを、いびつに掘る（2〜7区画くらい）
+  for (const n of nodes) {
+    dig(n.x, n.y);
+    const r = rng.chance(0.55) ? 2 : 1;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const dd = Math.abs(dx) + Math.abs(dy);
+      if (dd && rng.chance(dd === 1 ? 0.6 : dd === 2 ? 0.3 : 0.12)) dig(n.x + dx, n.y + dy);
+    }
+  }
+  // 曲がりくねった洞穴：a から b へ、向かう向きを主にしつつ、ときどき横へそれる
+  const worm = (x, y, tx, ty, maxLen = 80) => {
+    let px = -1;
+    for (let k = 0; k < maxLen && (x !== tx || y !== ty); k++) {
+      const toward = [];
+      if (tx > x) toward.push(1); if (tx < x) toward.push(3); if (ty > y) toward.push(2); if (ty < y) toward.push(0);
+      let d = rng.chance(0.65) ? rng.pick(toward) : rng.int(4);
+      if (d === px && rng.chance(0.3)) d = rng.pick(toward);
+      const nx = x + DX[d], ny = y + DY[d];
+      if (!inside(nx, ny)) continue;
+      x = nx; y = ny; dig(x, y); px = (d + 2) % 4;
+      if (rng.chance(0.2)) { const e = rng.int(4); dig(x + DX[e], y + DY[e]); }   // ときどき幅2に
+    }
+  };
+  // 近い溜まりどうしを結ぶ（全体がつながる木＋輪を少し）
+  const par = nodes.map((_, i) => i);
+  const find = (i) => par[i] === i ? i : (par[i] = find(par[i]));
+  const pairs = [];
+  for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) pairs.push([i, j, Math.abs(nodes[i].x - nodes[j].x) + Math.abs(nodes[i].y - nodes[j].y) + rng.next() * 3]);
+  pairs.sort((p, q) => p[2] - q[2]);
+  const spare = [];
+  for (const [i, j] of pairs) {
+    if (find(i) === find(j)) { spare.push([i, j]); continue; }
+    par[find(i)] = find(j);
+    worm(nodes[i].x, nodes[i].y, nodes[j].x, nodes[j].y);
+  }
+  for (const [i, j] of spare.slice(0, rng.range(1, 3))) worm(nodes[i].x, nodes[i].y, nodes[j].x, nodes[j].y);
+  // 行き止まりの枝：洞穴の途中から、岩盤へ短くのびる
+  const nBranch = rng.range(6, 9);
+  for (let b = 0; b < nBranch; b++) {
+    const cells = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!rock[idx(x, y)]) cells.push([x, y]);
+    const [sx, sy] = rng.pick(cells);
+    const len = rng.range(3, 7);
+    worm(sx, sy, Math.max(0, Math.min(W - 1, sx + rng.range(-len, len))), Math.max(0, Math.min(H - 1, sy + rng.range(-len, len))), len + 2);
   }
   rock[idx(up.x, up.y)] = 0;
   // 小部屋：岩盤の中に掘る（洞穴とは扉でつながる）
@@ -1291,6 +1333,49 @@ function genCave(rng, floor, up, needShortcut) {
     if (rk < r.w * r.h * 0.6) continue;              // 岩盤の多いところに掘る
     for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) rock[idx(xx, yy)] = 0;
     T.addRoom(r);
+  }
+  // 空白地帯を減らす：まわり5×5がすべて岩盤の区画（洞穴から2区画以上離れた岩盤の奥）があれば、
+  // （なくなっても洞穴が6割に満たなければ、まわり3×3がすべて岩盤の区画も）
+  // そこに小部屋を掘るか、いちばん近い洞穴から曲がりくねった枝道を掘り込む
+  const deepCells = () => {
+    const out = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let all = true;
+      for (let dy = -R; dy <= R && all; dy++) for (let dx = -R; dx <= R; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx >= 0 && yy >= 0 && xx < W && yy < H && !rock[idx(xx, yy)]) { all = false; break; }
+      }
+      if (all) out.push([x, y]);
+    }
+    return out;
+  };
+  let R = 2;
+  const openRatio = () => { let n = 0; for (let k = 0; k < W * H; k++) n += rock[k] ? 0 : 1; return n / (W * H); };
+  for (let guard = 0; guard < 24; guard++) {
+    let deep = deepCells();
+    // 奥まった岩がなくなっても洞穴が少なければ、3×3の岩の塊にも枝を掘り込む
+    if (!deep.length && R === 2 && openRatio() < 0.6) { R = 1; deep = deepCells(); }
+    if (!deep.length || (R === 1 && openRatio() >= 0.6)) break;
+    const [cx, cy] = rng.pick(deep);
+    let dug = false;
+    if (T.rooms.length < want + 3 && rng.chance(0.6)) {
+      const w = rng.range(2, 3), h = rng.range(2, 3);
+      const r = { x: Math.max(0, Math.min(W - w, cx - (w >> 1))), y: Math.max(0, Math.min(H - h, cy - (h >> 1))), w, h };
+      if (!T.inRect(r, up.x, up.y) && !T.rooms.some(o => r.x < o.x + o.w + 1 && o.x < r.x + r.w + 1 && r.y < o.y + o.h + 1 && o.y < r.y + r.h + 1)) {
+        for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) rock[idx(xx, yy)] = 0;
+        T.addRoom(r); dug = true;
+      }
+    }
+    if (!dug) {
+      // 枝道：深いところから、いちばん近い洞穴（部屋でない）へ、ときどき曲がりながら掘る
+      let best = null;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!rock[idx(x, y)] && F.cell(x, y).room < 0) {
+        const dd = Math.abs(x - cx) + Math.abs(y - cy);
+        if (!best || dd < best.dd) best = { x, y, dd };
+      }
+      if (!best) break;
+      worm(cx, cy, best.x, best.y);
+    }
   }
   // 洞穴のまとまりのうち、上り階段とつながっていないものは、岩盤を掘ってつなぐ
   const label = () => {
@@ -1332,7 +1417,7 @@ function genCave(rng, floor, up, needShortcut) {
   // 岩盤は四方を壁で閉じる。洞穴と部屋の境目は壁（扉はあとで付く）
   let open = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (rock[idx(x, y)]) T.solid(x, y); else open++;
-  if (open < W * H * 0.4 || open > W * H * 0.62) return null;
+  if (open < W * H * 0.5 || open > W * H * 0.68) return null;
   return finishOpen(F, rng, floor, up, T.rooms, new Set(), [1, 2], needShortcut);
 }
 
@@ -1506,6 +1591,7 @@ function tryGenerateOpen(rng, floor, up, theme, needShortcut) {
 // 前提：部屋は F.cell().room に番号、部屋の周りは壁。通路は room < 0 で、通路どうしは OPEN か WALL。
 // 岩盤（通れない区画）は cell.solid = true で四方が壁。sealedFront の部屋には外からの扉を付けない
 function finishOpen(F, rng, floor, up, rooms, sealedFront, extraRange, needShortcut) {
+  sealedFront = reshapeRooms(F, rng, rooms, up, sealedFront);
   const idx = (x, y) => y * W + x;
   const roomOf = (x, y) => F.cell(x, y).room;
   const isCorr = (x, y) => F.inside(x, y) && roomOf(x, y) < 0 && !F.cell(x, y).solid;
@@ -1776,7 +1862,7 @@ function decorate(F, rng, floor, up, rooms, order, startRoom) {
   const lairCount = Math.min(5, Math.max(3, Math.round((rooms.length - 1) / 3)));
   const lairRooms = order
     ? new Set(order.slice(1, -1))   // 順路の迷宮：途中の部屋はすべて玄室（ボスの部屋は除く）
-    : new Set(rng.shuffle(rooms.map((_, i) => i).filter(i => i !== startRoom)).slice(0, lairCount));
+    : new Set([...rng.shuffle([...(F.oddRooms || [])].filter(i => i !== startRoom)), ...rng.shuffle(rooms.map((_, i) => i).filter(i => i !== startRoom && !(F.oddRooms || new Set()).has(i)))].slice(0, lairCount));
   const doorCount = (x, y) => [0, 1, 2, 3].filter(d => {
     const w = F.wall(x, y, d);
     return w === DOOR || w === SEAL || (w === OPEN && F.inside(x + DX[d], y + DY[d]) && F.cell(x + DX[d], y + DY[d]).room !== F.cell(x, y).room);
@@ -1933,4 +2019,141 @@ export function findPath(F, known, sx, sy, goal, avoid = null, startDir = -1) {
     }
   }
   return null;
+}
+
+// いびつな部屋：四角い部屋のいくつかの輪郭を、となりの部屋との合体・かじり取り・出っ張りでいびつな形にする。
+// かじり取った跡や出っ張りは、ときどき独立した小部屋にする。
+// 玄室はこの部屋から優先して選ぶ（decorate）。上り階段の部屋と、集まりの奥の部屋（sealedFront）とその合体相手は変えない。
+// 扉のある区画は欠かない。部屋の中はつながったまま。戻り値は部屋の番号を詰め直したあとの sealedFront
+function reshapeRooms(F, rng, rooms, up, sealedFront) {
+  const idx = (x, y) => y * W + x;
+  const cellsOf = (i) => { const r = rooms[i], out = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (F.inside(x, y) && F.cell(x, y).room === i) out.push([x, y]); return out; };
+  const refit = (i) => {
+    const cs = cellsOf2(i);
+    const xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
+    Object.assign(rooms[i], { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1, area: cs.length });
+  };
+  // 合体のあとは外接の四角が変わるので、地図全体から探す
+  const cellsOf2 = (i) => { const out = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (F.cell(x, y).room === i) out.push([x, y]); return out; };
+  const startRoom = F.cell(up.x, up.y).room;
+  const dead = new Set();
+  // 部屋の中がつながっているか（壁を通らずに）
+  const connected = (i, without = -1) => {
+    const cs = cellsOf2(i).filter(([x, y]) => idx(x, y) !== without);
+    if (!cs.length) return false;
+    const seen = new Set([idx(...cs[0])]), st = [cs[0]];
+    while (st.length) {
+      const [x, y] = st.pop();
+      for (let d = 0; d < 4; d++) {
+        const nx = x + DX[d], ny = y + DY[d];
+        if (!F.inside(nx, ny) || F.cell(nx, ny).room !== i || idx(nx, ny) === without || seen.has(idx(nx, ny)) || F.wall(x, y, d) === WALL) continue;
+        seen.add(idx(nx, ny)); st.push([nx, ny]);
+      }
+    }
+    return seen.size === cs.length;
+  };
+  // 部屋の外へ通じている（扉・通り道のある）区画
+  const hasExit = (x, y, i) => [0, 1, 2, 3].some(d => { const nx = x + DX[d], ny = y + DY[d]; return F.inside(nx, ny) && F.cell(nx, ny).room !== i && F.wall(x, y, d) !== WALL; });
+  // かじり取った跡・出っ張りを、独立した小部屋にする（扉は finishOpen が付ける）
+  const nook = (blk) => {
+    const xs = blk.map(c => c[0]), ys = blk.map(c => c[1]);
+    const id = rooms.length;
+    rooms.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1, area: blk.length, nook: true });
+    for (const [bx, by] of blk) { F.cell(bx, by).solid = false; F.cell(bx, by).room = id; }
+    for (const [bx, by] of blk) for (let e = 0; e < 4; e++) {
+      const nx = bx + DX[e], ny = by + DY[e];
+      if (F.inside(nx, ny)) F.setWall(bx, by, e, F.cell(nx, ny).room === id ? OPEN : WALL);
+    }
+  };
+  const want = Math.min(6, Math.max(3, Math.round(rooms.length / 4)));
+  const order = rng.shuffle(rooms.map((_, i) => i).filter(i => i !== startRoom && !sealedFront.has(i)));
+  const odd = [];
+  for (const i of order) {
+    if (odd.length >= want) break;
+    if (dead.has(i)) continue;
+    let changed = false;
+    // 1. 合体：となりの部屋と1つになる（L字・T字・凸字など）。小さい部屋ほど合体しやすい
+    for (let m = 0; m < 2; m++) if (rng.chance(m ? 0.4 : ((rooms[i].area ?? rooms[i].w * rooms[i].h) <= 6 ? 0.9 : 0.6))) {
+      const nb = new Set();
+      for (const [x, y] of cellsOf2(i)) for (let d = 0; d < 4; d++) {
+        const nx = x + DX[d], ny = y + DY[d];
+        if (!F.inside(nx, ny)) continue;
+        const j = F.cell(nx, ny).room;
+        if (j >= 0 && j !== i && j !== startRoom && !dead.has(j) && !sealedFront.has(j) && !odd.includes(j)) nb.add(j);
+      }
+      const cand = [...nb].filter(j => (rooms[i].area ?? rooms[i].w * rooms[i].h) + (rooms[j].area ?? rooms[j].w * rooms[j].h) <= 24);
+      if (cand.length) {
+        const j = rng.pick(cand);
+        for (const [x, y] of cellsOf2(j)) F.cell(x, y).room = i;
+        for (const [x, y] of cellsOf2(i)) for (let d = 0; d < 4; d++) {
+          const nx = x + DX[d], ny = y + DY[d];
+          if (F.inside(nx, ny) && F.cell(nx, ny).room === i && F.wall(x, y, d) !== OPEN) F.setWall(x, y, d, OPEN);
+        }
+        dead.add(j); refit(i); changed = true;
+      }
+    }
+    // 2. 欠け：輪郭から四角くかじり取る（1×1〜2×2）。かじった区画は岩盤に
+    let bites = rng.range(changed ? 1 : 2, 3);
+    for (let t = 0; t < 40 && bites > 0; t++) {
+      const cs = cellsOf2(i);
+      if (cs.length <= 7) break;
+      const edge = [];
+      for (const [x, y] of cs) for (let d = 0; d < 4; d++) {
+        const nx = x + DX[d], ny = y + DY[d];
+        if (!F.inside(nx, ny) || F.cell(nx, ny).room !== i) edge.push([x, y, d]);
+      }
+      const [x, y, d] = rng.pick(edge);
+      const along = rng.chance(0.5) ? 1 : 2, deep = rng.chance(0.35) ? 2 : 1;
+      const sd = rng.pick([(d + 1) % 4, (d + 3) % 4]), inD = (d + 2) % 4;
+      const blk = [];
+      for (let a2 = 0; a2 < along; a2++) for (let b2 = 0; b2 < deep; b2++) blk.push([x + DX[sd] * a2 + DX[inD] * b2, y + DY[sd] * a2 + DY[inD] * b2]);
+      if (blk.length >= cs.length - 5) continue;
+      if (!blk.every(([bx, by]) => F.inside(bx, by) && F.cell(bx, by).room === i && !F.cell(bx, by).type && !hasExit(bx, by, i))) continue;
+      const save = blk.map(([bx, by]) => F.cell(bx, by).room);
+      for (const [bx, by] of blk) F.cell(bx, by).room = -2;
+      const ok = connected(i);
+      blk.forEach(([bx, by], k) => { F.cell(bx, by).room = save[k]; });
+      if (!ok) continue;
+      // 残った部屋の外接の四角の中で、かじった跡が部屋の外とつながっていること（穴にしない）
+      if (blk.length >= 2 && rng.chance(0.5)) nook(blk);   // 2区画以上なら、ときどき小部屋に
+      else for (const [bx, by] of blk) { F.cell(bx, by).room = -1; F.cell(bx, by).solid = true; for (let e = 0; e < 4; e++) if (F.inside(bx + DX[e], by + DY[e])) F.setWall(bx, by, e, WALL); }
+      bites--; changed = true;
+    }
+    // 3. 出っ張り：となりの岩盤へ1〜3区画はみ出す（部屋の輪郭に突起を作る）
+    let bumps = rng.range(0, 2);
+    for (let t = 0; t < 40 && bumps > 0; t++) {
+      const cs = cellsOf2(i);
+      const [x, y] = rng.pick(cs), d = rng.int(4);
+      const len = rng.range(1, 3), sd = rng.pick([(d + 1) % 4, (d + 3) % 4]);
+      const blk = [];
+      for (let a2 = 0; a2 < len; a2++) blk.push([x + DX[d] + DX[sd] * a2, y + DY[d] + DY[sd] * a2]);
+      // はみ出す先はすべて岩盤で、元の部屋の区画と接している
+      if (!blk.every(([bx, by], k) => F.inside(bx, by) && F.cell(bx, by).solid && F.inside(bx - DX[d], by - DY[d]) && F.cell(bx - DX[d], by - DY[d]).room === i)) continue;
+      // ときどき、出っ張りを部屋の一部にせず、奥行き1〜2の小部屋にする
+      if (rng.chance(0.5)) {
+        const two = blk.map(([bx, by]) => [bx + DX[d], by + DY[d]]);
+        if (rng.chance(0.5) && two.every(([bx, by]) => F.inside(bx, by) && F.cell(bx, by).solid)) blk.push(...two);
+        if (blk.length >= 2) { nook(blk); bumps--; changed = true; continue; }
+      }
+      for (const [bx, by] of blk) {
+        F.cell(bx, by).solid = false; F.cell(bx, by).room = i;
+      }
+      for (const [bx, by] of blk) for (let e = 0; e < 4; e++) {
+        const nx = bx + DX[e], ny = by + DY[e];
+        if (!F.inside(nx, ny)) continue;
+        F.setWall(bx, by, e, F.cell(nx, ny).room === i ? OPEN : WALL);
+      }
+      bumps--; changed = true;
+    }
+    refit(i);
+    if (changed) odd.push(i);
+  }
+  // 合体で消えた部屋を詰める
+  const remap = new Map();
+  const kept = [];
+  rooms.forEach((r, i) => { if (!dead.has(i)) { remap.set(i, kept.length); kept.push(r); } });
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = F.cell(x, y); if (c.room >= 0) c.room = remap.get(c.room); }
+  rooms.length = 0; rooms.push(...kept);
+  F.oddRooms = new Set(odd.filter(i => !dead.has(i)).map(i => remap.get(i)));
+  return new Set([...sealedFront].filter(i => remap.has(i)).map(i => remap.get(i)));
 }
