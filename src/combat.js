@@ -215,7 +215,10 @@ function* partyAction(game, B, c, act) {
         }
       }
       if (hits === 0) game.log(`${c.name}は${g.mon.name}に斬りかかったが、外れた。`, '', FX(P(c)));
-      else if (!killed) game.log(`${c.name}は${g.mon.name}に${hits}回命中、${dmg}のダメージ。${halfNote(B, g, 'phys')}`, '', FX(P(c), [[G(g), 'dmg']]));
+      else if (!killed) {
+        game.log(`${c.name}は${g.mon.name}に${hits}回命中、${dmg}のダメージ。`, '', FX(P(c), [[G(g), 'dmg']]));
+        const note = halfNote(B, g, 'phys'); if (note) game.log(note);
+      }
       if (tgt.hp <= 0) { onKill(game, B, g, tgt, c); }
       yield 1;
       return;
@@ -242,14 +245,14 @@ function* partyAction(game, B, c, act) {
   }
 }
 
-// ダメージ半減の特性：その戦闘でその群れに初めて半減したときだけ、ひとこと添える
+// ダメージ半減の特性：その戦闘でその魔物に初めて半減したときだけ、ダメージの行のあとに1行出す
 function halfNote(B, g, kind) {
   if (!(kind === 'phys' ? g.mon.flags.physHalf : g.mon.flags.spellHalf)) return '';
   const seen = B.halfSeen || (B.halfSeen = new Set());
   const key = kind + ':' + g.mon.id;
   if (seen.has(key)) return '';
   seen.add(key);
-  return kind === 'phys' ? '（刃が通りにくい！）' : '（呪文の力が弱まった！）';
+  return `${g.mon.name}は${kind === 'phys' ? '物理攻撃' : '呪文攻撃'}に耐性がある！`;
 }
 
 function onKill(game, B, g, u, killer) {
@@ -290,10 +293,11 @@ function* castSpell(game, B, c, sp, target) {
       for (const [g, r] of byGroup) {
         const name = g.mon.name;
         if (!r.ds.length) { game.log(`${name}には呪文が効かなかった。`); continue; }
-        let msg = `${name}${r.n > 1 ? r.n + '体' : ''}に${rangeStr(r.ds)}のダメージ。${halfNote(B, g, 'spell')}`;
+        let msg = `${name}${r.n > 1 ? r.n + '体' : ''}に${rangeStr(r.ds)}のダメージ。`;
         if (r.kills) msg += r.n > 1 ? `${r.kills}体を倒した。` : '倒した。';
         if (r.resisted) msg += `${r.resisted}体には効かなかった。`;
         game.log(msg, '', FX(null, [[G(g), 'dmg']]));
+        const note = halfNote(B, g, 'spell'); if (note) game.log(note);
       }
       yield 1; return;
     }
