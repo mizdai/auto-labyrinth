@@ -3,7 +3,7 @@ import { floorName } from './floorname.js';
 import { townNames } from './townname.js';
 import { R } from './rng.js';
 import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN_NAMES } from './data.js';
-import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee } from './items.js';
+import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee, RARE_WEIGHT } from './items.js';
 import {
   isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
   canCast, roleOf, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
@@ -1362,7 +1362,7 @@ export class Game {
 
   dropItem(floor) {
     const cands = Object.values(ITEMS).filter(it => (it.floor === 0 && floor <= 3 && it.price >= 20) || (it.floor > 0 && it.floor <= floor && it.floor >= floor - 4));
-    return R.weighted(cands, it => it.floor === 0 ? 1 : 1 + (it.floor >= floor - 1 ? 1 : 0) - (it.floor >= floor && it.price > 20000 ? 0.7 : 0));
+    return R.weighted(cands, it => (it.floor === 0 ? 1 : 1 + (it.floor >= floor - 1 ? 1 : 0) - (it.floor >= floor && it.price > 20000 ? 0.7 : 0)) * (it.rare ? RARE_WEIGHT : 1));
   }
 
   *wipe() {

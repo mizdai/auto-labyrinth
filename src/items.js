@@ -27,8 +27,8 @@ const RAW = [
   ['dragonspear', '竜殺しの槍',   '槍',       'weapon', 12000, 'FSL',     { dmg: '2d6+2', hit: 2, slay: 'dragon' }, 7],
   ['holymace',    '聖者の戦槌',     '鈍器',     'weapon', 15000, 'PBL',     { dmg: '2d6+3', hit: 3, slay: 'undead' }, 7],
   ['longsword3',  '王家の長剣',       '剣',       'weapon', 20000, 'FSL',     { dmg: '1d8+3', hit: 3 }, 7],
-  ['starsword',   '星銀の剣',     '剣',       'weapon', 60000, 'FSL',     { dmg: '2d8+4', hit: 5, extraAtk: 1 }, 9],
-  ['greatkatana', '鬼哭丸', '刀',       'weapon', 80000, 'SN',      { dmg: '3d10', hit: 6, crit: 0.1 }, 9],
+  ['starsword',   '星銀の剣',     '剣',       'weapon', 60000, 'FSL',     { rare: true, dmg: '2d8+4', hit: 5, extraAtk: 1 }, 9],
+  ['greatkatana', '鬼哭丸', '刀',       'weapon', 80000, 'SN',      { rare: true, dmg: '3d10', hit: 6, crit: 0.1 }, 9],
   // 鎧
   ['robe',        '長衣',         '衣',   'armor', 15,    ALL,       { ac: 1 }, 0],
   ['leather',     '革鎧',         '鎧',   'armor', 50,    'FPTBSLN', { ac: 2 }, 0],
@@ -44,14 +44,14 @@ const RAW = [
   ['chain2',      '白鋼の鎖帷子',     '鎧',   'armor', 4000,  'FPBSL',   { ac: 5 }, 5],
   ['plate2',      '古強者の鎧',     '鎧',   'armor', 15000, 'FSL',     { ac: 7 }, 6],
   ['shadowgarb',  '夜鴉の装束',     '衣',   'armor', 12000, 'TN',      { ac: 6 }, 7],
-  ['dragonmail',  '古竜の甲冑',     '鎧',   'armor', 70000, 'FSL',     { ac: 9 }, 9],
+  ['dragonmail',  '古竜の甲冑',     '鎧',   'armor', 70000, 'FSL',     { rare: true, ac: 9 }, 9],
   // 盾
   ['smallshield', '小盾',         '盾',   'shield', 20,    'FPTBSL', { ac: 1 }, 0],
   ['shoulder',    '肩当て',       '盾',   'shield', 1500,  'FTSLN', { ac: 2 }, 3],
   ['largeshield', '大盾',         '盾',   'shield', 40,    'FPSL',  { ac: 2 }, 0],
   ['shield1',     '鋼の大盾',       '盾',   'shield', 1500,  'FPSL',  { ac: 3 }, 3],
   ['shield2',     '獅子紋の盾',       '盾',   'shield', 8000,  'FPSL',  { ac: 4 }, 6],
-  ['wardshield',  '聖堂騎士の盾',     '盾',   'shield', 40000, 'FPL',   { ac: 5 }, 9],
+  ['wardshield',  '聖堂騎士の盾',     '盾',   'shield', 40000, 'FPL',   { rare: true, ac: 5 }, 9],
   // 兜
   ['helm',        '兜',         '兜',   'helm', 100,   'FPSL', { ac: 1 }, 0],
   ['helm1',       '鋼の兜',       '兜',   'helm', 3000,  'FPSL', { ac: 2 }, 4],
@@ -83,6 +83,11 @@ for (const [id, name, unknown, type, price, classes, props, floor] of RAW) {
   ITEMS[id] = it;
 }
 export const SHOP_BASE = RAW.filter(r => r[7] === 0).map(r => r[0]);
+
+// 最上位品（rare）：出現しにくく、画面では名前を金色で表示する
+// 名前はメンテ画面で上書きされることがあるので、その都度いまの名前を返す
+export const rareNames = () => Object.values(ITEMS).filter(it => it.rare).map(it => it.name);
+export const RARE_WEIGHT = 0.2;   // 宝箱から出るときの重みの倍率
 
 export function itemName(entry) {
   const it = ITEMS[entry.id];

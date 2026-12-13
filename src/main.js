@@ -6,7 +6,7 @@ import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, prelo
 import { MONSTERS } from './monsters.js';
 import { loadNameOverrides } from './names.js';
 import { CLASSES, RACES, ALIGN_NAMES, STAT_NAMES, STATS, STATUS_NAMES } from './data.js';
-import { ITEMS, SLOTS, SLOT_NAMES, itemName, BAG_MAX } from './items.js';
+import { ITEMS, SLOTS, SLOT_NAMES, itemName, BAG_MAX, rareNames } from './items.js';
 import { charAC, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './character.js';
 import { diceStr } from './rng.js';
 
@@ -226,9 +226,28 @@ function statLine(div, text) {
   }
   div.append(text.slice(last));
 }
+// 最上位品の名前を金色にする（ログの文中・持ち物・装備欄）
+let rareKey = '', rareRe = null;
+const rareRegExp = () => {
+  const names = rareNames(), key = names.join('\n');
+  if (key !== rareKey) { rareKey = key; rareRe = new RegExp(names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'); }
+  return rareRe;
+};
+function rareLine(div, text) {
+  let last = 0;
+  for (const m of text.matchAll(rareRegExp())) {
+    div.append(text.slice(last, m.index));
+    const sp = document.createElement('span');
+    sp.className = 'rare'; sp.textContent = m[0];
+    div.append(sp);
+    last = m.index + m[0].length;
+  }
+  div.append(text.slice(last));
+}
+const rareHTML = (name) => rareNames().includes(name) ? `<span class="rare">${name}</span>` : name;
 function appendLog(text, cls) {
   const div = document.createElement('div');
-  if (cls === 'stats') statLine(div, text); else div.textContent = text;
+  if (cls === 'stats') statLine(div, text); else rareLine(div, text);
   if (cls) div.className = cls;
   logEl.appendChild(div);
   while (logEl.children.length > 150) logEl.removeChild(logEl.firstChild);
@@ -317,7 +336,7 @@ function fmtTime(ms) { const m = Math.floor(ms / 60000); return m >= 60 ? `${Mat
 
 function openInfo(scroll = 0) {
   const st = game.stats;
-  const bag = game.bag.map(e => itemName(e)).join('、') || 'なし';
+  const bag = game.bag.map(e => rareHTML(itemName(e))).join('、') || 'なし';
   // 控えの冒険者：パーティ欄と同じ形の表（名前・職・Lv・状態）。行を押すとステータス画面
   const reserve = game.reserve.length ? `<table class="roster"><colgroup><col class="c-name"><col class="c-cls"><col class="c-lv"><col class="c-st"><col></colgroup><tr><th>名前</th><th>職</th><th>Lv</th><th>状態</th><th></th></tr>${game.reserve.map((c, i) =>
     `<tr data-r="${i}" class="${['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : c.status !== 'ok' ? 'bad' : ''}"><td>${c.name}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>${c.level}</td><td>${STATUS_NAMES[c.status] || '待機'}</td><td></td></tr>`).join('')}</table>` : '<div>なし</div>';
@@ -417,7 +436,7 @@ function openChar(c, back = null) {
     const e = c.equip[s];
     if (!e) return s === 'weapon' && c.cls === 'ninja' ? `素手 (${diceStr(weaponDice(c))})` : '―';
     const it = ITEMS[e.id], p = perf(it);
-    return p ? `${it.name} (${p})` : it.name;
+    return p ? `${rareHTML(it.name)} (${p})` : rareHTML(it.name);
   };
   const eq = SLOTS.map(s => `<tr><td>${SLOT_NAMES[s]}</td><td>${eqName(s)}</td></tr>`).join('');
   const ms = maxSlots(c);
