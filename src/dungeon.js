@@ -12,7 +12,7 @@ export const ONEWAY_POS = 4, ONEWAY_NEG = 5;
 export const isOneWay = (w) => w === ONEWAY_POS || w === ONEWAY_NEG;
 // 壁の値 w を、向き d に進むとき通れるか
 export const wallPassable = (w, d) => w === OPEN || w === DOOR || (w === ONEWAY_POS && (d === 1 || d === 2)) || (w === ONEWAY_NEG && (d === 0 || d === 3));
-export const MAP_VERSION = 22;
+export const MAP_VERSION = 23;
 export const MAX_FLOOR = 10;
 
 export class Floor {
@@ -1134,6 +1134,26 @@ function genLinked(rng, floor, up, needShortcut) {
     }
     return seen;
   };
+  // 合流点から四方へ腕を伸ばし、近くの通路か部屋の壁（扉をつける）まで通す（十字路にする）
+  const arm = (n, d) => {
+    if (F.wall(n.x, n.y, d) !== WALL) return true;
+    const pts = [{ x: n.x, y: n.y }];
+    let x = n.x, y = n.y;
+    for (let k = 0; k < 7; k++) {
+      x += DX[d]; y += DY[d];
+      if (!F.inside(x, y)) return false;
+      const c = F.cell(x, y);
+      if (c.room >= 0) {
+        const last = pts[pts.length - 1];
+        carve(pts); F.setWall(last.x, last.y, d, rng.chance(0.2) ? OPEN : DOOR);
+        return true;
+      }
+      pts.push({ x, y });
+      if (!c.solid) { carve(pts); return true; }
+    }
+    return false;
+  };
+  for (const n of nodes) for (const d of rng.shuffle([0, 1, 2, 3])) arm(n, d);
   // つながっていない部屋は支線で
   for (let it = 0; it < 4; it++) {
     const seen = regroup();
@@ -1151,6 +1171,9 @@ function genLinked(rng, floor, up, needShortcut) {
     const seen = regroup();
     const g0 = seen[idx(up.x, up.y)];
     if (rooms.some(r => seen[idx(r.x, r.y)] !== g0)) return null;
+    // 十字路（四方に通じる通路の区画）が1つもなければ作り直す。転移装置はここに置く（finishOpen）
+    const cross = nodes.filter(n => seen[idx(n.x, n.y)] === g0 && [0, 1, 2, 3].every(d => F.wall(n.x, n.y, d) !== WALL));
+    if (!cross.length) return null;
     // 届かない合流点は岩盤に戻す
     for (const n of nodes) if (seen[idx(n.x, n.y)] !== g0) T.solid(n.x, n.y);
   }
@@ -1568,6 +1591,10 @@ function finishOpen(F, rng, floor, up, rooms, sealedFront, extraRange, needShort
       if (v < 0) continue;
       cands.push({ x, y, score: Math.abs(v / Math.max(1, total) - 0.5) });
     }
+    // 通路で結ぶ部屋の階：十字路（四方へ通じる通路の区画）のうち、中間に近いものに
+    const isCross = (p) => [0, 1, 2, 3].every(d => F.inside(p.x + DX[d], p.y + DY[d]) && F.wall(p.x, p.y, d) !== WALL);
+    // （近道の道筋にしか十字路がなければ作り直す）
+    if (F.theme === 'E') { const cr = cands.filter(isCross); if (!cr.length) return null; cands.length = 0; cands.push(...cr); }
     cands.sort((a, b) => a.score - b.score);
     const pick = cands.length ? rng.pick(cands.slice(0, Math.max(1, Math.ceil(cands.length * 0.15)))) : null;
     if (!pick) return null;
