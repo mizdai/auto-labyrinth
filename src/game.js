@@ -9,7 +9,7 @@ import {
   canCast, roleOf, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
   KINDS, headcountTotals, createRecruit,
 } from './character.js';
-import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, OPEN } from './dungeon.js';
+import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, THEME_VERSION, firstChangedFloor, OPEN } from './dungeon.js';
 import { battle, makeEncounter, bossEncounter, damageChar, damageParty } from './combat.js';
 // 上へ戻るときの転移装置の選び方：1階を通り抜ける平均的な歩数（地図の分からない階の見積もり）、
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
@@ -158,7 +158,7 @@ export class Game {
     const known = {};
     for (const [f, arr] of Object.entries(this.known)) known[f] = Array.from(arr).join('');
     return JSON.stringify({
-      v: 1, mapVersion: MAP_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
+      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
       location: this.location, floor: this.floor, x: this.x, y: this.y, dir: this.dir, known, lairsCleared: this.lairsCleared, lairsFled: this.lairsFled,
       deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, victoryPending: !!this.victoryPending, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
       logs: this.logs.slice(-60), nextId: getNextId(), rng: R.s,
@@ -175,11 +175,22 @@ export class Game {
       settings: { ...DEFAULT_SETTINGS, ...d.settings, chest: 'auto', spellUse: 'normal', ...(d.settings && d.settings.dest === 'cycle' ? { dest: 'auto' } : {}) }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
     });
     if (d.mapVersion === MAP_VERSION) {
-      for (const [f, s] of Object.entries(d.known || {})) g.known[f] = Uint8Array.from(s.split('').map(Number));
-      g.shortcuts = d.shortcuts || [];
-      g.elevators = d.elevators || [];
-      g.teleTried = d.teleTried || {};
+      // 作り方の変わったテーマがあれば、その最初の階（cut）から下の記録だけ消す
+      const cut = firstChangedFloor(g.seed, d.themeVersion);
+      for (const [f, s] of Object.entries(d.known || {})) if (+f < cut) g.known[f] = Uint8Array.from(s.split('').map(Number));
+      g.shortcuts = (d.shortcuts || []).filter(f => f < cut);
+      g.elevators = (d.elevators || []).filter(f => f < cut);
+      g.teleTried = Object.fromEntries(Object.entries(d.teleTried || {}).filter(([f]) => +f < cut));
       for (const f of g.shortcuts) getFloor(g.seed, f).openShortcut();
+      if (cut <= MAX_FLOOR) {
+        if (g.location === 'dungeon' && g.floor >= cut) {
+          g.lairsCleared = []; g.lairsFled = [];
+          g.location = 'town'; g.floor = 0;
+          g.log(`地下${cut}階から下の迷宮の構造が変わったため、その階から下の地図の記録・近道・転移装置の作動を消して城下町から再開します。`, 'sys');
+        } else {
+          g.log(`地下${cut}階から下の迷宮の構造が変わったため、その階から下の地図の記録・近道・転移装置の作動を消しました。`, 'sys');
+        }
+      }
     } else {
       // 迷宮の作りが変わった古いセーブ：地図の記録・近道・転移装置の作動を捨てて城下町から再開
       g.lairsCleared = []; g.lairsFled = [];

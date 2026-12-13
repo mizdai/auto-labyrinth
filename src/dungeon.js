@@ -12,7 +12,11 @@ export const ONEWAY_POS = 4, ONEWAY_NEG = 5;
 export const isOneWay = (w) => w === ONEWAY_POS || w === ONEWAY_NEG;
 // 壁の値 w を、向き d に進むとき通れるか
 export const wallPassable = (w, d) => w === OPEN || w === DOOR || (w === ONEWAY_POS && (d === 1 || d === 2)) || (w === ONEWAY_NEG && (d === 0 || d === 3));
-export const MAP_VERSION = 23;
+export const MAP_VERSION = 23;   // 迷宮全体に関わる作りを変えたときだけ上げる（読み込むと全階の地図の記録などを消す）
+// テーマごとの作り方の版：あるテーマの作り方だけを変えたときは、MAP_VERSION ではなくこちらを上げる。
+// 読み込むときは、版の変わったテーマの最初の階から下だけ地図の記録などを消す
+// （上り階段は1つ上の階の下り階段とつながっているので、変わった階より下の階もすべて変わる）
+export const THEME_VERSION = { A: 1, B: 1, C: 1, D: 1, E: 1, F: 1, G: 1, H: 1, I: 1, J: 1 };
 export const MAX_FLOOR = 10;
 
 export class Floor {
@@ -139,6 +143,15 @@ export function floorTheme(worldSeed, floor) {
   const prev = floorTheme(worldSeed, floor - 1);
   const r = new Rng((worldSeed * 31 + floor * 977 + 13) >>> 0);
   return r.pick(['A', 'B', 'C', 'D', 'E', 'G', 'H', 'I', 'J'].filter(t => t !== prev));
+}
+
+// 保存されたテーマの版（saved。無ければすべて1）と比べて、作りが変わった最初の階。変わっていなければ MAX_FLOOR + 1
+export function firstChangedFloor(worldSeed, saved) {
+  for (let f = 1; f <= MAX_FLOOR; f++) {
+    const t = floorTheme(worldSeed, f);
+    if (((saved || {})[t] ?? 1) !== THEME_VERSION[t]) return f;
+  }
+  return MAX_FLOOR + 1;
 }
 
 function generateFloor(worldSeed, floor) {
