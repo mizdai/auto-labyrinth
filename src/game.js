@@ -1170,7 +1170,7 @@ export class Game {
       if (!isAlive(c)) continue;
       if (c.poison) {
         const i = this.bag.findIndex(e => e.identified && ITEMS[e.id].use === 'cure');
-        if (i >= 0) { this.bag.splice(i, 1); c.poison = false; this.log(`${c.name}は毒消しを飲んだ。`, '', FXP([c], 'heal', c)); did = true; yield 1; }
+        if (i >= 0) { const nm = ITEMS[this.bag[i].id].name; this.bag.splice(i, 1); c.poison = false; this.log(`${c.name}は${nm}を飲んだ。`, '', FXP([c], 'heal', c)); did = true; yield 1; }
       }
       if (c.hp < c.maxhp * 0.35) {
         const i = this.bag.findIndex(e => e.identified && ITEMS[e.id].use === 'heal');
