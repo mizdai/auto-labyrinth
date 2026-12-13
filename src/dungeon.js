@@ -971,7 +971,7 @@ function genLinked(rng, floor, up, needShortcut) {
   const style = rng.pick(['station', 'branch', 'branch', 'dense']);
   F.linkStyle = style;
   const sizeMax = style === 'dense' ? 3 : 5;
-  const margin = style === 'station' ? 2 : 1;   // 部屋どうしのすき間（通路の長さの下限）
+  const margin = style === 'dense' ? 1 : 2;     // 部屋どうしのすき間（通路の長さの下限）
   const maxLen = style === 'dense' ? 5 : 8;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) T.solid(x, y);
   const isRock = (x, y) => F.inside(x, y) && F.cell(x, y).solid;
@@ -1098,6 +1098,47 @@ function genLinked(rng, floor, up, needShortcut) {
     const tmp = rooms.length; comp.push(tmp); comp[j] = j; comp[find(i)] = find(i);
     if (style !== 'branch' && connect(i, j, Math.min(maxLen, 5))) loops--;
     comp.length = 0; comp.push(...saveC);
+  }
+  // 分かれ道（branch）：部屋から、近くを通るほかの通路の途中へ支線を通す（通路の途中が丁字路になる）
+  if (style === 'branch') {
+    let spurs = rng.range(4, 7);
+    const order = rng.shuffle(rooms.map((_, i) => i));
+    for (const ri of order) {
+      if (spurs <= 0) break;
+      const r = rooms[ri];
+      // この部屋にもともと接している通路の区画（そこへつないでも分かれ道にならない）
+      const touching = new Set();
+      for (let yy = r.y - 1; yy <= r.y + r.h; yy++) for (let xx = r.x - 1; xx <= r.x + r.w; xx++)
+        if (F.inside(xx, yy) && corr[idx(xx, yy)]) touching.add(idx(xx, yy));
+      const prev = new Int32Array(W * H).fill(-2), q = [];
+      for (let yy = r.y - 1; yy <= r.y + r.h; yy++) for (let xx = r.x - 1; xx <= r.x + r.w; xx++)
+        if (F.inside(xx, yy) && isRock(xx, yy) && adjRoom(xx, yy, ri) !== undefined) { prev[idx(xx, yy)] = -1; q.push([xx, yy, 1]); }
+      rng.shuffle(q);
+      let goal = null;
+      for (let h = 0; h < q.length && !goal; h++) {
+        const [x, y, n] = q[h];
+        for (const d of [0, 1, 2, 3]) {
+          const nx = x + DX[d], ny = y + DY[d];
+          if (!F.inside(nx, ny)) continue;
+          const k = idx(nx, ny);
+          // 行き先：通路の途中（その区画が通路の端ではなく、ほかの通路とつながっている）
+          if (corr[k] && !touching.has(k) && n >= 2 && [0, 1, 2, 3].filter(e => F.inside(nx + DX[e], ny + DY[e]) && F.wall(nx, ny, e) === OPEN).length >= 2) { goal = { x, y, d }; break; }
+          if (n < 5 && prev[k] === -2 && isRock(nx, ny) && adjRoom(nx, ny, ri) === undefined && !rooms.some((_, j) => j !== ri && adjRoom(nx, ny, j) !== undefined)) { prev[k] = idx(x, y); q.push([nx, ny, n + 1]); }
+        }
+      }
+      if (!goal) continue;
+      const path = [];
+      for (let k = idx(goal.x, goal.y); k >= 0; k = prev[k]) path.unshift({ x: k % W, y: (k / W) | 0 });
+      for (const c of path) { F.cell(c.x, c.y).solid = false; corr[idx(c.x, c.y)] = 1; }
+      for (let k = 1; k < path.length; k++) {
+        const p0 = path[k - 1], p1 = path[k];
+        F.setWall(p0.x, p0.y, [0, 1, 2, 3].find(dd => p0.x + DX[dd] === p1.x && p0.y + DY[dd] === p1.y), OPEN);
+      }
+      F.setWall(goal.x, goal.y, goal.d, OPEN);
+      const s0 = path[0];
+      F.setWall(s0.x, s0.y, adjRoom(s0.x, s0.y, ri), rng.chance(0.25) ? OPEN : DOOR);
+      spurs--;
+    }
   }
   return finishOpen(F, rng, floor, up, rooms, new Set(), [0, 0], needShortcut);
 }
