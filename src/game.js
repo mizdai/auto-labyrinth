@@ -918,7 +918,8 @@ export class Game {
     const c = F.cell(this.x, this.y);
     if (c.room < 0 || c.dark || !F.rooms) return;
     const r = F.rooms[c.room];
-    for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) if (!F.cell(xx, yy).dark) known[yy * W + xx] = 1;
+    // いびつな部屋は外接の四角に岩や別の小部屋を含むので、この部屋の区画だけを載せる
+    for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) { const cc = F.cell(xx, yy); if (cc.room === c.room && !cc.dark) known[yy * W + xx] = 1; }
   }
 
   encounterRate(cell) { return (cell.dark ? 0.07 : 0.045) + this.floor * 0.002; }

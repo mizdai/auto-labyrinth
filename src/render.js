@@ -206,7 +206,7 @@ export function drawMap(ctx, game, size, zoom = 0) {
   ctx.lineCap = 'butt';
   const doors = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (!known[y * W + x]) continue;
+    if (!known[y * W + x] || !F.isOpenCell(x, y)) continue;   // 岩（以前の版で地図に載ってしまった区画も）は描かない
     const c = F.cell(x, y);
     ctx.fillStyle = c.dark ? '#1c2230' : '#26303c';
     ctx.fillRect(x * cs, y * cs, cs, cs);
@@ -219,7 +219,7 @@ export function drawMap(ctx, game, size, zoom = 0) {
   ctx.strokeStyle = '#c8d0d8';
   ctx.beginPath();
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (!known[y * W + x]) continue;
+    if (!known[y * W + x] || !F.isOpenCell(x, y)) continue;
     const x0 = x * cs, y0 = y * cs;
     for (let d = 0; d < 4; d++) {
       const w = F.wall(x, y, d);
