@@ -231,7 +231,7 @@ function statLine(div, text) {
 // 最上位品の名前を金色にする（ログの文中・持ち物・装備欄）
 let rareKey = '', rareRe = null;
 const rareRegExp = () => {
-  const names = rareNames(), key = names.join('\n');
+  const names = rareNames().sort((a, b) => b.length - a.length), key = names.join('\n');
   if (key !== rareKey) { rareKey = key; rareRe = new RegExp(names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'); }
   return rareRe;
 };
@@ -240,13 +240,15 @@ function rareLine(div, text) {
   for (const m of text.matchAll(rareRegExp())) {
     div.append(text.slice(last, m.index));
     const sp = document.createElement('span');
-    sp.className = 'rare'; sp.textContent = m[0];
+    sp.className = rareClass(m[0]); sp.textContent = m[0];
     div.append(sp);
     last = m.index + m[0].length;
   }
   div.append(text.slice(last));
 }
-const rareHTML = (name) => rareNames().includes(name) ? `<span class="rare">${name}</span>` : name;
+// 最上位は金色（rare）、普通レアは水色（rare1）
+const rareClass = (name) => rareNames(2).includes(name) ? 'rare' : rareNames(1).includes(name) ? 'rare1' : '';
+const rareHTML = (name) => { const c = rareClass(name); return c ? `<span class="${c}">${name}</span>` : name; };
 function appendLog(text, cls) {
   const div = document.createElement('div');
   if (cls === 'stats') statLine(div, text); else rareLine(div, text);

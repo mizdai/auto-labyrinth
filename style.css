@@ -33,6 +33,7 @@ body { overscroll-behavior: none; }
 #log .spell { color: #a0c0ff; } #log .sys { color: #9cf; }
 /* 最上位品の名前（ログ・持ち物・装備欄） */
 .rare { color: #ffc63a; font-weight: bold; text-shadow: 0 0 4px rgba(255, 190, 40, 0.45); }
+.rare1 { color: #6fd6ff; font-weight: bold; text-shadow: 0 0 4px rgba(90, 200, 255, 0.4); }
 #log .stats .up { color: #80e0a0; } #log .stats .down { color: #ff7070; }
 #party { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; flex: none; table-layout: fixed; font-variant-numeric: tabular-nums; }
 /* 列幅を固定して、数値や状態が変わっても表が動かないようにする */
