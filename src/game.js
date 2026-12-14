@@ -487,7 +487,7 @@ export class Game {
     // いらない品なら売る（売値は値段の半分なので、鑑定料は戻ってきて、さらに残る）
     const sellIfJunk = (e) => {
       const it = ITEMS[e.id];
-      if (!this.isJunk(it)) return;
+      if (!this.isJunk(it) || this.isSpare(e)) return;
       const price = it.cursed ? 1 : Math.floor(it.price / 2);
       this.gold += price; income += price; sold++;
       if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
@@ -521,6 +521,15 @@ export class Game {
     return it.cursed || !this.party.some(c => itemScore(c, it) > this.bestScoreFor(c, it.type));
   }
 
+  // 予備に残すレアの品か：水色・金色の品は、パーティか控えの誰かが装備できるなら、同じ品を1個まで売らずに袋に残す
+  // （転職や仲間の入れ替えで、あとから使い手が現れることがある）
+  isSpare(e) {
+    const it = ITEMS[e.id];
+    if (!it.rare || it.cursed) return false;
+    if (![...this.party, ...this.reserve].some(c => canEquip(c, it))) return false;
+    return this.bag.filter(x => x.identified && x.id === e.id)[0] === e;
+  }
+
   bestScoreFor(c, slot) { const e = c.equip[slot]; return e ? itemScore(c, ITEMS[e.id]) : 0; }
 
   *shop() {
@@ -536,8 +545,7 @@ export class Game {
       const it = ITEMS[e.id];
       if (it.type === 'item') continue;
       const useful = this.party.some(c => itemScore(c, it) > this.bestScoreFor(c, it.type)) && !it.cursed;
-      const spare = !it.cursed && it.floor > 0 && this.party.some(c => canEquip(c, it)) && this.bag.filter(x => x.id === e.id).length === 1 && it.price >= 5000 && false;
-      if (useful || spare) continue;
+      if (useful || this.isSpare(e)) continue;
       const price = it.cursed ? 1 : Math.floor(it.price / 2);
       this.gold += price; income += price; sold++;
       if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
