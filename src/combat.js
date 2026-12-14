@@ -196,6 +196,7 @@ function* partyAction(game, B, c, act) {
       const n = numAttacks(c);
       let hits = 0, dmg = 0, killed = false;
       const w = c.equip.weapon ? ITEMS[c.equip.weapon.id] : null;
+      const slay = !!(w && w.slay && (w.slay === g.mon.type || (w.slay === 'undead' && g.mon.flags.undead) || (w.slay === 'caster' && (g.mon.flags.mage || g.mon.flags.priest))));
       for (let i = 0; i < n && tgt.hp > 0; i++) {
         const roll = R.d(20);
         const need = 15 - hitBonus(c) - g.mon.ac - (g.acMod || 0) - (tgt.asleep || tgt.paralyzed ? 5 : 0);
@@ -203,7 +204,7 @@ function* partyAction(game, B, c, act) {
           hits++;
           let d = Math.max(1, R.roll(weaponDice(c)) + strBonus(c));
           if (tgt.asleep || tgt.paralyzed) d *= 2;
-          if (w && w.slay && (w.slay === g.mon.type || (w.slay === 'undead' && g.mon.flags.undead) || (w.slay === 'caster' && (g.mon.flags.mage || g.mon.flags.priest)))) d *= 2;
+          if (slay) d *= 2;
           if (g.mon.flags.physHalf) d = Math.max(1, Math.ceil(d / 2));   // 硬い体・不定形・霊体：武器のダメージ半減
           dmg += d; tgt.hp -= d;
           // 忍者・名刀の急所攻撃
@@ -216,8 +217,7 @@ function* partyAction(game, B, c, act) {
       }
       if (hits === 0) game.log(`${c.name}は${g.mon.name}に斬りかかったが、外れた。`, '', FX(P(c)));
       else if (!killed) {
-        game.log(`${c.name}は${g.mon.name}に${hits}回命中、${dmg}のダメージ。`, '', FX(P(c), [[G(g), 'dmg']]));
-        const note = halfNote(B, g, 'phys'); if (note) game.log(note);
+        game.log(`${c.name}は${g.mon.name}に${hits}回命中、${dmg}のダメージ。${slay ? TAG_DOUBLE : ''}${g.mon.flags.physHalf ? TAG_HALF : ''}`, '', FX(P(c), [[G(g), 'dmg']]));
       }
       if (tgt.hp <= 0) { onKill(game, B, g, tgt, c); }
       yield 1;
@@ -245,15 +245,8 @@ function* partyAction(game, B, c, act) {
   }
 }
 
-// ダメージ半減の特性：その戦闘でその魔物に初めて半減したときだけ、ダメージの行のあとに1行出す
-function halfNote(B, g, kind) {
-  if (!(kind === 'phys' ? g.mon.flags.physHalf : g.mon.flags.spellHalf)) return '';
-  const seen = B.halfSeen || (B.halfSeen = new Set());
-  const key = kind + ':' + g.mon.id;
-  if (seen.has(key)) return '';
-  seen.add(key);
-  return `${g.mon.name}は${kind === 'phys' ? '物理攻撃' : '呪文攻撃'}に耐性がある！`;
-}
+// ダメージの行の最後に付ける印：耐性でダメージが半分になったら【軽減】、特攻の武器で2倍になったら【倍打】
+export const TAG_HALF = '【軽減】', TAG_DOUBLE = '【倍打】';
 
 function onKill(game, B, g, u, killer) {
   u.hp = 0;
@@ -296,8 +289,8 @@ function* castSpell(game, B, c, sp, target) {
         let msg = `${name}${r.n > 1 ? r.n + '体' : ''}に${rangeStr(r.ds)}のダメージ。`;
         if (r.kills) msg += r.n > 1 ? `${r.kills}体を倒した。` : '倒した。';
         if (r.resisted) msg += `${r.resisted}体には効かなかった。`;
+        if (g.mon.flags.spellHalf) msg += TAG_HALF;
         game.log(msg, '', FX(null, [[G(g), 'dmg']]));
-        const note = halfNote(B, g, 'spell'); if (note) game.log(note);
       }
       yield 1; return;
     }

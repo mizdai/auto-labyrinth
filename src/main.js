@@ -229,10 +229,12 @@ function statLine(div, text) {
   div.append(text.slice(last));
 }
 // 最上位品の名前を金色にする（ログの文中・持ち物・装備欄）
+// ダメージの印（【軽減】【倍打】）もここで色を付ける
+const TAG_CLASS = { '【軽減】': 'tagHalf', '【倍打】': 'tagDouble' };
 let rareKey = '', rareRe = null;
 const rareRegExp = () => {
   const names = rareNames().sort((a, b) => b.length - a.length), key = names.join('\n');
-  if (key !== rareKey) { rareKey = key; rareRe = new RegExp(names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'); }
+  if (key !== rareKey) { rareKey = key; rareRe = new RegExp([...names, ...Object.keys(TAG_CLASS)].map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'); }
   return rareRe;
 };
 function rareLine(div, text) {
@@ -240,7 +242,7 @@ function rareLine(div, text) {
   for (const m of text.matchAll(rareRegExp())) {
     div.append(text.slice(last, m.index));
     const sp = document.createElement('span');
-    sp.className = rareClass(m[0]); sp.textContent = m[0];
+    sp.className = TAG_CLASS[m[0]] || rareClass(m[0]); sp.textContent = m[0];
     div.append(sp);
     last = m.index + m[0].length;
   }
