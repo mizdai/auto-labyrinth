@@ -278,7 +278,7 @@ function autoTargetFloor(game) {
   // 貧乏で浅くするときも、3階より浅くはしない（1〜2階は稼ぎが少なすぎて、かえって抜け出せない）。もともと3階より浅いときはそのまま
   return Math.max(Math.min(f, POOR_FLOOR_MIN), f - povertyMargin(game));
 }
-// お金が足りないせいで、目標の階を浅くしているか（表示用：「立て直しを図る」）
+// お金が足りないせいで、目標の階を浅くしているか（表示用：「体制を整える」）
 export function rebuilding(game) {
   return targetFloor(game) < levelTargetFloor(game) && povertyMargin(game) > 0;
 }
