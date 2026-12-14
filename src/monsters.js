@@ -3,6 +3,7 @@
 // 特殊能力: poison paralyze stone sleep drainN crit breath regen mageN priestN resistN noSleep flee call undead boss castN（呪文を唱える確率％）
 //   physHalf（武器のダメージ半減：硬い体・不定形・霊体）spellHalf（攻撃呪文のダメージ半減：竜の鱗）
 //   noStone（石化の呪文が効かない：石や金属の体・石像・自分が石化させる魔物）
+//   poisonRateN・paralyzeRateN・stoneRateN・drainRateN（その魔物だけ特殊攻撃の発生率をN%にする。書かなければ SPECIAL_RATE）
 import { parseDice, diceAvg, Rng } from './rng.js';
 
 const RAW = [
@@ -112,6 +113,10 @@ function meleeBonus(m) {
   return Math.min(MELEE_CAP, Math.round(Math.max(0, m.lv - 2) * MELEE_K * body / m.atk.length));
 }
 
+// 特殊攻撃の基本の発生率（打撃が当たったとき）。重いものほど起きにくい。このあと冒険者の抵抗の判定がある
+export const SPECIAL_RATE = { poison: 0.7, paralyze: 0.6, stone: 0.5, drain: 0.4 };
+export const specialRate = (m, k) => (m.flags[k + 'Rate'] != null ? m.flags[k + 'Rate'] / 100 : SPECIAL_RATE[k]);
+
 // 魔物の打撃の命中：必要な出目 = 19 − Lv × MON_HIT_LV − 相手のAC（d20、1は必ず外れ、20は必ず当たる）
 export const MON_HIT_LV = 1.2;
 
@@ -144,10 +149,10 @@ export function monsterPower(m) {
   const pm = (1 - pb) * (1 - ps) * (1 - Math.pow(0.4, m.atk.length)) * (1 - PARTY_SAVE);
   let loss = 0;
   if (F.crit) loss += pm * ((m.lv * 2 + 1) / 100) * LOSS.death;
-  if (F.stone) loss += pm * LOSS.stone;
-  if (F.drain) loss += pm * LOSS.drain * F.drain;
-  if (F.paralyze) loss += pm * LOSS.paralyze;
-  if (F.poison) loss += pm * LOSS.poison;
+  if (F.stone) loss += pm * LOSS.stone * specialRate(m, 'stone');
+  if (F.drain) loss += pm * LOSS.drain * F.drain * specialRate(m, 'drain');
+  if (F.paralyze) loss += pm * LOSS.paralyze * specialRate(m, 'paralyze');
+  if (F.poison) loss += pm * LOSS.poison * specialRate(m, 'poison');
   return Math.sqrt(tough * Math.max(1, dmg + loss * (10 * m.lv + 10)));
 }
 

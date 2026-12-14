@@ -1,6 +1,6 @@
 // 戦闘処理（ジェネレーター。yield ごとに1メッセージ分の時間が進む）
 import { R, diceAvg } from './rng.js';
-import { MONSTERS, monstersForFloor, MON_HIT_LV } from './monsters.js';
+import { MONSTERS, monstersForFloor, MON_HIT_LV, specialRate } from './monsters.js';
 import { SPELLS, SPELL_BY_ID, CLASSES, ALIGN_NAMES } from './data.js';
 import { ITEMS } from './items.js';
 import {
@@ -576,10 +576,12 @@ function* monsterAction(game, B, g, u) {
   game.log(`${m.name}は${t.name}に${hits}回命中、${dmg}のダメージ。`, 'hurt', FX(G(g), [[P(t), 'dmg']]));
   damageChar(game, t, dmg, true);
   if (isAlive(t)) {
-    if (m.flags.poison && !t.poison && !R.chance(statusResist(t, m.lv))) { t.poison = true; game.log(`${t.name}は毒に冒された。`, 'bad', FX(null, [[P(t), 'st']])); }
-    if (m.flags.paralyze && t.status === 'ok' && !R.chance(statusResist(t, m.lv))) { t.status = 'paralyzed'; game.log(`${t.name}は麻痺した！`, 'bad', FX(null, [[P(t), 'st']])); }
-    if (m.flags.stone && t.status !== 'stoned' && !R.chance(statusResist(t, m.lv))) { t.status = 'stoned'; game.log(`${t.name}は石になった！`, 'bad', FX(null, [[P(t), 'st']])); }
-    if (m.flags.drain && !R.chance(statusResist(t, m.lv))) { drainLevel(t, m.flags.drain); game.log(`${t.name}はレベルを吸い取られた！（Lv${t.level}）`, 'bad', FX(null, [[P(t), 'st']])); }
+    // 特殊攻撃：打撃が当たったら、種類ごとの発生率で判定し、さらに抵抗に失敗したらかかる
+    const fires = (k) => R.chance(specialRate(m, k)) && !R.chance(statusResist(t, m.lv));
+    if (m.flags.poison && !t.poison && fires('poison')) { t.poison = true; game.log(`${t.name}は毒に冒された。`, 'bad', FX(null, [[P(t), 'st']])); }
+    if (m.flags.paralyze && t.status === 'ok' && fires('paralyze')) { t.status = 'paralyzed'; game.log(`${t.name}は麻痺した！`, 'bad', FX(null, [[P(t), 'st']])); }
+    if (m.flags.stone && t.status !== 'stoned' && fires('stone')) { t.status = 'stoned'; game.log(`${t.name}は石になった！`, 'bad', FX(null, [[P(t), 'st']])); }
+    if (m.flags.drain && fires('drain')) { drainLevel(t, m.flags.drain); game.log(`${t.name}はレベルを吸い取られた！（Lv${t.level}）`, 'bad', FX(null, [[P(t), 'st']])); }
     if (m.flags.crit && R.chance((m.lv * 2 + 1) / 100) && !R.chance(statusResist(t, m.lv))) { t.hp = 0; t.status = 'dead'; game.log(`${m.name}は${t.name}の急所を貫いた！`, 'bad', FX(G(g), [[P(t), 'dmg']])); }
   }
   yield 1;
