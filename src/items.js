@@ -93,7 +93,7 @@ export const SHOP_BASE = RAW.filter(r => r[7] === 0).map(r => r[0]);
 //   rare: 1 … 普通レア（水色）。その階の品より一段強い品で、制覇までに1個出るかどうか
 // 名前はメンテ画面で上書きされることがあるので、その都度いまの名前を返す
 export const rareNames = (tier) => Object.values(ITEMS).filter(it => tier ? it.rare === tier : it.rare).map(it => it.name);
-export const RARE_WEIGHT = { 1: 0.07, 2: 0.04 };   // 宝箱から出るときの重みの倍率
+export const RARE_WEIGHT = { 1: 0.07, 2: 0.08 };   // 宝箱から出るときの重みの倍率
 
 export function itemName(entry) {
   const it = ITEMS[entry.id];
