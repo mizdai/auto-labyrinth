@@ -283,7 +283,7 @@ $('#btnX2').onclick = () => { game.settings.speed ^= 1; updateSpeedLabel(); };
 $('#btnX4').onclick = () => { game.settings.speed ^= 2; updateSpeedLabel(); };
 // 地図のタップで、現在地のまわりの拡大表示と、全体の表示を切り替える（地図の枠は右上のまま）
 mapC.onclick = () => { if (mapFloor === null) mapZoom = !mapZoom; };   // 別の階を見ているときは拡大しない
-// 地図の階の切り替え：◀ は浅い階、▶ は深い階、まん中は現在地に戻る。
+// 地図の階の切り替え：▲ は上の（浅い）階、▼ は下の（深い）階、まん中は現在地に戻る。
 // 歩いたことのある階だけを順にたどる（城下町は地下1階より上の扱い）
 const mapFloors = () => Object.keys(game.known).map(Number).filter(f => game.known[f].some(v => v)).sort((a, b) => a - b);
 const mapViewing = () => mapFloor ?? (game.location === 'dungeon' ? game.floor : 0);
@@ -303,7 +303,7 @@ function updateMapNav() {
   const cur = mapViewing();
   $('#mapPrev').disabled = !fs.some(v => v < cur);
   $('#mapNext').disabled = !fs.some(v => v > cur);
-  setText('#mapHere', mapFloor === null ? '現在地' : `地下${mapFloor}階`);
+  setText('#mapHere', mapFloor === null ? '現在地' : `B${mapFloor}F`);
 }
 $('#btnSettings').onclick = openSettings;
 $('#btnInfo').onclick = openInfo;
