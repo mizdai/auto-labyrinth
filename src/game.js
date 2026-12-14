@@ -15,7 +15,7 @@ import { battle, makeEncounter, bossEncounter, damageChar, damageParty } from '.
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
 const CROSS_GUESS = 44, LOW_HP = 0.4, LIFT_DETOUR = 12;
 import {
-  shouldReturn, targetFloor, readyFor, campPlan, partyCondition, policy, partyLevel, recommendedLevel, classChangePlan, recruitAlign,
+  shouldReturn, targetFloor, readyFor, campPlan, partyCondition, policy, partyLevel, recommendedLevel, classChangePlan, recruitAlign, rebuilding,
 } from './ai.js';
 
 export const SAVE_KEY = 'autoLabyrinth.save.v1';
@@ -81,7 +81,7 @@ function nextKind(target, have) {
 // 友好的な相手への対応
 export const FRIENDLY_POLICIES = { auto: 'おまかせ', fight: '襲いかかる', leave: '立ち去る', random: 'ランダム' };
 
-// 経歴：キャラの人生の節目を、そのときの年齢とともに c.bio に残す（加入・転職・離脱と復帰・全滅・深淵の主の討伐）
+// 経歴：キャラの人生の節目を、そのときの年齢とともに c.bio に残す（加入・転職・離脱と復帰・全滅・深淵の王の討伐）
 function addBio(c, text, age = c.age, extra = {}) { (c.bio || (c.bio = [])).push({ age, text, ...extra }); }
 const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}として加入${c.bonus != null ? `（ボーナスポイント${c.bonus}）` : ''}`;
 
@@ -1035,19 +1035,20 @@ export class Game {
     if (this.location !== 'dungeon') return '出発の支度';
     if (this.mode === 'return') {
       const why = this.returnWhy;
-      if (why === 'victory') return '主を倒し、城下町へ凱旋する';
+      if (why === 'victory') return '王を倒し、城下町へ凱旋する';
       if (!why) return '地上へ帰還する';
       if (why.endsWith('ため')) return `${why}帰還する`;
       return `${why}${why.endsWith('いっぱい') ? 'な' : ''}ので帰還する`;
     }
     const tf = targetFloor(this), f = this.floor;
     switch (this.goalLabel) {
-      case 'boss': return '深淵の主に挑む';
+      case 'boss': return '深淵の王に挑む';
       case 'up': case 'lift': return `地下${tf}階へ戻る`;
       case 'down': case 'warp': case 'teleport': return `地下${tf}階を目指す`;
       case 'elevator': return '転移装置を作動させる';
       case 'unbar': return '近道の扉を開ける';
-      case 'lair': case 'wander': return f >= tf ? `地下${f}階で経験を積む` : `地下${f}階の玄室を回る`;
+      // お金がなくて目標の階を浅くしているときは「立て直しを図る」
+      case 'lair': case 'wander': return f >= tf ? `地下${f}階で${rebuilding(this) ? '立て直しを図る' : '経験を積む'}` : `地下${f}階の玄室を回る`;
       default: return `地下${f}階の探索`;
     }
   }
@@ -1387,7 +1388,7 @@ export class Game {
 
   *victory() {
     this.bossBeaten = true;
-    // 経歴：深淵の主を倒したのは、その仲間にとって初めてのときだけ記す
+    // 経歴：深淵の王を倒したのは、その仲間にとって初めてのときだけ記す
     for (const c of this.party) if (!(c.bio || []).some(b => b.boss)) addBio(c, '深淵の王ザルガドラを討ち果たす', c.age, { boss: true });
     this.stats.bossKills = (this.stats.bossKills || 0) + 1;
     if (this.cleared) {

@@ -429,7 +429,7 @@ function goalRow(c) {
   return `<div class="goalRow">目標の職業 ${sel} <span class="goalNote">${note}</span></div>`;
 }
 
-// 経歴（加入・転職・全滅・深淵の主の討伐）。記録を始める前からいた仲間は、加入の行がない
+// 経歴（加入・転職・全滅・深淵の王の討伐）。記録を始める前からいた仲間は、加入の行がない
 function bioHtml(c) {
   const bio = c.bio || [];
   const lines = bio.map(b => `<div>${b.age}歳：${b.text}</div>`);
