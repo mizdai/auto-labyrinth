@@ -381,7 +381,7 @@ function* castSpell(game, B, c, sp, target) {
       if (!g) return;
       let n = 0;
       for (const u of liveUnits(g)) {
-        if (g.mon.flags.boss || (isResisted(B, g))) continue;
+        if (g.mon.flags.boss || (sp.effect === 'stone' && g.mon.flags.noStone) || (isResisted(B, g))) continue;
         if (!R.chance(vsMon(sp, c, g.mon))) continue;
         n++;
         if (sp.effect === 'stone') onKillQuiet(B, g, u, c); else u.paralyzed = true;
@@ -414,7 +414,7 @@ function* castSpell(game, B, c, sp, target) {
         else if (r < 0.45) { u.paralyzed = true; counts.麻痺した++; }
         else if (r < 0.7) { u.silenced = true; counts.呪文を封じられた++; }
         else if (r < 0.92) { u.afraid = R.range(2, 3); counts.怯えた++; }
-        else { onKillQuiet(B, g, u, c); counts.石になった++; }
+        else { if (g.mon.flags.noStone) continue; onKillQuiet(B, g, u, c); counts.石になった++; }
       }
       const hitGs = liveGroups(B);
       const parts = Object.entries(counts).filter(([, n]) => n).map(([k, n]) => `${n}体が${k}`);

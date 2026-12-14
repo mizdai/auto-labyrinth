@@ -187,7 +187,7 @@ function chooseActionsInner(game, B) {
         const best = damageSpells(c, ['group']).sort((a, b) => diceAvg(b.dice) - diceAvg(a.dice))[0];
         const avgHp = liveUnits(ctrlG).reduce((t, u) => t + u.hp, 0) / liveUnits(ctrlG).length;
         const weakDamage = !best || diceAvg(best.dice) < avgHp * 0.8;
-        const ctrl = usable(c, SPELL_BY_ID.ishikure) ? 'ishikure' : usable(c, SPELL_BY_ID.shibire) && liveUnits(ctrlG).some(u => !u.paralyzed) ? 'shibire' : null;
+        const ctrl = usable(c, SPELL_BY_ID.ishikure) && !ctrlG.mon.flags.noStone ? 'ishikure' : usable(c, SPELL_BY_ID.shibire) && liveUnits(ctrlG).some(u => !u.paralyzed) ? 'shibire' : null;
         if (ctrl && weakDamage) { acts.set(c, { type: 'spell', spell: ctrl, target: ctrlG }); groupSpellsCast.add(ctrlG); return; }
       }
       // グループ攻撃
