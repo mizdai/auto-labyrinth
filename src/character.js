@@ -442,13 +442,12 @@ export function itemScore(c, item) {
     return s;
   }
   if (item.type === 'acc') return (item.ac || 0) * 3 + (item.regen ? 8 : 0) + (item.save ? 4 : 0);
-  return item.ac * 3;
+  return item.ac * 3 + (item.save ? 4 : 0);
 }
 // 魔物の状態異常の攻撃（毒・麻痺・石化・吸収・急所）とブレス（成功でダメージ半分）への抵抗率：20 ＋（自分のLv − 魔物のLv）× 2 ＋ 運（%）＋ 装飾品。5〜95%
 export function statusResist(c, monLv) {
   let s = (20 + (c.level - monLv) * 2 + c.stats.luk) / 100;
-  const acc = c.equip.acc ? ITEMS[c.equip.acc.id] : null;
-  if (acc && acc.save) s += acc.save;
+  for (const e of Object.values(c.equip)) if (e && ITEMS[e.id].save) s += ITEMS[e.id].save;
   return Math.max(0.05, Math.min(0.95, s));
 }
 
