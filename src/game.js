@@ -1388,11 +1388,11 @@ export class Game {
   *victory() {
     this.bossBeaten = true;
     // 経歴：深淵の主を倒したのは、その仲間にとって初めてのときだけ記す
-    for (const c of this.party) if (!(c.bio || []).some(b => b.boss)) addBio(c, '深淵の主ザル=ガドラを討ち果たす', c.age, { boss: true });
+    for (const c of this.party) if (!(c.bio || []).some(b => b.boss)) addBio(c, '深淵の王ザルガドラを討ち果たす', c.age, { boss: true });
     this.stats.bossKills = (this.stats.bossKills || 0) + 1;
     if (this.cleared) {
       // 制覇後の再戦
-      this.log(`深淵の主ザル=ガドラを再び打ち倒した！（${this.stats.bossKills}回目）`, 'good');
+      this.log(`深淵の王ザルガドラを再び打ち倒した！（${this.stats.bossKills}回目）`, 'good');
       yield 2;
       this.gold += 10000;
       this.log('城下町から10000Gが贈られた。', 'sys');
@@ -1402,7 +1402,7 @@ export class Game {
     }
     // 初めて倒したとき：迷宮制覇は、城下町に生きて帰り着いた時点（arriveVictorious）で決まる
     this.victoryPending = true;
-    this.log('深淵の主ザル=ガドラは崩れ落ちた！', 'good');
+    this.log('深淵の王ザルガドラは崩れ落ちた！', 'good');
     yield 3;
     this.log('迷宮を覆っていた瘴気が晴れていく…。城下町へ帰ろう。', 'good');
     yield 3;
