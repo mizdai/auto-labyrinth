@@ -27,7 +27,7 @@ const RAW = [
   ['dragonspear', '竜殺しの槍',   '槍',       'weapon', 12000, 'FSL',     { dmg: '2d6+2', hit: 2, slay: 'dragon' }, 7],
   ['holymace',    '聖者の戦槌',     '鈍器',     'weapon', 15000, 'PBL',     { dmg: '2d6+3', hit: 3, slay: 'undead' }, 7],
   ['longsword3',  '王家の長剣',       '剣',       'weapon', 20000, 'FSL',     { dmg: '1d8+3', hit: 3 }, 7],
-  ['wavesword',   '蒼波の剣',     '剣',       'weapon', 20000, 'FSL',     { rare: 1, dmg: '2d6+3', hit: 3 }, 6],
+  ['wavesword',   '海鳴りの剣',     '剣',       'weapon', 20000, 'FSL',     { rare: 1, dmg: '2d6+3', hit: 3 }, 6],
   ['mistknife',   '霧隠れの短刀', '短い刃物', 'weapon', 18000, 'TN',      { rare: 1, dmg: '1d8+3', hit: 4 }, 6],
   ['starsword',   '星銀の剣',     '剣',       'weapon', 60000, 'FSL',     { rare: 2, dmg: '2d8+4', hit: 5, extraAtk: 1 }, 9],
   ['greatkatana', '鬼哭丸', '刀',       'weapon', 80000, 'SN',      { rare: 2, dmg: '3d10', hit: 6, crit: 0.1 }, 9],
@@ -66,7 +66,7 @@ const RAW = [
   // 装身具
   ['ringguard',   '翡翠の指輪',   '指輪', 'acc', 3000,  ALL, { ac: 1 }, 3],
   ['ringheal',    '若葉の指輪',   '指輪', 'acc', 20000, ALL, { regen: 1 }, 6],
-  ['moonring',    '月長石の指輪', '指輪', 'acc', 20000, ALL, { rare: 1, ac: 2, save: 0.1 }, 6],
+  ['moonring',    '月光の指輪', '指輪', 'acc', 20000, ALL, { rare: 1, ac: 2, save: 0.1 }, 6],
   ['amulet',      '聖遺物の首飾り', '首飾り', 'acc', 25000, ALL, { ac: 2, save: 0.15 }, 8],
   // 消耗品
   ['potion',      '傷薬',         '薬',   'item', 50,   ALL, { use: 'heal', dice: '1d8+2' }, 0],
