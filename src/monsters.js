@@ -64,7 +64,7 @@ const RAW = [
   ['mudman',     'マッドマン',         2, '3d6',  8, '1d6',           '1d3', '2-4', 'golem', 'noSleep'],
   ['hedgewitch', '森の魔女',       3, '2d6',  9, '1d4',           '1d2', '2-4', 'caster', 'mage1 priest1'],
   ['lizardman',  'リザードマン',   3, '3d8',  5, '1d8',           '1d4', '2-5', 'humanoid', ''],
-  ['crow',       '死肉あさり',         3, '2d8',  5, '1d4,1d4',       '2d3', '2-5', 'beast', 'flee'],
+  ['crow',       'キャリオンクロウ',         3, '2d8',  5, '1d4,1d4',       '2d3', '2-5', 'beast', 'flee'],
   ['jar',        '人喰い壺',       4, '3d8',  4, '1d6',           '1d2', '3-5', 'golem', 'noSleep paralyze'],
   ['bogshade', '沼の亡霊', 4, '3d8', 4, '1d6', '1d3', '3-5', 'spirit', 'noSleep resist10 mage1 physHalf'],
   ['ironhound', 'アイアンハウンド', 4, '3d6', 3, '1d6', '1d4', '4-6', 'golem', 'noSleep breath physHalf'],
