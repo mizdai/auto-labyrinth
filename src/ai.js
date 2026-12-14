@@ -250,11 +250,12 @@ export function partyLevel(game) {
 export function recommendedLevel(floor) { return [0, 1, 3, 5, 7, 8, 9, 11, 12, 13, 15][floor] || 15; }
 // その階に連れて行ける最低レベル（全員がこれ以上であること）
 export function minimumLevel(floor) { return Math.max(1, recommendedLevel(floor) - 4); }
-export function readyFor(game, floor) {
+// avgOnly：いちばん低い仲間の条件を見ない（表示用：「鍛え直す」の判定）
+export function readyFor(game, floor, avgOnly = false) {
   const margin = policy(game).levelMargin;
   const al = game.party.filter(isAlive);
   const weakest = al.length ? Math.min(...al.map(c => c.level)) : 0;
-  return partyLevel(game) >= recommendedLevel(floor) + margin && weakest >= minimumLevel(floor) + Math.min(0, margin);
+  return partyLevel(game) >= recommendedLevel(floor) + margin && (avgOnly || weakest >= minimumLevel(floor) + Math.min(0, margin));
 }
 // 行き先の設定（game.settings.dest）：'auto'（おまかせ：安全に行ける最深部）・'random'（到達済みの階からランダム）・
 // 数字（開始の階：まずその階へ行き、そこからはおまかせと同じく、安全に行ける階まで下りていく。開始の階は安全かどうかに関係なく指定どおり）
@@ -266,10 +267,10 @@ export function targetFloor(game) {
   return autoTargetFloor(game);
 }
 // レベルだけで決まる目標の階（お金のことは考えない）
-function levelTargetFloor(game) {
+function levelTargetFloor(game, avgOnly = false) {
   let f = 1;
   const deepest = game.deepest || 1;
-  while (f < Math.min(10, deepest + 1) && readyFor(game, f + 1)) f++;
+  while (f < Math.min(10, deepest + 1) && readyFor(game, f + 1, avgOnly)) f++;
   return f;
 }
 function autoTargetFloor(game) {
@@ -280,6 +281,10 @@ function autoTargetFloor(game) {
 // お金が足りないせいで、目標の階を浅くしているか（表示用：「立て直しを図る」）
 export function rebuilding(game) {
   return targetFloor(game) < levelTargetFloor(game) && povertyMargin(game) > 0;
+}
+// レベルの低い仲間（転職直後など）に合わせて、目標の階を浅くしているか（表示用：「鍛え直す」）
+export function retraining(game) {
+  return levelTargetFloor(game) < levelTargetFloor(game, true);
 }
 const POOR_FLOOR_MIN = 3;
 // 貧乏なあいだは慎重に：パーティの半分を蘇生できるだけのお金（全員分の蘇生代の半額）がなければ、目標の階を浅くする。

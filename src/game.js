@@ -15,7 +15,7 @@ import { battle, makeEncounter, bossEncounter, damageChar, damageParty } from '.
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
 const CROSS_GUESS = 44, LOW_HP = 0.4, LIFT_DETOUR = 12;
 import {
-  shouldReturn, targetFloor, readyFor, campPlan, partyCondition, policy, partyLevel, recommendedLevel, classChangePlan, recruitAlign, rebuilding,
+  shouldReturn, targetFloor, readyFor, campPlan, partyCondition, policy, partyLevel, recommendedLevel, classChangePlan, recruitAlign, rebuilding, retraining,
 } from './ai.js';
 
 export const SAVE_KEY = 'autoLabyrinth.save.v1';
@@ -1047,8 +1047,8 @@ export class Game {
       case 'down': case 'warp': case 'teleport': return `地下${tf}階を目指す`;
       case 'elevator': return '転移装置を作動させる';
       case 'unbar': return '近道の扉を開ける';
-      // お金がなくて目標の階を浅くしているときは「立て直しを図る」
-      case 'lair': case 'wander': return f >= tf ? `地下${f}階で${rebuilding(this) ? '立て直しを図る' : '経験を積む'}` : `地下${f}階の玄室を回る`;
+      // お金がなくて目標の階を浅くしているときは「立て直しを図る」、レベルの低い仲間に合わせているときは「鍛え直す」
+      case 'lair': case 'wander': return f >= tf ? `地下${f}階で${rebuilding(this) ? '立て直しを図る' : retraining(this) ? '鍛え直す' : '経験を積む'}` : `地下${f}階の玄室を回る`;
       default: return `地下${f}階の探索`;
     }
   }
