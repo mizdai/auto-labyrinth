@@ -16,7 +16,7 @@ export const MAP_VERSION = 24;   // 迷宮全体に関わる作りを変えた�
 // テーマごとの作り方の版：あるテーマの作り方だけを変えたときは、MAP_VERSION ではなくこちらを上げる。
 // 読み込むときは、版の変わったテーマの最初の階から下だけ地図の記録などを消す
 // （上り階段は1つ上の階の下り階段とつながっているので、変わった階より下の階もすべて変わる）
-export const THEME_VERSION = { A: 1, B: 1, C: 1, D: 1, E: 1, F: 1, G: 1, H: 1, I: 2, J: 1 };
+export const THEME_VERSION = { A: 1, B: 1, C: 1, D: 1, E: 1, F: 2, G: 1, H: 1, I: 2, J: 1 };
 export const MAX_FLOOR = 10;
 
 export class Floor {
@@ -515,9 +515,9 @@ function tryGenerate(rng, floor, up, theme, needShortcut) {
     }
     case 'F': {
       // 部屋を順番にたどる一本道：通路→部屋→通路→部屋…
-      // 上り階段の部屋 → 途中の部屋（すべて玄室、4〜6個） → ボスの部屋。詰め込みはしない
+      // 上り階段の部屋 → 途中の部屋（すべて玄室、6〜8個） → ボスの部屋。詰め込みはしない
       firstRoom();
-      const want = 2 + rng.range(4, 6);
+      const want = 2 + rng.range(6, 8);
       placeRooms(want, 2, 4, 2, 3);
       if (rooms.length !== want) return null;
       // 近い順に並べて順路を決める
