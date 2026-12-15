@@ -558,23 +558,44 @@ export class Game {
     const buyable = () => [...SHOP_BASE, ...Object.keys(this.stock).filter(k => this.stock[k] > 0)].map(id => ITEMS[id]);
     const budget0 = Math.max(0, this.gold - reserveGold);
     const caps = [0.04, 0.1, 0.25, 1];
+    // 上限を4段階に上げながら、前列から順に買う品を決める（安い改善品を全員に行き渡らせてから、高い品にする）。
+    // 決めるのは頭の中だけで、あとの段階で同じ仲間の同じ部位にもっと良い品を選んだら、前に選んだ品は買わなかったことにする
+    // （二度買いして半額で売る無駄をなくす）
+    let gold = this.gold;
+    const stock = { ...this.stock };
+    const plan = new Map();   // c → { slot: item }
+    const inStock = (it) => SHOP_BASE.includes(it.id) || stock[it.id] > 0;
     for (let pass = 0; pass < caps.length; pass++) {
       for (const c of this.party) {
+        const pc = plan.get(c) || {};
         for (const slot of SLOTS) {
-          const cur = this.bestScoreFor(c, slot);
-          const cap = Math.min(this.gold - reserveGold, Math.max(60, budget0 * caps[pass]));
-          const cands = buyable().filter(it => it.type === slot && itemScore(c, it) > cur && it.price <= cap)
+          const prev = pc[slot];
+          const cur = prev ? itemScore(c, prev) : this.bestScoreFor(c, slot);
+          const cap = Math.min(gold + (prev ? prev.price : 0) - reserveGold, Math.max(60, budget0 * caps[pass]));
+          const cands = buyable().filter(it => inStock(it) && it.type === slot && itemScore(c, it) > cur && it.price <= cap)
             .sort((a, b) => itemScore(c, b) - itemScore(c, a));
           const it = cands[0];
           if (!it) continue;
-          this.gold -= it.price;
-          if (this.stock[it.id]) this.stock[it.id]--;
-          const old = c.equip[slot];
-          c.equip[slot] = { id: it.id, identified: true };
-          if (old) this.bag.push(old);
-          this.log(`${c.name}は${it.name}を買った。（${it.price}G）`);
-          yield 1;
+          if (prev) { gold += prev.price; if (!SHOP_BASE.includes(prev.id)) stock[prev.id]++; }
+          gold -= it.price;
+          if (!SHOP_BASE.includes(it.id)) stock[it.id]--;
+          pc[slot] = it;
         }
+        plan.set(c, pc);
+      }
+    }
+    for (const c of this.party) {
+      const pc = plan.get(c) || {};
+      for (const slot of SLOTS) {
+        const it = pc[slot];
+        if (!it) continue;
+        this.gold -= it.price;
+        if (this.stock[it.id]) this.stock[it.id]--;
+        const old = c.equip[slot];
+        c.equip[slot] = { id: it.id, identified: true };
+        if (old) this.bag.push(old);
+        this.log(`${c.name}は${it.name}を買った。（${it.price}G）`);
+        yield 1;
       }
     }
     // 消耗品
