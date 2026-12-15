@@ -472,7 +472,7 @@ export class Game {
     let sold = 0, income = 0, fees = 0, paid = 0, gaveUp = 0;
     const fresh = [];   // この鑑定でわかった品（いらなければ商店で売る）
     // まず司教が全部を鑑定する。1回の成功率は 10%＋レベル×3%（上限95%）で、1人3回まで試す。
-    // 司教が2人いれば、1人目が一通り鑑定したあと、残った品を2人目が鑑定する
+    // 司教が何人いても、並び順に一通り鑑定し、残った品を次の司教が引き継ぐ
     for (const bishop of bishops) {
       for (const e of this.bag) {
         if (e.identified) continue;
