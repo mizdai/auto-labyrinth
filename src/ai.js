@@ -421,7 +421,9 @@ export function campPlan(game, hurtBelow = 0.8) {
 // (e) 前列向きの仲間が減らない（3人いれば3人を保つ）、回復役1人が残り、罠を外せる仲間がいれば残る
 const SICK = ['dead', 'ash', 'stoned', 'paralyzed'];
 const FRONT_CLASSES = ['fighter', 'samurai', 'lord', 'ninja'];
-export const CC_RULES = { bishopSwap: true };
+// bishopSwap：両方の呪文を覚えた仲間を司教にし、覚えきっていない司教を控えに回す入れ替え。
+// シミュレーションで全滅数は変わらず、クリアが約4%遅くなるだけだったので止めている
+export const CC_RULES = { bishopSwap: false };
 
 // ================= 友好的な魔物への対応 =================
 // 性格が変われば就ける職業（転職の条件は満たしているが、性格だけが合わない）がある仲間
