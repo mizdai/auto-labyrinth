@@ -96,6 +96,7 @@ export class Game {
     this.known = {}; this.lairsCleared = []; this.lairsFled = []; this.deepest = 1;
     this.shortcuts = [];   // 近道を開通させた階
     this.teleTried = {};   // 階ごとの、踏んだことのあるテレポートの罠（区画の番号）
+    this.bossSensed = false;   // ラスボスの部屋の前で、その気配を感じ取ったことがあるか
     this.elevators = [];   // 転移装置が作動している階（セーブ互換のため名前は elevators のまま）
     this.mode = 'explore';
     this.cleared = false;
@@ -158,7 +159,7 @@ export class Game {
     const known = {};
     for (const [f, arr] of Object.entries(this.known)) known[f] = Array.from(arr).join('');
     return JSON.stringify({
-      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
+      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, bossSensed: !!this.bossSensed, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
       location: this.location, floor: this.floor, x: this.x, y: this.y, dir: this.dir, known, lairsCleared: this.lairsCleared, lairsFled: this.lairsFled,
       deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, victoryPending: !!this.victoryPending, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
       logs: this.logs.slice(-60), nextId: getNextId(), rng: R.s,
@@ -181,6 +182,7 @@ export class Game {
       g.shortcuts = (d.shortcuts || []).filter(f => f < cut);
       g.elevators = (d.elevators || []).filter(f => f < cut);
       g.teleTried = Object.fromEntries(Object.entries(d.teleTried || {}).filter(([f]) => +f < cut));
+      g.bossSensed = !!d.bossSensed && cut > MAX_FLOOR;
       for (const f of g.shortcuts) getFloor(g.seed, f).openShortcut();
       if (cut <= MAX_FLOOR) {
         if (g.location === 'dungeon' && g.floor >= cut) {
@@ -732,7 +734,7 @@ export class Game {
       const weak = this.mode === 'return' || cond.hp < 0.7;
       const avoid = (x, y) => {
         const c = F.cell(x, y);
-        if (!known[y * W + x]) return false;
+        if (!known[y * W + x] && !this.sensedBossAt(F, x, y)) return false;
         const lid = this.lairIdAt(F, x, y);
         if (lid !== null && !this.lairsCleared.includes(lid) && (weak || this.lairsFled.includes(lid))) return true;
         // テレポートの罠は踏むと飛ばされるので、通り抜ける道にはならない
@@ -803,6 +805,23 @@ export class Game {
           const did = yield* this.camp();
           sinceCamp = 0;
           if (did) continue;
+        }
+      }
+      // ラスボスの部屋の前：中に入る前に気配を感じ取る。まだ力が足りなければ引き返す
+      {
+        const bx = this.x + DX[d], by = this.y + DY[d];
+        if (F.boss && bx === F.boss.x && by === F.boss.y && !this.bossBeaten && !this.bossSensed) {
+          this.bossSensed = true;
+          if (d !== this.dir) { this.dir = d; yield 1; }
+          this.log('この先から、とてつもなく邪悪な気配が漂ってくる…。', 'bad');
+          yield 2;
+          if (!this.bossReady()) {
+            this.log('今の力では太刀打ちできそうにない。いったん引き返そう。', 'sys');
+            yield 2;
+            continue;
+          }
+          this.log('覚悟を決めて、足を踏み入れた。', 'sys');
+          yield 1;
         }
       }
       // 向きを変える
@@ -952,6 +971,13 @@ export class Game {
     for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) { const cc = F.cell(xx, yy); if (cc.room === c.room && !cc.dark) known[yy * W + xx] = 1; }
   }
 
+  // ラスボスに挑めるか：行き先が「おまかせ」か「開始の階を指定」（ランダムでは挑まない）で、地下10階にいて、
+  // 平均レベルが推奨レベル＋2（＋方針の余裕）以上、HPが9割以上
+  bossReady() {
+    return (this.settings.dest || 'auto') !== 'random' && this.floor === MAX_FLOOR && !this.bossBeaten
+      && partyLevel(this) >= recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin && partyCondition(this).hp > 0.9;
+  }
+  sensedBossAt(F, x, y) { return !!(this.bossSensed && F.boss && x === F.boss.x && y === F.boss.y); }
   encounterRate(cell) { return (cell.dark ? 0.07 : 0.045) + this.floor * 0.002; }
 
   chooseGoal() {
@@ -1018,8 +1044,10 @@ export class Game {
     }
     // ボス
     // ラスボスに挑むのは、行き先が「おまかせ」か「開始の階を指定」のとき（ランダムでは挑まない）
-    const bossReady = (this.settings.dest || 'auto') !== 'random' && this.floor === MAX_FLOOR && !this.bossBeaten && partyLevel(this) >= recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin && partyCondition(this).hp > 0.9;
-    if (bossReady && F.boss && isKnown(F.boss.x, F.boss.y)) return { goal: (x, y) => x === F.boss.x && y === F.boss.y, label: 'boss', avoidBoss: false };
+    const bossReady = this.bossReady();
+    // ボスの居場所がわかるのは、その区画に入ったことがあるか、部屋の前で気配を感じ取ったことがあるとき
+    const bossKnown = F.boss && (isKnown(F.boss.x, F.boss.y) || this.bossSensed);
+    if (bossReady && bossKnown) return { goal: (x, y) => x === F.boss.x && y === F.boss.y, label: 'boss', avoidBoss: false };
     // ラスボスに挑めないうちは、ボスのいる区画の向こう（最後の部屋）は探索しない。
     // ボスの区画を通らずに行ける既知の区画（reach）から先の未踏の区画だけを目指す
     let reach = null;
@@ -1038,7 +1066,8 @@ export class Game {
     }
     const reachable = (x, y) => !reach || [0, 1, 2, 3].some(d => { const px = x - DX[d], py = y - DY[d]; return F.inside(px, py) && reach[py * W + px] && F.passable(px, py, d); });
     // 未踏の区画
-    const unexplored = (x, y) => !isKnown(x, y) && reachable(x, y);
+    // 気配を感じ取ったボスの区画は、挑めるようになるまで探索の行き先にしない
+    const unexplored = (x, y) => !isKnown(x, y) && reachable(x, y) && !(reach && this.sensedBossAt(F, x, y));
     if (findPath(F, known, this.x, this.y, unexplored, noTele)) {
       this.lastWander = null;
       return { goal: unexplored, label: 'explore', avoidBoss: !bossReady };
