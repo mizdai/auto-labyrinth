@@ -104,7 +104,7 @@ export function itemName(entry) {
   const it = ITEMS[entry.id];
   return entry.identified ? it.name : it.unknown;
 }
-export const BAG_MAX = 24;   // 持ち物の上限
-export const BAG_READY = 18; // 迷宮に入る前に、持ち物をこの数以下に整理する
+export const BAG_MAX = 30;   // 持ち物の上限
+export const BAG_READY = 24; // 迷宮に入る前に、持ち物をこの数以下に整理する（上限より6個少なく）
 // 商店の鑑定料：品の値段の1/4（売値は1/2。司教がいなくても、いらない品を鑑定して売れば1/4が手元に残る）
 export const identifyFee = (it) => Math.ceil(it.price / 4);
