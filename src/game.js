@@ -468,11 +468,12 @@ export class Game {
   // こうすると、次の品の鑑定料にそのお金を回せる
   *identify() {
     this.leave();
-    const bishop = this.party.find(c => c.cls === 'bishop' && canAct(c));
+    const bishops = this.party.filter(c => c.cls === 'bishop' && canAct(c));
     let sold = 0, income = 0, fees = 0, paid = 0, gaveUp = 0;
     const fresh = [];   // この鑑定でわかった品（いらなければ商店で売る）
-    // まず司教が全部を鑑定する。1回の成功率は 10%＋レベル×3%（上限95%）で、3回まで試す
-    if (bishop) {
+    // まず司教が全部を鑑定する。1回の成功率は 10%＋レベル×3%（上限95%）で、1人3回まで試す。
+    // 司教が2人いれば、1人目が一通り鑑定したあと、残った品を2人目が鑑定する
+    for (const bishop of bishops) {
       for (const e of this.bag) {
         if (e.identified) continue;
         const it = ITEMS[e.id];
