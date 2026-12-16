@@ -196,15 +196,13 @@ function classSlots(c) {
   }
   return res;
 }
-// 呪文の回数：その呪文レベルの呪文を1つも覚えていなければ0。覚えていれば今の職業とレベルの回数で、
-// 転職前に覚えた呪文（c.learned）があるレベルは、その呪文の数だけは回数が残る（上限9）
+// 呪文の回数：その呪文レベルの呪文を1つも覚えていなければ0。覚えていれば、今の職業とレベルの回数と、
+// そのレベルで覚えている呪文の数の多いほう（上限9）。転職前に覚えた呪文も数に入る
 export function maxSlots(c) {
   const res = classSlots(c);
   const has = { mage: [0, 0, 0, 0, 0, 0, 0], priest: [0, 0, 0, 0, 0, 0, 0] };
   for (const id of spellIds(c)) { const s = SPELL_BY_ID[id]; if (s) has[s.school][s.lv - 1]++; }
-  const prev = { mage: [0, 0, 0, 0, 0, 0, 0], priest: [0, 0, 0, 0, 0, 0, 0] };
-  for (const id of c.learned || []) { const s = SPELL_BY_ID[id]; if (s) prev[s.school][s.lv - 1]++; }
-  for (const sc of ['mage', 'priest']) for (let i = 0; i < 7; i++) res[sc][i] = has[sc][i] ? Math.min(9, Math.max(res[sc][i], prev[sc][i])) : 0;
+  for (const sc of ['mage', 'priest']) for (let i = 0; i < 7; i++) res[sc][i] = has[sc][i] ? Math.min(9, Math.max(res[sc][i], has[sc][i])) : 0;
   return res;
 }
 // 仲間としての有用さ（レベル相当）。控えの復帰や蘇生の順番に使う。
