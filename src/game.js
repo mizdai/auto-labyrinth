@@ -913,7 +913,12 @@ export class Game {
       sinceBattle++;
       if (res) {
         sinceBattle = 0;
-        if (res.result === 'wipe') { yield* this.wipe(); return; }
+        if (res.result === 'wipe') {
+          // 迷宮の主に敗れたときは、経歴に「〜に挑み、敗れる」と書く
+          const bossG = res.boss && res.groups.find(g => g.mon.flags.boss);
+          yield* this.wipe(bossG ? bossG.mon.name : null);
+          return;
+        }
         // 逃げたら1歩前のマスに戻る（向きはそのまま）
         if (res.result === 'fled') { this.x = px; this.y = py; yield 1; }
         if (res.result === 'win') {
@@ -1426,15 +1431,18 @@ export class Game {
     return R.weighted(cands, it => (it.floor === 0 ? 1 : 1 + (it.floor >= floor - 1 ? 1 : 0) - (it.floor >= floor && it.price > 20000 ? 0.7 : 0)) * (it.rare ? RARE_WEIGHT[it.rare] : 1));
   }
 
-  *wipe() {
+  *wipe(bossName = null) {
     this.stats.wipes++;
     this.victoryPending = false;   // ラスボスを倒しても、城下町に帰り着く前に全滅したら制覇にならない
     this.log('パーティは全滅した…', 'bad');
-    // 経歴：同じ階での全滅が続いたら、1行にまとめて回数を数える（「地下10階でパーティ全滅（3回）」）
+    // 経歴：同じ場所での全滅が続いたら、1行にまとめて回数を数える（「地下10階でパーティ全滅（3回）」）。
+    // 迷宮の主に敗れたときは「深淵の王ザルガドラに挑み、敗れる」
+    const key = bossName ? `boss:${bossName}` : this.floor;
+    const text = bossName ? `${bossName}に挑み、敗れる` : `地下${this.floor}階でパーティ全滅`;
     for (const c of this.party) {
       const last = c.bio && c.bio[c.bio.length - 1];
-      if (last && last.wipe === this.floor) { last.n = (last.n || 1) + 1; last.text = `地下${this.floor}階でパーティ全滅（${last.n}回）`; }
-      else addBio(c, `地下${this.floor}階でパーティ全滅`, c.age, { wipe: this.floor });
+      if (last && last.wipe === key) { last.n = (last.n || 1) + 1; last.text = `${text}（${last.n}回）`; }
+      else addBio(c, text, c.age, { wipe: key });
     }
     yield 3;
     const lost = Math.floor(this.gold / 4);
