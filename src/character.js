@@ -187,10 +187,11 @@ function classSlots(c) {
   const res = { mage: [0, 0, 0, 0, 0, 0, 0], priest: [0, 0, 0, 0, 0, 0, 0] };
   const sp = CLASSES[c.cls].spells;
   for (const school of Object.keys(sp)) {
-    const [start, step] = sp[school];
+    // 解禁は step ごと、回数は解禁から grow レベルごとに1増える（専門職1.5、兼職3）
+    const [start, step, grow = step] = sp[school];
     for (let s = 1; s <= 7; s++) {
       const first = start + step * (s - 1);
-      if (c.level >= first) res[school][s - 1] = Math.min(9, 1 + Math.floor((c.level - first) / step));
+      if (c.level >= first) res[school][s - 1] = Math.min(9, 1 + Math.floor((c.level - first) / grow + 1e-9));
     }
   }
   return res;
