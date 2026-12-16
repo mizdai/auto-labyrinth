@@ -245,8 +245,8 @@ function* partyAction(game, B, c, act) {
   }
 }
 
-// ダメージの行の最後に付ける印：耐性でダメージが半分になったら【軽減】、特攻の武器で2倍になったら【倍打】
-export const TAG_HALF = '【軽減】', TAG_DOUBLE = '【倍打】';
+// ダメージの行の最後に付ける印：耐性でダメージが半分になったら*軽減*、特攻の武器で2倍になったら*倍打*
+export const TAG_HALF = '*軽減*', TAG_DOUBLE = '*倍打*';
 
 function onKill(game, B, g, u, killer) {
   u.hp = 0;

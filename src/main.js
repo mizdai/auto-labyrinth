@@ -229,8 +229,8 @@ function statLine(div, text) {
   div.append(text.slice(last));
 }
 // 最上位品の名前を金色にする（ログの文中・持ち物・装備欄）
-// ダメージの印（【軽減】【倍打】）もここで色を付ける
-const TAG_CLASS = { '【軽減】': 'tagHalf', '【倍打】': 'tagDouble' };
+// ダメージの印（*軽減* *倍打*）もここで色を付ける。【】は以前の印（保存したログに残っている分）
+const TAG_CLASS = { '*軽減*': 'tagHalf', '*倍打*': 'tagDouble', '【軽減】': 'tagHalf', '【倍打】': 'tagDouble' };
 let rareKey = '', rareRe = null;
 const rareRegExp = () => {
   const names = rareNames().sort((a, b) => b.length - a.length), key = names.join('\n');
