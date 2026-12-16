@@ -155,6 +155,8 @@ export function createCharacter(cls, opts = {}) {
   };
   ch.maxhp = Math.max(3, c.hd + R.int(Math.ceil(c.hd * 0.5)) + vitBonus(ch));
   ch.hp = ch.maxhp;
+  ch.spells = [];
+  learnSpells(ch);
   restoreMP(ch);
   return ch;
 }
@@ -193,14 +195,15 @@ function classSlots(c) {
   }
   return res;
 }
-// 呪文の回数。転職前に覚えた呪文（c.learned）があるレベルは、その呪文の数だけは回数が残る
+// 呪文の回数：その呪文レベルの呪文を1つも覚えていなければ0。覚えていれば今の職業とレベルの回数で、
+// 転職前に覚えた呪文（c.learned）があるレベルは、その呪文の数だけは回数が残る（上限9）
 export function maxSlots(c) {
   const res = classSlots(c);
-  if (c.learned && c.learned.length) {
-    const cnt = { mage: [0, 0, 0, 0, 0, 0, 0], priest: [0, 0, 0, 0, 0, 0, 0] };
-    for (const id of c.learned) { const s = SPELL_BY_ID[id]; if (s) cnt[s.school][s.lv - 1]++; }
-    for (const sc of ['mage', 'priest']) for (let i = 0; i < 7; i++) res[sc][i] = Math.max(res[sc][i], Math.min(9, cnt[sc][i]));
-  }
+  const has = { mage: [0, 0, 0, 0, 0, 0, 0], priest: [0, 0, 0, 0, 0, 0, 0] };
+  for (const id of spellIds(c)) { const s = SPELL_BY_ID[id]; if (s) has[s.school][s.lv - 1]++; }
+  const prev = { mage: [0, 0, 0, 0, 0, 0, 0], priest: [0, 0, 0, 0, 0, 0, 0] };
+  for (const id of c.learned || []) { const s = SPELL_BY_ID[id]; if (s) prev[s.school][s.lv - 1]++; }
+  for (const sc of ['mage', 'priest']) for (let i = 0; i < 7; i++) res[sc][i] = has[sc][i] ? Math.min(9, Math.max(res[sc][i], prev[sc][i])) : 0;
   return res;
 }
 // 仲間としての有用さ（レベル相当）。控えの復帰や蘇生の順番に使う。
@@ -275,14 +278,41 @@ export function createRecruit(kind, alignOf, used = new Set()) {
   };
   ch.maxhp = Math.max(3, c.hd + R.int(Math.ceil(c.hd * 0.5)) + vitBonus(ch));
   ch.hp = ch.maxhp;
+  ch.spells = [];
+  learnSpells(ch);
   restoreMP(ch);
   return ch;
 }
-export const knowsSpell = (c, sp) => classSlots(c)[sp.school][sp.lv - 1] > 0 || !!(c.learned && c.learned.includes(sp.id));
+// 覚えた呪文の一覧（c.spells）。一覧を持たない古いセーブの仲間は、前の仕組み（使える呪文レベルの呪文は全部、
+// それに転職前に覚えた呪文）で覚えていた呪文を一覧にする
+function spellIds(c) {
+  if (!c.spells) {
+    const m = classSlots(c);
+    c.spells = SPELLS.filter(s => m[s.school][s.lv - 1] > 0 || (c.learned && c.learned.includes(s.id))).map(s => s.id);
+  }
+  return c.spells;
+}
+export const knowsSpell = (c, sp) => spellIds(c).includes(sp.id);
 export function restoreMP(c) { const m = maxSlots(c); c.mp = { mage: [...m.mage], priest: [...m.priest] }; }
-export function knownSpells(c) {
-  const m = classSlots(c);
-  return SPELLS.filter(s => m[s.school][s.lv - 1] > 0 || (c.learned && c.learned.includes(s.id)));
+export function knownSpells(c) { const ids = spellIds(c); return SPELLS.filter(s => ids.includes(s.id)); }
+// 呪文の習得判定（作成時・転職時・レベルアップ時）。
+// 今の職業とレベルで使える呪文レベル、または1つでも覚えている呪文レベルの、まだ覚えていない呪文を1つずつ判定する。
+// 魔術師系は知恵、僧侶系は信仰：0〜29の乱数がその値より小さければ覚える（18なら60%）。覚え損ねた呪文は次の機会にまた判定する。
+// 使えるようになった呪文レベルで1つも覚えられなかったときは、そのレベルの呪文から1つを必ず覚える
+export function learnSpells(c) {
+  const ids = spellIds(c);
+  const open = classSlots(c);
+  for (const sc of ['mage', 'priest']) {
+    const attr = sc === 'mage' ? c.stats.iq : c.stats.pie;
+    for (let lv = 1; lv <= 7; lv++) {
+      const pool = SPELLS.filter(s => s.school === sc && s.lv === lv);
+      const unlocked = open[sc][lv - 1] > 0;
+      const has = () => pool.some(s => ids.includes(s.id));
+      if (!unlocked && !has()) continue;
+      for (const s of pool) if (!ids.includes(s.id) && R.int(30) < attr) ids.push(s.id);
+      if (unlocked && !has()) ids.push(R.pick(pool).id);
+    }
+  }
 }
 export function canCast(c, sp) {
   return canAct(c) && c.mp[sp.school][sp.lv - 1] > 0 && knowsSpell(c, sp);
@@ -294,7 +324,7 @@ export const CLASS_CHANGE_WEEKS = 252;
 export const CLASS_CHANGE_STAT_LOSS = 5;
 export function changeClass(c, cls) {
   const from = c.cls;
-  c.learned = [...new Set([...(c.learned || []), ...knownSpells(c).map(s => s.id)])];
+  c.learned = [...new Set([...(c.learned || []), ...spellIds(c)])];
   c.history = [...(c.history || []), from];
   c.cls = cls;
   c.level = 1; c.exp = 0;
@@ -308,6 +338,7 @@ export function changeClass(c, cls) {
     const e = c.equip[s];
     if (e && !canEquip(c, ITEMS[e.id])) { removed.push(e); c.equip[s] = null; }
   }
+  learnSpells(c);   // 転職先の職業でレベル1から使える呪文の習得判定
   restoreMP(c);
   return { from, removed };
 }
@@ -404,6 +435,7 @@ export function tryLevelUp(c) {
     const gain = Math.max(1, rolled - c.maxhp);
     c.maxhp += gain; c.hp += gain;
     const changes = [`HP ${hpBefore}→${c.maxhp}`, ...statChanges];
+    learnSpells(c);   // 能力値が変わったあとの知恵・信仰で判定する
     const m = maxSlots(c);
     for (const sc of ['mage', 'priest']) for (let i = 0; i < 7; i++) c.mp[sc][i] = Math.max(c.mp[sc][i], m[sc][i]);
     const learned = knownSpells(c).filter(s => !beforeSpells.has(s.id)).map(s => s.name);
