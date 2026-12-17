@@ -385,14 +385,40 @@ function openInfo(scroll = 0) {
   </table>
   <h3>持ち物 ${game.bag.length}/${BAG_MAX}</h3><div>${bag}</div>
   <h3>控えの冒険者 ${game.reserve.length}/${RESERVE_MAX}</h3>${reserve}</div>
-  <div class="navRow"><button id="iClose">閉じる</button></div>`, 'sheet');
+  <div class="navRow"><button id="iCopy">ログをコピー</button><button id="iClose">閉じる</button></div>`, 'sheet');
   $('#iClose').onclick = closeModal;
+  $('#iCopy').onclick = async (e) => {
+    const btn = e.currentTarget;
+    const ok = await copyText(logReport());
+    btn.textContent = ok ? 'コピーしました' : 'コピーできませんでした';
+    setTimeout(() => { btn.textContent = 'ログをコピー'; }, 1500);
+  };
   if (scroll) $('#modalBody .sheetScroll').scrollTop = scroll;   // 控えのステータスから戻ったときは、元の位置に
   for (const tr of document.querySelectorAll('#modalBody table.roster tr[data-r]')) tr.onclick = () => { const top = $('#modalBody .sheetScroll').scrollTop; openChar(game.reserve[+tr.dataset.r], () => openInfo(top)); };
   // 列の幅は、パーティ欄の実際の列の幅（px）をそのまま使う（割合だと、窓が狭いぶん細くなる）
   const ths = document.querySelectorAll('#party thead th');
   const cols = document.querySelectorAll('#modalBody table.roster col');
   if (ths.length >= 7 && cols.length >= 4) [0, 1, 2, 6].forEach((k, j) => { cols[j].style.width = `${ths[k].getBoundingClientRect().width}px`; });
+}
+
+// ログのコピー：今の状況（場所・目標・所持金・パーティ）と、残っているログ（最大300行）をテキストにする
+function logReport() {
+  const head = [
+    `${$('#locFloor').textContent.trim()}　${$('#locName').textContent.trim()}　目標：${$('#infoGoal').textContent.trim()}`,
+    `所持金 ${game.gold}G　持ち物 ${game.bag.length}/${BAG_MAX}　平均Lv ${partyLevel(game).toFixed(1)}　作戦：${(POLICIES[game.settings.policy] || {}).name || game.settings.policy}`,
+    ...game.party.map(c => `${c.name}　${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})　Lv${c.level}　AC${charAC(c)}　HP${c.hp}/${c.maxhp}　${STATUS_NAMES[c.status] || ''}`.trimEnd()),
+  ];
+  return [...head, '', ...game.logs.map(l => l.text)].join('\n');
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* 古いブラウザなど：下の方法で */ }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  ta.remove();
+  return ok;
 }
 
 // 迷宮制覇：進行を止めて、記録を表示する
