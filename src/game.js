@@ -10,7 +10,8 @@ import {
   KINDS, headcountTotals, createRecruit,
 } from './character.js';
 import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, THEME_VERSION, firstChangedFloor, OPEN } from './dungeon.js';
-import { battle, makeEncounter, bossEncounter, damageChar, damageParty } from './combat.js';
+import { battle, makeEncounter, bossEncounter, BOSSES, BOSS_IDS, damageChar, damageParty } from './combat.js';
+import { MONSTERS } from './monsters.js';
 // 上へ戻るときの転移装置の選び方：1階を通り抜ける平均的な歩数（地図の分からない階の見積もり）、
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
 const CROSS_GUESS = 44, LOW_HP = 0.4, LIFT_DETOUR = 12;
@@ -81,7 +82,7 @@ function nextKind(target, have) {
 // 友好的な相手への対応
 export const FRIENDLY_POLICIES = { auto: 'おまかせ', fight: '襲いかかる', leave: '立ち去る', random: 'ランダム' };
 
-// 経歴：キャラの人生の節目を、そのときの年齢とともに c.bio に残す（加入・転職・離脱と復帰・全滅・深淵の王の討伐）
+// 経歴：キャラの人生の節目を、そのときの年齢とともに c.bio に残す（加入・転職・離脱と復帰・全滅・迷宮の主の討伐）
 function addBio(c, text, age = c.age, extra = {}) { (c.bio || (c.bio = [])).push({ age, text, ...extra }); }
 const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}として加入${c.bonus != null ? `（ボーナスポイント${c.bonus}）` : ''}`;
 
@@ -159,7 +160,7 @@ export class Game {
     const known = {};
     for (const [f, arr] of Object.entries(this.known)) known[f] = Array.from(arr).join('');
     return JSON.stringify({
-      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, bossSensed: !!this.bossSensed, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
+      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, bossSensed: !!this.bossSensed, bossId: this.currentBoss(), lastBossName: this.lastBossName || null, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
       location: this.location, floor: this.floor, x: this.x, y: this.y, dir: this.dir, known, lairsCleared: this.lairsCleared, lairsFled: this.lairsFled,
       deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, victoryPending: !!this.victoryPending, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
       logs: this.logs.slice(-60), nextId: getNextId(), rng: R.s,
@@ -171,7 +172,7 @@ export class Game {
     Object.assign(g, {
       seed: d.seed, party: d.party, reserve: d.reserve || [], gold: d.gold, bag: d.bag, stock: d.stock || {},
       location: d.location, floor: d.floor, x: d.x, y: d.y, dir: d.dir, lairsCleared: d.lairsCleared || [], lairsFled: d.lairsFled || [],
-      deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, victoryPending: !!d.victoryPending, tripTarget: d.tripTarget || null, cycleFloor: d.cycleFloor || 0, mode: d.mode || 'explore', cleared: !!d.cleared,
+      deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, victoryPending: !!d.victoryPending, bossId: BOSSES[d.bossId] ? d.bossId : 'abysslord', lastBossName: d.lastBossName || null, tripTarget: d.tripTarget || null, cycleFloor: d.cycleFloor || 0, mode: d.mode || 'explore', cleared: !!d.cleared,
       // 宝箱と呪文の使い方は設定からなくした（固定）
       settings: { ...DEFAULT_SETTINGS, ...d.settings, chest: 'auto', spellUse: 'normal', ...(d.settings && d.settings.dest === 'cycle' ? { dest: 'auto' } : {}) }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
     });
@@ -901,11 +902,9 @@ export class Game {
           this.log('この玄室は避けて進もう。', 'sys');
         }
       } else if (cell.type === 'boss' && !this.bossBeaten) {
-        this.log('禍々しい気配が満ちている…。', 'bad');
-        yield 2;
-        this.log('「よくぞここまで来た。だがお前たちの旅はここで終わる」', 'bad');
-        yield 2;
-        res = yield* battle(this, bossEncounter(), { boss: true });
+        const bossId = this.currentBoss();
+        for (const line of BOSSES[bossId].intro) { this.log(line, 'bad'); yield 2; }
+        res = yield* battle(this, bossEncounter(bossId), { boss: true });
         if (res.result === 'win' && res.bossKilled) yield* this.victory();
       } else if (sinceBattle > 2 && R.chance(this.encounterRate(cell))) {
         res = yield* battle(this, makeEncounter(this.floor, { seed: this.seed }));
@@ -983,6 +982,11 @@ export class Game {
       && partyLevel(this) >= recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin && partyCondition(this).hp > 0.9;
   }
   sensedBossAt(F, x, y) { return !!(this.bossSensed && F.boss && x === F.boss.x && y === F.boss.y); }
+  // 迷宮の主：ゲームのシードで3体から1体（古いセーブは魔神ザルガドラ）。制覇したあとは倒すたびに選び直す
+  currentBoss() {
+    if (!this.bossId) this.bossId = BOSS_IDS[(this.seed >>> 0) % BOSS_IDS.length];
+    return this.bossId;
+  }
   encounterRate(cell) { return (cell.dark ? 0.07 : 0.045) + this.floor * 0.002; }
 
   chooseGoal() {
@@ -1099,14 +1103,14 @@ export class Game {
     if (this.location !== 'dungeon') return '出発の支度';
     if (this.mode === 'return') {
       const why = this.returnWhy;
-      if (why === 'victory') return '王を倒し、城下町へ凱旋する';
+      if (why === 'victory') return '迷宮の主を倒し、城下町へ凱旋する';
       if (!why) return '地上へ帰還する';
       if (why.endsWith('ため')) return `${why}帰還する`;
       return `${why}${why.endsWith('いっぱい') ? 'な' : ''}ので帰還する`;
     }
     const tf = targetFloor(this), f = this.floor;
     switch (this.goalLabel) {
-      case 'boss': return '深淵の王に挑む';
+      case 'boss': return '迷宮の主に挑む';
       case 'up': case 'lift': return `地下${tf}階へ戻る`;
       case 'down': case 'warp': case 'teleport': return `地下${tf}階を目指す`;
       case 'elevator': return '転移装置を作動させる';
@@ -1436,7 +1440,7 @@ export class Game {
     this.victoryPending = false;   // ラスボスを倒しても、城下町に帰り着く前に全滅したら制覇にならない
     this.log('パーティは全滅した…', 'bad');
     // 経歴：同じ場所での全滅が続いたら、1行にまとめて回数を数える（「地下10階でパーティ全滅（3回）」）。
-    // 迷宮の主に敗れたときは「深淵の王ザルガドラに挑み、敗れる」
+    // 迷宮の主に敗れたときは「魔神ザルガドラに挑み、敗れる」
     const key = bossName ? `boss:${bossName}` : this.floor;
     const text = bossName ? `${bossName}に挑み、敗れる` : `地下${this.floor}階でパーティ全滅`;
     for (const c of this.party) {
@@ -1455,12 +1459,15 @@ export class Game {
 
   *victory() {
     this.bossBeaten = true;
-    // 経歴：深淵の王を倒したのは、その仲間にとって初めてのときだけ記す
-    for (const c of this.party) if (!(c.bio || []).some(b => b.boss)) addBio(c, '深淵の王ザルガドラを討ち果たす', c.age, { boss: true });
+    const name = MONSTERS[this.currentBoss()].name;
+    this.lastBossName = name;
+    // 経歴：迷宮の主を倒したのは、その仲間にとって初めてのときだけ記す（倒した主の名前で）
+    for (const c of this.party) if (!(c.bio || []).some(b => b.boss)) addBio(c, `${name}を討ち果たす`, c.age, { boss: true });
     this.stats.bossKills = (this.stats.bossKills || 0) + 1;
     if (this.cleared) {
-      // 制覇後の再戦
-      this.log(`深淵の王ザルガドラを再び打ち倒した！（${this.stats.bossKills}回目）`, 'good');
+      // 制覇後の再戦：次に挑む迷宮の主は、毎回選び直す
+      this.log(`${name}を打ち倒した！（迷宮の主の撃破${this.stats.bossKills}回目）`, 'good');
+      this.bossId = R.pick(BOSS_IDS);
       yield 2;
       this.gold += 10000;
       this.log('城下町から10000Gが贈られた。', 'sys');
@@ -1470,7 +1477,7 @@ export class Game {
     }
     // 初めて倒したとき：迷宮制覇は、城下町に生きて帰り着いた時点（arriveVictorious）で決まる
     this.victoryPending = true;
-    this.log('深淵の王ザルガドラは崩れ落ちた！', 'good');
+    this.log(`${name}は崩れ落ちた！`, 'good');
     yield 3;
     this.log('迷宮を覆っていた瘴気が晴れていく…。城下町へ帰ろう。', 'good');
     yield 3;
@@ -1480,6 +1487,7 @@ export class Game {
   *arriveVictorious() {
     this.victoryPending = false;
     this.cleared = true;
+    this.bossId = R.pick(BOSS_IDS);   // 制覇したあとの再戦では、迷宮の主が毎回変わる
     this.stats.clearedAt = Date.now();
     this.log('★ パーティは迷宮の最深部を制した！ ★', 'good');
     yield 3;

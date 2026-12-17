@@ -53,13 +53,19 @@ export function makeGroup(m, n) {
   return { mon: m, units };
 }
 // ラスボスは最後尾。手前の2グループのどちらかを倒すまで、打撃は届かない
-export function bossEncounter() {
-  return [
-    makeGroup(MONSTERS.greaterdemon, 2),
-    makeGroup(MONSTERS.deathknight, 2),
-    makeGroup(MONSTERS.lich, 1),
-    makeGroup(MONSTERS.abysslord, 1),
-  ];
+// 迷宮の主：ゲームごとに1体（制覇したあとの再戦では毎回変わる）。取り巻きと、現れたときの言葉
+export const BOSSES = {
+  abysslord: { escort: [['greaterdemon', 2], ['deathknight', 2], ['lich', 1]],
+    intro: ['禍々しい気配が満ちている…。', '「よくぞここまで来た。だがお前たちの旅はここで終わる」'] },
+  ancientdragon: { escort: [['firedrake', 2], ['wyvern', 2], ['titan', 1]],
+    intro: ['熱を帯びた風が吹きつけてくる…。', '巨大な影が身を起こし、地の底を揺るがす咆哮が響いた！'] },
+  undeadking: { escort: [['deathknight', 2], ['banshee', 3], ['lich', 1]],
+    intro: ['凍てつくような死の気配が満ちている…。', '「また生者が来たか。その命、我が列に加えてやろう」'] },
+};
+export const BOSS_IDS = Object.keys(BOSSES);
+export function bossEncounter(id = 'abysslord') {
+  const b = BOSSES[id] || BOSSES.abysslord;
+  return [...b.escort.map(([m, n]) => makeGroup(MONSTERS[m], n)), makeGroup(MONSTERS[BOSSES[id] ? id : 'abysslord'], 1)];
 }
 
 export const liveUnits = (g) => g.units.filter(u => u.hp > 0);

@@ -381,7 +381,7 @@ function openInfo(scroll = 0) {
   <tr><td>失われた仲間</td><td>${st.deaths}人</td></tr>
   <tr><td>経過週</td><td>${st.weeks}週</td></tr>
   <tr><td>プレイ開始から</td><td>${fmtTime(Date.now() - st.startedAt)}</td></tr>
-  <tr><td>迷宮制覇</td><td>${game.cleared ? `達成！（ザルガドラ撃破${st.bossKills || 1}回）` : 'まだ'}</td></tr>
+  <tr><td>迷宮制覇</td><td>${game.cleared ? `達成！（迷宮の主の撃破${st.bossKills || 1}回）` : 'まだ'}</td></tr>
   </table>
   <h3>持ち物 ${game.bag.length}/${BAG_MAX}</h3><div>${bag}</div>
   <h3>控えの冒険者 ${game.reserve.length}/${RESERVE_MAX}</h3>${reserve}</div>
@@ -400,7 +400,7 @@ function openVictory() {
   const st = game.stats;
   const members = game.party.map(c => `<tr><td>${c.name}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>Lv${c.level}</td></tr>`).join('');
   openModal(`<div class="sheetScroll"><h2>★ 迷宮制覇 ★</h2>
-  <p>深淵の王ザルガドラは倒れ、迷宮を覆っていた瘴気は晴れた。</p>
+  <p>${game.lastBossName || '迷宮の主'}は倒れ、迷宮を覆っていた瘴気は晴れた。</p>
   <table>
   <tr><td>プレイ時間</td><td>${fmtTime((st.clearedAt || Date.now()) - st.startedAt)}</td></tr>
   <tr><td>迷宮での経過週</td><td>${st.weeks}週</td></tr>
@@ -411,7 +411,7 @@ function openVictory() {
   </table>
   <h3>制覇したパーティ</h3>
   <table>${members}</table>
-  <p class="note">このあとも冒険は続きます。ザルガドラには、町に戻るたびに何度でも挑めます。</p></div>
+  <p class="note">このあとも冒険は続きます。迷宮の主には、町に戻るたびに何度でも挑めます（倒すたびに、次の主が変わります）。</p></div>
   <div class="navRow"><button id="vClose">冒険を続ける</button></div>`, 'sheet');
   $('#vClose').onclick = () => { closeModal(); paused = false; updateSpeedLabel(); };
 }
@@ -431,7 +431,7 @@ function goalRow(c) {
   return `<div class="goalRow">目標の職業 ${sel} <span class="goalNote">${note}</span></div>`;
 }
 
-// 経歴（加入・転職・全滅・深淵の王の討伐）。記録を始める前からいた仲間は、加入の行がない
+// 経歴（加入・転職・全滅・迷宮の主の討伐）。記録を始める前からいた仲間は、加入の行がない
 function bioHtml(c) {
   const bio = c.bio || [];
   const lines = bio.map(b => `<div>${b.age}歳：${b.text}</div>`);

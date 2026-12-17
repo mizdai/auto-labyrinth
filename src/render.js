@@ -309,7 +309,10 @@ export function drawMonster(ctx, mon, cx, cy, scale, alpha = 1) {
 // 魔物の画像（assets/monsters/<id>.png、全員同じ 96×96 のキャンバス、等倍ドット）。読み込めなければ簡易ドット絵で代用
 const SPRITE_PX = 96;
 const spriteCache = new Map();
+// 絵がまだない魔物は、似た魔物の絵を仮に使う
+const SPRITE_ALIAS = { ancientdragon: 'elderdragon', undeadking: 'lich' };
 function sprite(id) {
+  id = SPRITE_ALIAS[id] || id;
   if (!spriteCache.has(id)) {
     const img = new Image();
     img.onerror = () => { img._failed = true; };
