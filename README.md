@@ -87,7 +87,7 @@
 - 切り出し済み: `assets/monsters/<id>.png`（96×96の等倍ドット、余白込み、背景透過）
 - 戦闘では先頭グループの絵だけを、敵の数に関係なく一定の整数倍率で表示する（他のグループは名前と数の一覧）。確認用ページ: `tools/battle-preview.html`
 - 作り直し: `python3 tools/slice_monsters.py assets/src/monsters-sheet.png assets/monsters "<id をシートの並び順に空白区切り>" --native --black --grid=9x10`（そのまま使えるコマンドは `docs/monster-art-2.md` の末尾）（`--black` で黒も透明にする。飛んでいる魔物は描かれた位置のまま使うので `--fly` は付けない）
-- 城下町の画面: `assets/scenes/town.png`（96×96のドット絵。表示欄に収まる大きさで中央に。読み込めないあいだは線画で代用）
+- 城下町の画面: `assets/scenes/town.png`（128×128のドット絵。表示欄に収まる大きさで中央に。読み込めないあいだは線画で代用）
 - 制作指示書: `docs/monster-art.md`（追加の45体は `docs/monster-art-2.md`）
 
 ## バランス検証
