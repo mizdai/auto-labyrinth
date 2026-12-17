@@ -982,7 +982,7 @@ export class Game {
       && partyLevel(this) >= recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin && partyCondition(this).hp > 0.9;
   }
   sensedBossAt(F, x, y) { return !!(this.bossSensed && F.boss && x === F.boss.x && y === F.boss.y); }
-  // 迷宮の主：ゲームのシードで3体から1体（古いセーブは魔神ザルガドラ）。制覇したあとは倒すたびに選び直す
+  // 迷宮の主：ゲームのシードで3体から1体（古いセーブは魔神ザルガドーラ）。制覇したあとは倒すたびに選び直す
   currentBoss() {
     if (!this.bossId) this.bossId = BOSS_IDS[(this.seed >>> 0) % BOSS_IDS.length];
     return this.bossId;
@@ -1440,7 +1440,7 @@ export class Game {
     this.victoryPending = false;   // ラスボスを倒しても、城下町に帰り着く前に全滅したら制覇にならない
     this.log('パーティは全滅した…', 'bad');
     // 経歴：同じ場所での全滅が続いたら、1行にまとめて回数を数える（「地下10階でパーティ全滅（3回）」）。
-    // 迷宮の主に敗れたときは「魔神ザルガドラに挑み、敗れる」
+    // 迷宮の主に敗れたときは「魔神ザルガドーラに挑み、敗れる」
     const key = bossName ? `boss:${bossName}` : this.floor;
     const text = bossName ? `${bossName}に挑み、敗れる` : `地下${this.floor}階でパーティ全滅`;
     for (const c of this.party) {
