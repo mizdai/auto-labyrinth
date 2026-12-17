@@ -34,8 +34,9 @@ function boot() {
   }
   if (!game) game = Game.newGame({});
   attach();
-  for (const l of game.logs.slice(-60)) appendLog(l.text, l.cls);
-  if (saved) appendLog('（前回の続きから再開）', 'sys');
+  for (const l of game.logs.slice(-150)) appendLog(l.text, l.cls);
+  // 再開の印はログにも残す（ログをコピーしたとき、どこで読み込み直したかわかるように）
+  if (saved && game.logs.length) { game.logs.push({ text: '（前回の続きから再開）', cls: 'sys' }); appendLog('（前回の続きから再開）', 'sys'); }
 }
 
 function attach() {
@@ -46,8 +47,9 @@ function attach() {
   updateSpeedLabel();
 }
 
+// 戦闘中と宝箱の途中は保存しない（途中の状態は保存できないので、再開すると戦闘や宝箱が消えてしまう。直前の保存から再開させる）
 function save() {
-  if (game.battle) return;
+  if (game.battle || game.chestView) return;
   try { localStorage.setItem(SAVE_KEY, game.serialize()); } catch (e) { console.warn('save failed', e); }
 }
 
