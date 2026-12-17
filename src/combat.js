@@ -57,9 +57,9 @@ export function makeGroup(m, n) {
 export const BOSSES = {
   abysslord: { escort: [['greaterdemon', 2], ['deathknight', 2], ['lich', 1]],
     intro: ['禍々しい気配が満ちている…。', '「よくぞここまで来た。だがお前たちの旅はここで終わる」'] },
-  ancientdragon: { escort: [['firedrake', 2], ['wyvern', 2], ['titan', 1]],
+  ancientdragon: { escort: [['elderdragon', 2], ['firedrake', 2], ['titan', 1]],
     intro: ['熱を帯びた風が吹きつけてくる…。', '巨大な影が身を起こし、地の底を揺るがす咆哮が響いた！'] },
-  undeadking: { escort: [['deathknight', 2], ['banshee', 3], ['lich', 1]],
+  undeadking: { escort: [['deathknight', 3], ['banshee', 4], ['lich', 3]],
     intro: ['凍てつくような死の気配が満ちている…。', '「また生者が来たか。その命、我が列に加えてやろう」'] },
 };
 export const BOSS_IDS = Object.keys(BOSSES);

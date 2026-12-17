@@ -100,8 +100,8 @@ const RAW = [
   ['phantom',    'ファントム',    12, '10d8',-3, '2d8,2d8',       '1d3', '9-10', 'spirit', 'crit noSleep resist20 physHalf'],
   // 迷宮の主（ゲームごとに1体。src/combat.js の BOSSES）
   ['abysslord',  '魔神ザルガドーラ', 20, '45d10+80', -6, '4d8,4d8', '1d1', '0-0', 'demon', 'mage7 priest5 resist60 noSleep boss breath'],
-  ['ancientdragon', '古の龍オルン', 20, '55d10+100', -7, '4d10,4d10,3d10', '1d1', '0-0', 'dragon', 'breath regen spellHalf resist40 noSleep boss'],
-  ['undeadking', '不死王ネフェス', 20, '40d10+70', -6, '3d8,3d8', '1d1', '0-0', 'undead', 'undead drain2 priest7 mage5 resist50 physHalf noSleep boss'],
+  ['ancientdragon', '古の龍オルン', 20, '65d10+120', -9, '5d10,5d10,4d10', '1d1', '0-0', 'dragon', 'breath regen spellHalf resist40 noSleep boss'],
+  ['undeadking', '不死王ネフェス', 20, '65d10+120', -8, '4d8,4d8', '1d1', '0-0', 'undead', 'undead drain3 priest7 mage7 resist50 physHalf noSleep boss cast75'],
 ];
 
 // 直接攻撃の重さ：命中1回ごとにダメージを足す。1ターンに全部当たったときの合計が「(Lv−2) × MELEE_K × 体の重さ」（1回あたり MELEE_CAP まで）になるよう、攻撃の回数で割る。
