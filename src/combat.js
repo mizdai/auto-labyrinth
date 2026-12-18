@@ -25,6 +25,9 @@ const STRONG_BIAS = [1, 1, 1.2, 1.2, 2.2, 2.4, 2.4, 2.0, 1, 1, 1.5];
 const EXTRA_GROUP = [0, 0, 0.04, 0.12, 0.14, 0.16, 0.16, 0.10, 0, 0, 0.08];
 // 1つ下の階の魔物の一覧から選ぶ確率（同じ遭遇の中ではまとめて切り替える）
 const LOOKAHEAD = [0, 0, 0.1, 0.25, 0.5, 0.45, 0.45, 0.25, 0, 0, 0];
+// 階ごとの「上位の魔物の群れを1体増やす」設定：対象の魔物Lvの範囲と確率
+const HEAVY_PACK = { 5: { lv: [6, 7], p: 0.25 }, 6: { lv: [7, 8], p: 0.40 } };
+const diceMax = (d) => d[0] * d[1] + (d[2] || 0);
 export function makeEncounter(floor, opts = {}) {
   const ahead = LOOKAHEAD[floor] || 0;
   const pool = monstersForFloor(ahead && R.chance(ahead) ? floor + 1 : floor, opts.seed);
@@ -43,6 +46,9 @@ export function makeEncounter(floor, opts = {}) {
     used.add(m.id);
     let n = Math.max(1, Math.min(9, R.roll(m.group)));
     if (opts.lair) n = Math.min(9, n + 1);
+    // 地下5〜6階：上位の魔物の群れを、ときどき1体多くする（探索中にレベルが先行しやすい階の手ごたえを保つ）
+    const up = HEAVY_PACK[floor];
+    if (up && m.lv >= up.lv[0] && m.lv <= up.lv[1] && diceMax(m.group) > 1 && R.chance(up.p)) n = Math.min(9, n + 1);
     groups.push(makeGroup(m, n));
   }
   return groups;
