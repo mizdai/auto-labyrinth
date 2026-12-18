@@ -19,7 +19,7 @@ body { overscroll-behavior: none; }
 #mapNav button:active { background: #234; }
 #mapNav button:disabled { opacity: 0.35; }
 #info { flex: 1; border: 1px solid #334; border-radius: 4px; padding: 4px 6px; font-size: 13px; line-height: 1.5; overflow: hidden; }
-#infoGold { color: #c8d0d8; } #infoState { color: #9cf; } #infoBag { color: #c8d0d8; } #infoGoal { color: #9cf; }
+#infoGold { color: #c8d0d8; } #infoState { color: #9cf; } #infoBag { color: #c8d0d8; } #infoGoal { color: #c8d0d8; }
 #stage.battle #side, #stage.battle #loc { display: none; }
 
 #controls { display: flex; gap: 6px; padding: 6px 0 4px; flex: none; }
@@ -30,7 +30,7 @@ body { overscroll-behavior: none; }
 #log { flex: 1; min-height: 90px; overflow-y: auto; font-size: 13px; line-height: 1.5; border: 1px solid #334; border-radius: 4px; padding: 4px 6px; background: #05080c; }
 #log div { white-space: pre-wrap; }
 #log .enc { color: #ffd070; } #log .good { color: #80e0a0; } #log .bad { color: #ff7070; } #log .hurt { color: #e0a0a0; }
-#log .spell { color: #a0c0ff; } #log .sys { color: #9cf; }
+#log .spell { color: #c8a8ff; } #log .sys { color: #9cf; }
 /* 最上位品の名前（ログ・持ち物・装備欄） */
 .rare { color: #ffc63a; font-weight: bold; text-shadow: 0 0 4px rgba(255, 190, 40, 0.45); }
 /* ダメージの印：耐性で半減は控えめな灰色、特攻で2倍は明るい橙 */
