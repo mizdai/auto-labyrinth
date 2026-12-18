@@ -209,7 +209,7 @@ function* partyAction(game, B, c, act) {
         if (roll === 20 || (roll !== 1 && roll >= need)) {
           hits++;
           let d = Math.max(1, R.roll(weaponDice(c)) + strBonus(c));
-          if (tgt.asleep || tgt.paralyzed) d *= 2;
+          if (tgt.asleep) d *= 2;   // 眠り・麻痺の相手には当たりやすく、眠っている相手にはダメージ2倍（敵味方共通）
           if (slay) d *= 2;
           if (g.mon.flags.physHalf) d = Math.max(1, Math.ceil(d / 2));   // 硬い体・不定形・霊体：武器のダメージ半減
           dmg += d; tgt.hp -= d;
@@ -568,8 +568,8 @@ function* monsterAction(game, B, g, u) {
   let hits = 0, dmg = 0;
   for (const a of m.atk) {
     const roll = R.d(20);
-    const need = 19 - m.lv * MON_HIT_LV - charAC(t, B.partyAC + (t._acBuff || 0)) + (t.status === 'asleep' ? -5 : 0);
-    if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += R.roll(a) + (m.hitBonus || 0); }
+    const need = 19 - m.lv * MON_HIT_LV - charAC(t, B.partyAC + (t._acBuff || 0)) + (t.status === 'asleep' || t.status === 'paralyzed' ? -5 : 0);
+    if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += (R.roll(a) + (m.hitBonus || 0)) * (t.status === 'asleep' ? 2 : 1); }
   }
   if (!hits) { game.log(`${m.name}の攻撃。${t.name}はかわした。`, '', FX(G(g))); yield 1; return; }
   game.log(`${m.name}は${t.name}に${hits}回命中、${dmg}のダメージ。`, 'hurt', FX(G(g), [[P(t), 'dmg']]));
