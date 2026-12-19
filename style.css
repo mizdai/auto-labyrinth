@@ -129,3 +129,5 @@ body { overscroll-behavior: none; }
 #modalBody table.roster tr.dead td { color: #ff7070; } #modalBody table.roster tr.bad td { color: #ffb060; }
 /* 迷宮の主を倒した印（名前の横） */
 .bossMark { color: #ffc63a; font-size: 0.8em; margin-left: 1px; letter-spacing: -0.5px; }
+/* キャラ詳細の見出しでは、印の間を詰めない */
+#modalBody h2 .bossMark { letter-spacing: 1px; margin-left: 4px; }
