@@ -50,11 +50,11 @@ function attach() {
 // 戦闘中と宝箱の途中は保存しない（途中の状態は保存できないので、再開すると戦闘や宝箱が消えてしまう。直前の保存から再開させる）
 // 迷宮の主を倒した印（✦）。回数を持つ前の保存では、経歴に撃破があれば1回とみなす
 function bossMarks(c) { return c.bossKills ?? ((c.bio || []).some(b => b.boss) ? 1 : 0); }
-// 9回までは印を並べ、10回からは「✦10」のように数字で。パーティ欄は幅が狭いので、2回から「✦2」の形にする
+// キャラ詳細では、9回までは印を並べ、10回からは「✦10」のように数字で。パーティ欄は幅が狭いので、回数によらず印1つ
 function markHtml(c, compact) {
   const n = bossMarks(c);
   if (!n) return '';
-  const t = n >= 10 || (compact && n >= 2) ? `✦${n}` : '✦'.repeat(n);
+  const t = compact ? '✦' : n >= 10 ? `✦${n}` : '✦'.repeat(n);
   return `<span class="bossMark">${t}</span>`;
 }
 function save() {
