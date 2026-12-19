@@ -19,7 +19,7 @@ body { overscroll-behavior: none; }
 #mapNav button:active { background: #234; }
 #mapNav button:disabled { opacity: 0.35; }
 #info { flex: 1; border: 1px solid #334; border-radius: 4px; padding: 4px 6px; font-size: 13px; line-height: 1.5; overflow: hidden; }
-#infoGold { color: #c8d0d8; } #infoState { color: #9cf; } #infoBag { color: #c8d0d8; } #infoGoal { color: #c8d0d8; }
+#infoGold { color: #c8d0d8; } #infoBag { color: #c8d0d8; } #infoGoal { color: #c8d0d8; }
 #stage.battle #side, #stage.battle #loc { display: none; }
 
 #controls { display: flex; gap: 6px; padding: 6px 0 4px; flex: none; }
@@ -40,8 +40,8 @@ body { overscroll-behavior: none; }
 #log .stats .up { color: #80e0a0; } #log .stats .down { color: #ff7070; }
 #party { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; flex: none; table-layout: fixed; font-variant-numeric: tabular-nums; }
 /* 列幅を固定して、数値や状態が変わっても表が動かないようにする */
-#party col.c-name { width: 25%; } #party col.c-cls { width: 20%; } #party col.c-lv { width: 7%; } #party col.c-ac { width: 8%; }
-#party col.c-hp { width: 17%; } #party col.c-mp { width: 11%; } #party col.c-st { width: 12%; }
+#party col.c-name { width: 27%; } #party col.c-cls { width: 20%; } #party col.c-lv { width: 7%; } #party col.c-ac { width: 8%; }
+#party col.c-hp { width: 15%; } #party col.c-mp { width: 11%; } #party col.c-st { width: 12%; }
 #party td { white-space: nowrap; overflow: hidden; text-overflow: clip; }
 #party th { font-weight: normal; color: #8899aa; font-size: 13px; text-align: left; white-space: nowrap; }
 #party td, #party th { padding: 0 3px; line-height: 1.5; }
@@ -127,3 +127,5 @@ body { overscroll-behavior: none; }
 #modalBody table.roster th:nth-child(3), #modalBody table.roster td:nth-child(3) { text-align: right; }
 #modalBody table.roster tr[data-r] { cursor: pointer; }
 #modalBody table.roster tr.dead td { color: #ff7070; } #modalBody table.roster tr.bad td { color: #ffb060; }
+/* 迷宮の主を倒した印（名前の横） */
+.bossMark { color: #ffc63a; font-size: 0.8em; margin-left: 1px; letter-spacing: -0.5px; }

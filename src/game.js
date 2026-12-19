@@ -1461,6 +1461,8 @@ export class Game {
     this.bossBeaten = true;
     const name = MONSTERS[this.currentBoss()].name;
     this.lastBossName = name;
+    // 迷宮の主を倒した回数（仲間ごと。名前の横の印になる）。この数を持つ前の保存では、経歴に撃破があれば1回とみなす
+    for (const c of this.party) c.bossKills = (c.bossKills ?? ((c.bio || []).some(b => b.boss) ? 1 : 0)) + 1;
     // 経歴：迷宮の主を倒したのは、その仲間にとって初めてのときだけ記す（倒した主の名前で）
     for (const c of this.party) if (!(c.bio || []).some(b => b.boss)) addBio(c, `${name}を討ち果たす`, c.age, { boss: true });
     this.stats.bossKills = (this.stats.bossKills || 0) + 1;

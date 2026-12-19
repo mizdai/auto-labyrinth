@@ -48,6 +48,15 @@ function attach() {
 }
 
 // 戦闘中と宝箱の途中は保存しない（途中の状態は保存できないので、再開すると戦闘や宝箱が消えてしまう。直前の保存から再開させる）
+// 迷宮の主を倒した印（✦）。回数を持つ前の保存では、経歴に撃破があれば1回とみなす
+function bossMarks(c) { return c.bossKills ?? ((c.bio || []).some(b => b.boss) ? 1 : 0); }
+// 9回までは印を並べ、10回からは「✦10」のように数字で。パーティ欄は幅が狭いので、2回から「✦2」の形にする
+function markHtml(c, compact) {
+  const n = bossMarks(c);
+  if (!n) return '';
+  const t = n >= 10 || (compact && n >= 2) ? `✦${n}` : '✦'.repeat(n);
+  return `<span class="bossMark">${t}</span>`;
+}
 function save() {
   if (game.battle || game.chestView) return;
   try { localStorage.setItem(SAVE_KEY, game.serialize()); } catch (e) { console.warn('save failed', e); }
@@ -181,7 +190,6 @@ function render() {
   setText('#infoGold', `所持金 ${game.gold.toLocaleString()}G`);
   setText('#infoBag', `持ち物 ${game.bag.length}/${BAG_MAX}`);
   setText('#infoGoal', game.goalText ? game.goalText() : '');
-  setText('#infoState', game.cleared ? '★迷宮制覇★' : '');
 
   // ログ
   if (pendingLogs.length) {
@@ -203,7 +211,7 @@ function render() {
     for (const sc of ['mage', 'priest']) for (let i = 0; i < 7; i++) { mpMax += ms[sc][i]; mpNow += Math.min(c.mp[sc][i], ms[sc][i]); }
     const mpPct = mpMax ? mpNow / mpMax : 0;
     const tone = (r) => (r < 0.3 ? 'low' : r < 0.6 ? 'mid' : 'ok');
-    html += `<tr class="${cls}" data-i="${i}"><td>${c.name}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>${c.level}</td><td>${charAC(c, game.battle ? game.battle.partyAC : (game.location === 'dungeon' ? game.dungeonAC || 0 : 0))}</td>`
+    html += `<tr class="${cls}" data-i="${i}"><td>${c.name}${markHtml(c, true)}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>${c.level}</td><td>${charAC(c, game.battle ? game.battle.partyAC : (game.location === 'dungeon' ? game.dungeonAC || 0 : 0))}</td>`
       + `<td class="hp ${tone(pct)}">${c.hp}/${c.maxhp}</td><td class="mp ${tone(mpPct)}">${mpMax ? Math.round(mpPct * 100) + '%' : ''}</td><td>${st}</td></tr>`;
   });
   // 6人に満たないときも空の行で埋めて、パーティ欄（とメッセージ欄）の高さを変えない
@@ -511,7 +519,7 @@ function openChar(c, back = null) {
     }).join('');
     return `<tr><td colspan="3" class="school">${SPELL_HEAD[sc]}</td></tr>${rows || '<tr><td colspan="3" class="spells">まだ使えない</td></tr>'}`;
   }).join('');
-  openModal(`<div class="sheetScroll"><h2>${c.name}</h2>
+  openModal(`<div class="sheetScroll"><h2>${c.name}${markHtml(c)}</h2>
   <div>${RACES[c.race].name}・${ALIGN_NAMES[c.align]}・${cl.name}${c.history && c.history.length ? `（元${c.history.map(k => CLASSES[k].name).join('・')}）` : ''}　Lv${c.level}　${c.age}歳</div>
   <div>HP ${c.hp}/${c.maxhp}　AC ${charAC(c)}　${STATUS_NAMES[c.status] || '健康'}${c.poison ? '・毒' : ''}</div>
   <div>経験値 ${c.exp.toLocaleString()}（次まで ${Math.max(0, expNext(c) - c.exp).toLocaleString()}）　倒した数 ${c.kills || 0}</div>
