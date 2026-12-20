@@ -33,7 +33,7 @@ const RAW = [
   ['requiemmace', '鎮魂の戦槌',     '鈍器',     'weapon', 30000, 'PBL',     { rare: 1, dmg: '2d8+3', hit: 3, slay: 'undead' }, 8],
   ['mistknife',   '霧隠れの短刀', '短い刃物', 'weapon', 18000, 'TN',      { rare: 1, dmg: '1d8+3', hit: 4 }, 6],
   ['starsword',   '星銀の剣',     '剣',       'weapon', 60000, 'FSL',     { rare: 2, dmg: '2d10+5', hit: 6, extraAtk: 1 }, 9],
-  ['greatkatana', '鬼哭丸', '刀',       'weapon', 80000, 'SN',      { rare: 2, dmg: '3d10+3', hit: 7, crit: 0.15 }, 9],
+  ['greatkatana', '鬼哭丸', '刀',       'weapon', 80000, 'S',       { rare: 2, dmg: '3d10+3', hit: 7, crit: 0.15 }, 9],
   // 鎧
   ['robe',        '長衣',         '衣',   'armor', 15,    ALL,       { ac: 1 }, 0],
   ['leather',     '革鎧',         '鎧',   'armor', 50,    'FPTBSLN', { ac: 2 }, 0],
