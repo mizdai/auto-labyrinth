@@ -6,7 +6,7 @@ import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN
 import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee, RARE_WEIGHT } from './items.js';
 import {
   isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
-  canCast, roleOf, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
+  canCast, roleOf, ninjaWantsBare, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
   KINDS, headcountTotals, createRecruit,
 } from './character.js';
 import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, THEME_VERSION, firstChangedFloor, OPEN } from './dungeon.js';
@@ -239,6 +239,7 @@ export class Game {
     yield* this.training(); this.leave();
     yield* this.identify(); this.leave();
     yield* this.shop(); this.leave();
+    yield* this.ninjaArm();
     this.sortParty();
     if (this.onSave) this.onSave();
     // 出発：行き先がランダム・巡回なら、この探索の目標の階を決める
@@ -534,7 +535,27 @@ export class Game {
     return this.bag.filter(x => x.identified && x.id === e.id)[0] === e;
   }
 
-  bestScoreFor(c, slot) { const e = c.equip[slot]; return e ? itemScore(c, ITEMS[e.id]) : 0; }
+  // 素手で戦う忍者は、持ち歩いている武器を「今の武器」として比べる
+  bestScoreFor(c, slot) { const e = c.equip[slot] || (slot === 'weapon' ? c.heldWeapon : null); return e ? itemScore(c, ITEMS[e.id]) : 0; }
+  // 武器を替える。素手で戦う忍者なら、持ち歩いている武器を入れ替える。前の品を返す
+  putWeapon(c, e) {
+    if (c.heldWeapon) { const old = c.heldWeapon; if (ninjaWantsBare(c, e)) c.heldWeapon = e; else { c.heldWeapon = null; c.equip.weapon = e; } return old; }
+    const old = c.equip.weapon; c.equip.weapon = e; return old;
+  }
+  // 忍者：Lv15から素手で戦う（武器は外して持ち歩く）。羅刹の爪を手に入れたら、それで戦う。
+  // レベルが下がってLv15を割ったら、持ち歩いていた武器を再び手にする
+  *ninjaArm() {
+    for (const c of this.party) {
+      if (c.cls !== 'ninja') { if (c.heldWeapon) { this.bag.push(c.heldWeapon); c.heldWeapon = null; } continue; }
+      if (c.equip.weapon && ninjaWantsBare(c, c.equip.weapon)) {
+        const e = c.equip.weapon; c.heldWeapon = e; c.equip.weapon = null;
+        this.log(`${c.name}は${ITEMS[e.id].name}を外し、素手で戦うことにした。`); yield 1;
+      } else if (c.heldWeapon && !ninjaWantsBare(c, c.heldWeapon)) {
+        const e = c.heldWeapon; c.equip.weapon = e; c.heldWeapon = null;
+        this.log(`${c.name}は${ITEMS[e.id].name}を${e.id === 'rasetsu' ? '手にはめた' : '再び手にした'}。`); yield 1;
+      }
+    }
+  }
 
   *shop() {
     // 袋の中から装備（店に入る前に済ませる）
@@ -594,8 +615,9 @@ export class Game {
         if (!it) continue;
         this.gold -= it.price;
         if (this.stock[it.id]) this.stock[it.id]--;
-        const old = c.equip[slot];
-        c.equip[slot] = { id: it.id, identified: true };
+        const ne = { id: it.id, identified: true };
+        const old = slot === 'weapon' ? this.putWeapon(c, ne) : c.equip[slot];
+        if (slot !== 'weapon') c.equip[slot] = ne;
         if (old) this.bag.push(old);
         this.log(`${c.name}は${it.name}を買った。（${it.price}G）`);
         yield 1;
@@ -650,10 +672,10 @@ export class Game {
         });
         if (bestI >= 0) {
           const e = this.bag.splice(bestI, 1)[0];
-          const old = c.equip[slot];
-          c.equip[slot] = e;
+          const old = slot === 'weapon' ? this.putWeapon(c, e) : c.equip[slot];
+          if (slot !== 'weapon') c.equip[slot] = e;
           if (old) this.bag.push(old);
-          this.log(`${c.name}は${ITEMS[e.id].name}を装備した。`);
+          this.log(`${c.name}は${ITEMS[e.id].name}を${c.heldWeapon === e ? '手に入れた（素手のまま持ち歩く）' : '装備した'}。`);
         }
       }
     }

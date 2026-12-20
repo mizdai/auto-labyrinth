@@ -222,7 +222,7 @@ function* partyAction(game, B, c, act) {
           if (g.mon.flags.physHalf) d = Math.max(1, Math.ceil(d / 2));   // 硬い体・不定形・霊体：武器のダメージ半減
           dmg += d; tgt.hp -= d;
           // 忍者・名刀の急所攻撃
-          const critP = (c.cls === 'ninja' && !c.equip.weapon ? Math.min(0.4, c.level * 0.02) : 0) + (w && w.crit ? w.crit : 0);
+          const critP = critChance(c, w);
           if (tgt.hp > 0 && critP > 0 && !g.mon.flags.boss && R.chance(critP)) {
             tgt.hp = 0; killed = true;
             game.log(`${c.name}は${g.mon.name}の急所を突いた！ 首をはねた！`, 'good', FX(P(c), [[G(g), 'dmg']]));
@@ -257,6 +257,14 @@ function* partyAction(game, B, c, act) {
       yield 1; return;
     }
   }
+}
+
+// 1打あたりの急所率。忍者は素手なら Lv×2%（上限40%）、武器を持っていても Lv×0.5%（上限10%）。
+// 急所の付いた武器の値とは足さず、高いほうを使う
+export function critChance(c, w) {
+  const wc = w && w.crit ? w.crit : 0;
+  if (c.cls !== 'ninja') return wc;
+  return Math.max(wc, w ? Math.min(0.10, c.level * 0.005) : Math.min(0.40, c.level * 0.02));
 }
 
 // ダメージの行の最後に付ける印：耐性でダメージが半分になったら*軽減*、特攻の武器で2倍になったら*倍打*

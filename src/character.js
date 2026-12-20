@@ -337,6 +337,7 @@ export function changeClass(c, cls) {
     const e = c.equip[s];
     if (e && !canEquip(c, ITEMS[e.id])) { removed.push(e); c.equip[s] = null; }
   }
+  if (c.heldWeapon) { removed.push(c.heldWeapon); c.heldWeapon = null; }   // 素手で戦う忍者が持ち歩いていた武器
   learnSpells(c);   // 転職先の職業でレベル1から使える呪文の習得判定
   restoreMP(c);
   return { from, removed };
@@ -389,6 +390,10 @@ export function weaponDice(c) {
   if (c.cls === 'ninja') return [2, 4 + Math.floor(c.level / 4), 0];
   return [1, 2, 0];
 }
+
+// 忍者はLv15から素手で戦う（羅刹の爪を持っていれば、それで戦う）
+export const NINJA_BARE_LV = 15;
+export function ninjaWantsBare(c, e) { return c.cls === 'ninja' && c.level >= NINJA_BARE_LV && !(e && e.id === 'rasetsu'); }
 
 export function canEquip(c, item) { return item.classes.includes(CLASSES[c.cls].key); }
 
