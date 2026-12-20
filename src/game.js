@@ -1119,6 +1119,12 @@ export class Game {
       return `${why}${why.endsWith('いっぱい') ? 'な' : ''}ので帰還する`;
     }
     const tf = targetFloor(this), f = this.floor;
+    // 玄室を倒し尽くしたあとの、上の階への往復（chooseGoal の lairBreak）
+    const lb = this.lairBreak;
+    if (lb && lb.home === tf) {
+      if (f === lb.home && this.goalLabel === 'up') return `いったん地下${f - 1}階へ上がる`;
+      if (f === lb.home - 1 && this.goalLabel === 'down') return `地下${lb.home}階へ戻る`;
+    }
     switch (this.goalLabel) {
       case 'boss': return '迷宮の主に挑む';
       case 'up': case 'lift': return `地下${tf}階へ戻る`;
