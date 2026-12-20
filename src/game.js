@@ -251,7 +251,7 @@ export class Game {
     this.stats.trips++;
     this.location = 'dungeon'; this.floor = 1;
     this.x = getFloor(this.seed, 1).up.x; this.y = getFloor(this.seed, 1).up.y; this.dir = 0;
-    this.mode = 'explore'; this.returnWhy = null; this.goalLabel = null; this.lairsCleared = []; this.lairsFled = [];
+    this.mode = 'explore'; this.returnWhy = null; this.goalLabel = null; this.lairsCleared = []; this.lairsFled = []; this.lairBreak = null;
     this.bagFullAtStart = this.bag.length >= BAG_MAX;
     this.knownMap()[this.y * W + this.x] = 1;
     this.log(`迷宮に入った。地下1階「${floorName(this.seed, 1)}」。`, 'sys');
@@ -1017,6 +1017,12 @@ export class Game {
     }
     if (this.mode === 'return') return upOrLift;
     const tf = targetFloor(this);
+    // 玄室を倒し尽くしたあとの階の移動（下の「探索済み」を参照）：ひとつ上の階へ上がり、すぐに下りて戻る
+    if (this.lairBreak && this.lairBreak.home !== tf) this.lairBreak = null;
+    if (this.lairBreak && this.floor === this.lairBreak.home) return { goal: (x, y) => x === F.up.x && y === F.up.y, label: 'up', avoidBoss: true };
+    if (this.lairBreak && this.floor === this.lairBreak.home - 1 && isKnown(F.down.x, F.down.y)) {
+      return { goal: (x, y) => x === F.down.x && y === F.down.y, label: 'down', avoidBoss: true };
+    }
     if (this.floor > tf) return upOrLift;
     if (F.elevator && !this.elevators.includes(this.floor)) {
       const E = F.elevator;
@@ -1083,6 +1089,12 @@ export class Game {
     }
     // 探索済み：玄室を回る or うろつく
     const lair = F.lairs.filter(l => !this.lairsCleared.includes(l.id) && !this.lairsFled.includes(l.id) && isKnown(l.x, l.y));
+    // 経験を積む階の玄室を全部倒したら、いったんひとつ上の階へ上がって、すぐに戻る。
+    // 階を移ると玄室の魔物は復活するので、戻ってからまた玄室を回る（倒した途端にその場で復活はしない）
+    if (!lair.length && this.floor === tf && this.floor >= 2 && F.lairs.length) {
+      this.lairBreak = { home: this.floor };
+      return { goal: (x, y) => x === F.up.x && y === F.up.y, label: 'up', avoidBoss: true };
+    }
     // 目的地は「いま立っていない」玄室の部屋（立っている部屋なら、すでに戦闘が起きているはず）
     const hereLair = this.lairIdAt(F, this.x, this.y);
     const lairT = lair.filter(l => l.id !== hereLair);
@@ -1091,8 +1103,6 @@ export class Game {
       // 地上へ戻ってレベルアップが必要か
       const knownCells = F.openCells().filter(p => isKnown(p.x, p.y) && (!reach || reach[p.y * W + p.x]));
       this.lastWander = knownCells.length ? R.pick(knownCells) : { x: F.up.x, y: F.up.y };
-      // 全玄室を掃除したら玄室を復活させる（いったん階を離れる代わり）
-      this.lairsCleared = [];
     }
     const t = this.lastWander;
     return { goal: (x, y) => x === t.x && y === t.y, label: 'wander', avoidBoss: true };
@@ -1220,6 +1230,7 @@ export class Game {
     this.lairsCleared = [];
     this.lairsFled = [];
     this.lastWander = null;
+    if (this.lairBreak && this.floor === this.lairBreak.home) this.lairBreak = null;
     this.knownMap()[this.y * W + this.x] = 1;
     if (this.mode !== 'return') this.mode = 'explore';
     yield 2;
