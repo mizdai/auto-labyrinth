@@ -1353,7 +1353,8 @@ export class Game {
       this.log(`${detector.name}は<${SPELL_BY_ID.minuki.name}>を唱えた。`, 'spell');
       yield 1;
       guess = R.int(100) < 95 ? trap : R.pick(traps);
-      this.log(guess === 'なし' ? '罠はないようだ。' : `罠は「${guess}」だ。`);
+      // <真実の眼>も5%は見立て違いがあるので、盗賊が調べたときと同じく言い切らない
+      this.log(guess === 'なし' ? '罠はないようだ。' : `罠は「${guess}」のようだ。`);
       yield 1;
     } else if (trapper.length) {
       this.log(`${identifier.name}が罠を調べた。`);
