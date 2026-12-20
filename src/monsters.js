@@ -130,7 +130,9 @@ const LOSS = { death: 1.5, stone: 0.4, drain: 0.3, paralyze: 0.4, poison: 0.1 };
 const PARTY_PHYS = 0.7;   // パーティの与えるダメージのうち打撃の割合（残りは呪文）
 const PARTY_SAVE = 0.35;  // 冒険者の抵抗の目安
 const BREATH_K = 3.75;    // 息1回の被害 ＝ HP × この値（5人に当たる分を含む）
-const EXP_K = 16.6, EXP_E = 1.388;   // 強さ → 経験値（全体の水準は旧来の式に合わせた）
+// 強さ → 経験値：係数 × 強さ^指数。地下6階の中くらいの魔物（強さ約24）で旧来の式（16.6 × 強さ^1.388）と同じ値になるよう係数を合わせ、
+// 指数を下げて、序盤はやや多め・終盤（強い魔物）は控えめにした
+const EXP_K = 30.147, EXP_E = 1.2;
 export function monsterPower(m) {
   const F = m.flags, hp = diceAvg(m.hp);
   // ① 倒しにくさ：HP ÷ パーティの攻撃1点が実際に効く割合
