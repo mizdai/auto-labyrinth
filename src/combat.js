@@ -119,6 +119,7 @@ export function* battle(game, groups, opts = {}) {
   while (!B.result) {
     B.round++;
     const acts = [];
+    B.surprise = surprise;   // 不意打ちのターンは、先手を取った側も呪文を唱えられない（ブレスは吐ける）
     if (surprise !== 'monster') {
       const choices = chooseActions(game, B);
       for (const c of party) if (canAct(c) && choices.has(c)) acts.push({ who: c, side: 'p', act: choices.get(c), init: R.d(10) + agiBonus(c) * 2 });
@@ -135,6 +136,7 @@ export function* battle(game, groups, opts = {}) {
       if (!liveGroups(B).length) B.result = 'win';
       else if (!party.some(c => canAct(c) || c.status === 'asleep')) B.result = 'wipe';
     }
+    B.surprise = null;
     if (B.result) break;
     // ラウンド終了処理
     for (const c of party) {
@@ -546,7 +548,7 @@ function* monsterAction(game, B, g, u) {
   }
   // 呪文
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0;
-  if ((mlv || plv) && !u.silenced && R.chance(m.flags.cast ? m.flags.cast / 100 : m.flags.boss ? 0.55 : 0.45)) {
+  if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(m.flags.cast ? m.flags.cast / 100 : m.flags.boss ? 0.55 : 0.45)) {
     const pool = [];
     for (let l = Math.max(1, mlv - 2); l <= mlv; l++) if (MON_MAGE[l]) pool.push(...MON_MAGE[l]);
     for (let l = Math.max(1, plv - 2); l <= plv; l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);

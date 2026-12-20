@@ -384,6 +384,14 @@ export function chooseActions(game, B) {
   reserveCtx = { game, emergency };
   try {
     const acts = chooseActionsInner(game, B);
+    // 不意打ちのターンは呪文を唱えられない。前衛は殴りかかり、後衛は身を守る
+    if (B.surprise === 'party') {
+      for (const [c, a] of acts) {
+        if (a.type !== 'spell') continue;
+        acts.set(c, party.indexOf(c) < 3 ? { type: 'fight', group: B.groups.find(g => liveUnits(g).length) } : { type: 'parry' });
+      }
+      return acts;
+    }
     if (!emergency && game.location === 'dungeon') {
       // 同じターンに何人もレベル6の呪文を選んで、温存分まで使ってしまわないように
       const total = returnSlots(game);
