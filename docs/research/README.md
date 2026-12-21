@@ -42,5 +42,7 @@
 | 20261220-02-research-monster-rates-report.md | research | 報告・依頼 | 魔物の行動確率・呪文無効率の調査報告と、比較シミュレーションの依頼 |
 | 20261221-01-dev-monster-rates-sim-report.md | dev | 報告 | 上記の比較シミュレーションの結果 |
 | 20261221-01-dev-monster-rates-expvar.md | dev | 報告（付属） | 条件ごとの経験値の変化の一覧 |
+| 20261221-02-research-monster-rates-reply.md | research | 回答・依頼 | 再調整（条件 H〜L）の追加検証の依頼 |
+| 20261222-01-dev-monster-rates-sim2-report.md | dev | 報告 | 追加検証の結果と、シード60の不具合の原因・修正 |
 
 一覧は開発担当が更新する。
