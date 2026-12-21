@@ -49,5 +49,6 @@
 | 20261222-04-dev-escape-ai-report.md | dev | 報告 | 早期撤退AIの比較結果 |
 | 20261222-05-research-escape-rate-report.md | research | 報告・依頼 | 逃走判断と成功率の調査、K＋＋の比較依頼 |
 | 20261222-06-dev-escape-rate-report.md | dev | 報告 | K＋＋（逃走成功率の変更）の比較結果 |
+| 20261222-07-dev-lair-retry-report.md | dev | 報告 | 避けられない玄室での逃走を2回まで許す変更の比較結果 |
 
 一覧は開発担当が更新する。
