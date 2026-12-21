@@ -44,5 +44,8 @@
 | 20261221-01-dev-monster-rates-expvar.md | dev | 報告（付属） | 条件ごとの経験値の変化の一覧 |
 | 20261221-02-research-monster-rates-reply.md | research | 回答・依頼 | 再調整（条件 H〜L）の追加検証の依頼 |
 | 20261222-01-dev-monster-rates-sim2-report.md | dev | 報告 | 追加検証の結果と、シード60の不具合の原因・修正 |
+| 20261222-02-research-monster-rates-sim2-reply.md | research | 回答・依頼 | 再調整の評価と、M・N・O の比較依頼（03 で保留） |
+| 20261222-03-research-escape-ai-request.md | research | 依頼 | 早期撤退AI（K＋）の比較依頼 |
+| 20261222-04-dev-escape-ai-report.md | dev | 報告 | 早期撤退AIの比較結果 |
 
 一覧は開発担当が更新する。
