@@ -791,6 +791,25 @@ export class Game {
         const unexplored = (x, y) => !known[y * W + x];
         path = findPath(F, known, this.x, this.y, unexplored, avoid, this.dir);
       }
+      // 一度逃げた玄室に入る道しか見つからないとき：その玄室も罠も通らずに行ける未踏の区画があれば、先に探す（迂回路が見つかるかもしれない）。
+      // それもなければ、本当に避けられない玄室（mustLair）として踏み込む
+      let mustLair = null;
+      if (path && path.length) {
+        const hereLid = this.lairIdAt(F, this.x, this.y);
+        const shut = (x, y) => { const l = this.lairIdAt(F, x, y); return l !== null && l !== hereLid && this.fledLair(l); };
+        let x = this.x, y = this.y;
+        for (const dd of path) { x += DX[dd]; y += DY[dd]; if (shut(x, y)) { mustLair = this.lairIdAt(F, x, y); break; } }
+        if (mustLair !== null) {
+          const goalNew = (x, y) => !known[y * W + x] && !shut(x, y) && !this.sensedBossAt(F, x, y);
+          const block = (x, y) => {
+            if (shut(x, y)) return 'block';
+            const a = avoid(x, y), l = this.lairIdAt(F, x, y);
+            return a && (l === null || this.lairsCleared.includes(l)) ? 'block' : a;
+          };
+          const alt = findPath(F, known, this.x, this.y, goalNew, block, this.dir);
+          if (alt && alt.length) { path = alt; mustLair = null; }
+        }
+      }
       if (!path || !path.length) {
         stuck++;
         if (stuck > 3) { // 行き先が見つからない：ランダムに歩く
@@ -808,7 +827,8 @@ export class Game {
       if (this.recent.length > 60) this.recent.shift();
       if (this.recent.length === 60 && new Set(this.recent).size <= 4 && label !== 'up' && label !== 'lift' && label !== 'down') {
         this.recent = [];
-        const far = F.openCells().filter(p => known[p.y * W + p.x] && Math.abs(p.x - this.x) + Math.abs(p.y - this.y) >= 8);
+        const free = this.wanderable(F, known);
+        const far = F.openCells().filter(p => free[p.y * W + p.x] && Math.abs(p.x - this.x) + Math.abs(p.y - this.y) >= 8);
         if (far.length) { this.lastWander = R.pick(far); this.forceWander = 40; }
       }
       {
@@ -817,7 +837,7 @@ export class Game {
         const entering = nlid !== null && nlid !== this.lairIdAt(F, this.x, this.y) && !this.lairsCleared.includes(nlid) && label !== 'lair';
         // 一度逃げた玄室（避けられずに入る＝逃げずに戦い切る玄室）の手前：
         // 帰還の呪文があれば地上へ帰り、なければできるだけ全員を回復させてから入る
-        if (entering && this.lairsFled.includes(nlid)) {
+        if (entering && nlid === mustLair) {
           if (yield* this.castReturn('避けられない玄室の手前で、')) return;
           if (sinceCamp > 0 && this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp)) {
             const did = yield* this.camp(1.0);
@@ -913,8 +933,8 @@ export class Game {
         yield 1;
         res = yield* battle(this, makeEncounter(this.floor, { seed: this.seed }));
       } else if (enteredLair !== null && !this.lairsCleared.includes(enteredLair)) {
-        // 一度逃げた玄室に再び入るのは避けられない場合だけ。今度は退かずに全力で戦う
-        const forced = fromOutside && this.lairsFled.includes(enteredLair);
+        // 一度逃げた玄室に、ほかに道がないと確かめたうえで入るときは、今度は退かずに全力で戦う
+        const forced = fromOutside && enteredLair === mustLair;
         this.log(forced ? '避けられない玄室だ。覚悟を決めて踏み込んだ。' : '玄室に入った。', 'sys');
         yield 1;
         res = yield* battle(this, makeEncounter(this.floor, { lair: true, seed: this.seed }), { lair: true, noRun: forced });
@@ -957,6 +977,30 @@ export class Game {
     if (room < 0) return null;
     if (!F._lairSet) F._lairSet = new Set(F.lairs.map(l => l.id));
     return F._lairSet.has(room) ? room : null;
+  }
+
+  // 一度逃げ出して、まだ倒していない玄室か
+  fledLair(id) { return this.lairsFled.includes(id) && !this.lairsCleared.includes(id); }
+
+  // うろつく行き先にしてよい区画：逃げ出した玄室に入らずに、知っている道だけで行けるところ
+  wanderable(F, known) {
+    const ok = new Uint8Array(W * H);
+    const start = this.lairIdAt(F, this.x, this.y);
+    const q = [[this.x, this.y]]; ok[this.y * W + this.x] = 1;
+    while (q.length) {
+      const [x, y] = q.pop();
+      for (let d = 0; d < 4; d++) {
+        if (!F.passable(x, y, d)) continue;
+        const nx = x + DX[d], ny = y + DY[d], i = ny * W + nx;
+        if (ok[i] || !known[i]) continue;
+        const l = this.lairIdAt(F, nx, ny);
+        if (l !== null && l !== start && this.fledLair(l)) continue;
+        ok[i] = 1; q.push([nx, ny]);
+      }
+    }
+    // いま立っている部屋が逃げ出した玄室なら、通り抜けはできるが行き先にはしない
+    if (start !== null && this.fledLair(start)) for (let i = 0; i < ok.length; i++) if (ok[i] && this.lairIdAt(F, i % W, (i / W) | 0) === start) ok[i] = 0;
+    return ok;
   }
 
   // 帰還の呪文（<帰還の祈り>・<転移の門>）で地上へ。唱えられる仲間がいなければ false
@@ -1020,7 +1064,7 @@ export class Game {
     if (this.forceWander > 0 && this.lastWander && this.mode !== 'return') {
       this.forceWander--;
       const t = this.lastWander;
-      if (!(t.x === this.x && t.y === this.y)) return { goal: (x, y) => x === t.x && y === t.y, label: 'wander', avoidBoss: true };
+      if (!(t.x === this.x && t.y === this.y) && this.wanderable(F, known)[t.y * W + t.x]) return { goal: (x, y) => x === t.x && y === t.y, label: 'wander', avoidBoss: true };
       this.forceWander = 0;
     }
     // かんぬきの扉に気づいていれば、まず外しに行く（帰還中でも、近道は帰り道の助けになる）
@@ -1125,9 +1169,11 @@ export class Game {
     const hereLair = this.lairIdAt(F, this.x, this.y);
     const lairT = lair.filter(l => l.id !== hereLair);
     if (lairT.length) return { goal: (x, y) => lairT.some(l => l.id === this.lairIdAt(F, x, y)), label: 'lair', avoidBoss: true };
-    if (!this.lastWander || (this.lastWander.x === this.x && this.lastWander.y === this.y)) {
+    // 逃げ出した玄室の中や、その玄室を通らないと行けないところへは、うろつきに行かない
+    const free = this.wanderable(F, known);
+    if (!this.lastWander || (this.lastWander.x === this.x && this.lastWander.y === this.y) || !free[this.lastWander.y * W + this.lastWander.x]) {
       // 地上へ戻ってレベルアップが必要か
-      const knownCells = F.openCells().filter(p => isKnown(p.x, p.y) && (!reach || reach[p.y * W + p.x]));
+      const knownCells = F.openCells().filter(p => free[p.y * W + p.x] && (!reach || reach[p.y * W + p.x]));
       this.lastWander = knownCells.length ? R.pick(knownCells) : { x: F.up.x, y: F.up.y };
     }
     const t = this.lastWander;
