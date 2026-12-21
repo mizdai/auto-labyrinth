@@ -960,8 +960,8 @@ export class Game {
           yield* this.wipe(bossG ? bossG.mon.name : null);
           return;
         }
-        // 逃げたら1歩前のマスに戻る（向きはそのまま）
-        if (res.result === 'fled') { this.x = px; this.y = py; yield 1; }
+        // 逃げたら1歩前のマスに戻る（向きはそのまま）。前の野営から間がなくても、すぐに手当てが要るかを判断する
+        if (res.result === 'fled') { this.x = px; this.y = py; sinceCamp = Math.max(sinceCamp, 3); yield 1; }
         if (res.result === 'win') {
           this.sortParty();
           if (res.lair || res.boss || R.chance(0.3)) yield* this.chest(!!res.lair || !!res.boss);
