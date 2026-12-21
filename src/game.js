@@ -1064,14 +1064,18 @@ export class Game {
     const startFloor = /^\d+$/.test(this.settings.dest || '') ? +this.settings.dest : 0;
     const lairsLeft = startFloor && this.floor >= startFloor
       && F.lairs.some(l => !this.lairsCleared.includes(l.id) && !this.lairsFled.includes(l.id) && isKnown(l.x, l.y));
-    // 歩いて行ける所を探索し尽くしても下り階段へ歩いて行けない（テレポートでしか進めない階）：
-    // 見つけてあるテレポートの罠のうち、まだ踏んでいないものを踏んでみる。奥へ通じる罠（門）を踏めば、以後は道として使う
-    if (this.floor < tf && F.down && fullyExplored) {
+    // 歩いて行ける所を探索し尽くしても、まだ見つけていないものがある（テレポートでしか行けない区画がある階）：
+    // 見つけてあるテレポートの罠のうち、まだ踏んでいないものを踏んでみる。奥へ通じる罠（門）を踏めば、以後は道として使う。
+    // 目標の階より浅い階では下り階段、目標の階でも玄室・転移装置・ボスの部屋が見つかっていなければ試す
+    if (this.floor <= tf && fullyExplored) {
       const tried = this.teleTried[this.floor] || [];
       const gateKnown = F.gate && tried.includes(F.gate.y * W + F.gate.x);
       const toDown = (x, y) => x === F.down.x && y === F.down.y;
-      const onDown = this.x === F.down.x && this.y === F.down.y;   // 経路探索は自分の区画を行き先にできない
-      if (!gateKnown && !onDown && !(isKnown(F.down.x, F.down.y) && findPath(F, known, this.x, this.y, toDown, noTele))) {
+      const onDown = F.down && this.x === F.down.x && this.y === F.down.y;   // 経路探索は自分の区画を行き先にできない
+      const needDown = this.floor < tf && F.down && !onDown && !(isKnown(F.down.x, F.down.y) && findPath(F, known, this.x, this.y, toDown, noTele));
+      const needOther = F.lairs.some(l => !isKnown(l.x, l.y)) || (F.elevator && !isKnown(F.elevator.x, F.elevator.y))
+        || (F.boss && !this.bossBeaten && !this.bossSensed && !isKnown(F.boss.x, F.boss.y));
+      if (!gateKnown && (needDown || needOther)) {
         const untried = (x, y) => isKnown(x, y) && F.cell(x, y).type === 'teleport' && !tried.includes(y * W + x);
         if (findPath(F, known, this.x, this.y, untried, noTele)) return { goal: untried, label: 'teleport', avoidBoss: true };
       }
@@ -1111,9 +1115,9 @@ export class Game {
     }
     // 探索済み：玄室を回る or うろつく
     const lair = F.lairs.filter(l => !this.lairsCleared.includes(l.id) && !this.lairsFled.includes(l.id) && isKnown(l.x, l.y));
-    // 経験を積む階の玄室を全部倒したら、いったんひとつ上の階へ上がって、すぐに戻る。
+    // 経験を積む階の玄室を全部倒したら、いったんひとつ上の階へ上がって、すぐに戻る（知っている玄室がひとつもなければ往復しない）。
     // 階を移ると玄室の魔物は復活するので、戻ってからまた玄室を回る（倒した途端にその場で復活はしない）
-    if (!lair.length && this.floor === tf && this.floor >= 2 && F.lairs.length) {
+    if (!lair.length && this.floor === tf && this.floor >= 2 && F.lairs.some(l => isKnown(l.x, l.y))) {
       this.lairBreak = { home: this.floor };
       return { goal: (x, y) => x === F.up.x && y === F.up.y, label: 'up', avoidBoss: true };
     }
@@ -1150,7 +1154,8 @@ export class Game {
     switch (this.goalLabel) {
       case 'boss': return '迷宮の主に挑む';
       case 'up': case 'lift': return `地下${tf}階へ戻る`;
-      case 'down': case 'warp': case 'teleport': return `地下${tf}階を目指す`;
+      case 'down': case 'warp': return `地下${tf}階を目指す`;
+      case 'teleport': return f < tf ? `地下${tf}階を目指す` : `地下${f}階の奥を目指す`;
       case 'elevator': return '転移装置を作動させる';
       case 'unbar': return '近道の扉を開ける';
       // お金がなくて目標の階を浅くしているときは「体制を整える」、レベルの低い仲間に合わせているときは「鍛え直す」
