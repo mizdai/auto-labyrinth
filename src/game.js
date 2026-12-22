@@ -88,6 +88,9 @@ const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}とし�
 
 export const RESERVE_MAX = 6;   // 控えの冒険者の上限（町に戻ったとき、超えた分は有用さの低い者から引退・埋葬）
 
+// 逃げた玄室に入り直してからも、逃げてよい回数
+const LAIR_RETRY = 2;
+
 export class Game {
   constructor() {
     this.seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
@@ -835,7 +838,7 @@ export class Game {
         const nc = F.cell(this.x + DX[d], this.y + DY[d]);
         const nlid = this.lairIdAt(F, this.x + DX[d], this.y + DY[d]);
         const entering = nlid !== null && nlid !== this.lairIdAt(F, this.x, this.y) && !this.lairsCleared.includes(nlid) && label !== 'lair';
-        // 一度逃げた玄室（避けられずに入る＝逃げずに戦い切る玄室）の手前：
+        // 一度逃げた玄室（ほかに道がなく、避けられない玄室）の手前：
         // 帰還の呪文があれば地上へ帰り、なければできるだけ全員を回復させてから入る
         if (entering && nlid === mustLair) {
           if (yield* this.castReturn('避けられない玄室の手前で、')) return;
@@ -933,15 +936,20 @@ export class Game {
         yield 1;
         res = yield* battle(this, makeEncounter(this.floor, { seed: this.seed }));
       } else if (enteredLair !== null && !this.lairsCleared.includes(enteredLair)) {
-        // 一度逃げた玄室に、ほかに道がないと確かめたうえで入るときは、今度は退かずに全力で戦う
-        const forced = fromOutside && enteredLair === mustLair;
-        this.log(forced ? '避けられない玄室だ。覚悟を決めて踏み込んだ。' : '玄室に入った。', 'sys');
+        // 一度逃げた玄室に、ほかに道がないと確かめたうえで入るとき：
+        // 入り直してからも LAIR_RETRY 回までは逃げてよい。それを超えたら、退かずに全力で戦う（いつまでも出入りを繰り返さないため）
+        const must = fromOutside && enteredLair === mustLair;
+        const fledN = this.lairsFled.filter(l => l === enteredLair).length;   // この玄室から逃げた回数（最初の1回を含む）
+        const forced = must && fledN > LAIR_RETRY;
+        this.log(forced ? '避けられない玄室だ。もう退かないと覚悟を決め、全力で踏み込んだ。'
+          : must ? '避けられない玄室だ。危なければ退くつもりで踏み込んだ。' : '玄室に入った。', 'sys');
         yield 1;
         res = yield* battle(this, makeEncounter(this.floor, { lair: true, seed: this.seed }), { lair: true, noRun: forced });
         if (res.result === 'win' || res.result === 'peace') this.lairsCleared.push(enteredLair);
-        if (res.result === 'fled' && !this.lairsFled.includes(enteredLair)) {
-          this.lairsFled.push(enteredLair);
-          this.log('この玄室は避けて進もう。', 'sys');
+        if (res.result === 'fled') {
+          this.lairsFled.push(enteredLair);   // 逃げた回数だけ同じ玄室を並べて記録する
+          if (!fledN) this.log('この玄室は避けて進もう。', 'sys');
+          else if (must) this.log(fledN < LAIR_RETRY ? '態勢を立て直して、もう一度挑もう。' : '次に踏み込むときは、もう退けない。', 'sys');
         }
       } else if (cell.type === 'boss' && !this.bossBeaten) {
         const bossId = this.currentBoss();
@@ -1119,6 +1127,11 @@ export class Game {
       const needDown = this.floor < tf && F.down && !onDown && !(isKnown(F.down.x, F.down.y) && findPath(F, known, this.x, this.y, toDown, noTele));
       const needOther = F.lairs.some(l => !isKnown(l.x, l.y)) || (F.elevator && !isKnown(F.elevator.x, F.elevator.y))
         || (F.boss && !this.bossBeaten && !this.bossSensed && !isKnown(F.boss.x, F.boss.y));
+      // 門の先へ行ったことはあっても、探索し終える前に離れていたら、もう一度門を通って続きを探す
+      if (gateKnown && (needDown || needOther)) {
+        const rest = (x, y) => !isKnown(x, y) && !this.sensedBossAt(F, x, y);
+        if (findPath(F, known, F.gate.dest.x, F.gate.dest.y, rest, noTele)) return { goal: rest, label: 'explore', avoidBoss: true };
+      }
       if (!gateKnown && (needDown || needOther)) {
         const untried = (x, y) => isKnown(x, y) && F.cell(x, y).type === 'teleport' && !tried.includes(y * W + x);
         if (findPath(F, known, this.x, this.y, untried, noTele)) return { goal: untried, label: 'teleport', avoidBoss: true };

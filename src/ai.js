@@ -75,6 +75,17 @@ function damageSpells(c, kinds) {
   return SPELLS.filter(s => s.effect === 'damage' && !s.only && kinds.includes(s.target) && usable(c, s));
 }
 
+// 早期撤退を選ぶ確率。動ける仲間が3分の2以下、または複数グループを相手に高位の範囲攻撃を使い切っているときは、危険度を1.2倍に見る
+const BIG_SPELLS = ['raimei', 'gouka', 'metsubou', 'tenbatsu'].map(id => SPELL_BY_ID[id]);
+function earlyRunChance(party, groups, dg) {
+  const able = party.filter(canAct);
+  const few = able.length <= party.length * 2 / 3;
+  const dry = groups.length >= 2 && BIG_SPELLS.some(sp => able.some(c => knowsSpell(c, sp)))
+    && !BIG_SPELLS.some(sp => able.some(c => usable(c, sp)));
+  const d = dg * (few || dry ? 1.2 : 1);
+  return Math.min(0.4, Math.max(0, 0.2 * (d - 2)));
+}
+
 // 戦闘中の行動選択
 function chooseActionsInner(game, B) {
   const party = game.party;
@@ -91,6 +102,14 @@ function chooseActionsInner(game, B) {
   if (!B.noRun && ((dg > P.runDanger * tired && avgHp < 0.5) || (dg > 0.8 && avgHp < 0.3))) {
     const runner = party.find(canAct);
     if (runner) { acts.set(runner, { type: 'run' }); return acts; }
+  }
+  // 早期撤退：手ごわい相手なら、傷つく前でも退くことがある。
+  // 敵味方の両方が動ける最初のラウンドに一度だけ決める（強敵に挑む機会を残すため、確率は最大40%）
+  if (!B.noRun && !B.surprise && !B.earlyChecked) {
+    B.earlyChecked = true;
+    const p = earlyRunChance(party, groups, dg);
+    const runner = party.find(canAct);
+    if (p > 0 && runner && R.chance(p)) { acts.set(runner, { type: 'run' }); return acts; }
   }
 
   const healTargets = new Set();

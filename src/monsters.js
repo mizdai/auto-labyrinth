@@ -1,6 +1,7 @@
 // モンスター定義（オリジナル）
 // [id, 名前, Lv, HP, AC, 攻撃, 出現数, 出現階, 種別, 特殊能力]
-// 特殊能力: poison paralyze stone sleep drainN crit breath regen mageN priestN resistN noSleep flee call undead boss castN（呪文を唱える確率％）
+// 特殊能力: poison paralyze stone sleep drainN crit breath regen mageN priestN resistN noSleep flee call undead boss castN（呪文を唱える確率％。指定がなければ45）
+//   breathRateN（息を吐く確率％。指定がなければ30）
 //   physHalf（武器のダメージ半減：硬い体・不定形・霊体）spellHalf（攻撃呪文のダメージ半減：竜の鱗）
 //   noStone（石化の呪文が効かない：石や金属の体・石像・自分が石化させる魔物）
 //   poisonRateN・paralyzeRateN・stoneRateN・drainRateN（その魔物だけ特殊攻撃の発生率をN%にする。書かなければ SPECIAL_RATE）
@@ -12,92 +13,92 @@ const RAW = [
   ['slime',      'ブルースライム',       1, '2d4',  9, '1d4',           '1d4', '1-2', 'slime', 'noSleep physHalf'],
   ['kobold',     'コボルト',     1, '1d6',  8, '1d4',           '1d5', '1-3', 'humanoid', ''],
   ['footpad',    '追い剥ぎ',       1, '1d6',  9, '1d5',           '1d3', '1-2', 'human', 'flee'],
-  ['apprentice', '見習いメイジ',   1, '1d4', 10, '1d3',           '1d3', '1-3', 'caster', 'mage1'],
+  ['apprentice', '見習いメイジ',   1, '1d4', 10, '1d3',           '1d3', '1-3', 'caster', 'mage1 cast60'],
   ['bonedog',    'スカルハウンド',           2, '2d4',  7, '1d4',           '1d3', '1-3', 'undead', 'undead noSleep'],
   ['goblin',     'ゴブリン',     2, '2d6',  6, '1d6',           '2d3', '2-4', 'humanoid', ''],
   ['wilddog',    '飢えた野犬',     2, '2d6',  7, '1d5',           '2d3', '2-3', 'beast', ''],
   ['viper',      'ヴァイパー',           2, '2d5',  6, '1d3',           '1d3', '2-4', 'beast', 'poison'],
   ['zombie',     'ゾンビ',       2, '2d8',  9, '1d6',           '1d4', '2-4', 'undead', 'undead noSleep'],
-  ['acolyte',    '背教の修道士',   2, '2d6',  8, '1d4',           '1d3', '2-4', 'caster', 'priest1'],
+  ['acolyte',    '背教の修道士',   2, '2d6',  8, '1d4',           '1d3', '2-4', 'caster', 'priest1 cast60'],
   ['skeleton',   'スケルトン',         3, '3d6',  5, '1d7',           '2d3', '2-5', 'undead', 'undead noSleep'],
   ['bandit',     'バンディット',       3, '3d8',  5, '1d8',           '1d4', '3-5', 'human', ''],
   ['spider',     'パラライズスパイダー',       3, '3d6',  6, '1d4',           '1d3', '3-5', 'insect', 'paralyze'],
-  ['sorcerer',   '呪術師',         3, '3d4',  9, '1d4',           '1d4', '3-5', 'caster', 'mage2'],
+  ['sorcerer',   '呪術師',         3, '3d4',  9, '1d4',           '1d4', '3-5', 'caster', 'mage2 cast70'],
   ['beetle',     'アイアンビートル',         3, '3d8',  3, '1d6',           '1d3', '3-5', 'insect', 'physHalf'],
   ['orc',        'オーク',     4, '4d8',  5, '1d8',           '2d3', '4-6', 'humanoid', ''],
   ['ghoul',      'グール',       4, '4d6',  6, '1d3,1d6',   '1d4', '4-6', 'undead', 'undead paralyze noSleep'],
   ['wisp',       'ウィルオウィスプ',           4, '3d6',  2, '1d6',           '1d4', '4-6', 'spirit', 'resist20 noSleep mage1 physHalf'],
-  ['magician',   'アデプトメイジ',         5, '4d6',  8, '1d4',           '1d4', '4-6', 'caster', 'mage3'],
+  ['magician',   'アデプトメイジ',         5, '4d6',  8, '1d4',           '1d4', '4-6', 'caster', 'mage3 cast70'],
   ['werewolf',   'ワーウルフ',           5, '5d8',  5, '1d4,1d4,1d6',   '1d3', '4-6', 'beast', ''],
   ['bladehare',  '首狩りウサギ',       5, '3d8',  3, '1d4',           '2d3', '4-6', 'beast', 'crit'],
   ['basilisk',   'バジリスク',     7, '7d8',  3, '1d8,1d6',       '1d2', '6-8', 'beast', 'stone noStone'],
   ['troll',      'トロール',     6, '6d8',  4, '1d6,1d6,2d6',   '1d3', '5-7', 'giant', 'regen'],
-  ['darkpriest', '黒衣の司祭',     6, '5d8',  5, '1d6',           '1d4', '5-7', 'caster', 'priest5'],
+  ['darkpriest', '黒衣の司祭',     6, '5d8',  5, '1d6',           '1d4', '5-7', 'caster', 'priest5 cast70'],
   ['minotaur',   'ミノタウロス',         7, '11d8',  4, '2d6,1d10',      '1d2', '5-7', 'giant', ''],
-  ['wraith',     'レイス',       7, '7d8',  2, '1d10',          '1d3', '6-8', 'undead', 'undead drain1 noSleep'],
-  ['firespirit', '炎の精霊',         7, '6d8',  3, '2d6',           '1d2', '6-8', 'spirit', 'breath noSleep resist20'],
+  ['wraith',     'レイス',       7, '7d8',  2, '1d10',          '1d3', '6-8', 'undead', 'undead drain1 noSleep resist20'],
+  ['firespirit', '炎の精霊',         7, '6d8',  3, '2d6',           '1d2', '6-8', 'spirit', 'breath breathRate40 noSleep resist30'],
   ['chimera',    'キメラ',         8, '8d8',  3, '1d8,1d8,2d6',   '1d2', '6-8', 'beast', 'breath'],
-  ['archmage',   'アーチメイジ',       8, '6d8',  4, '1d6',           '1d3', '6-8', 'caster', 'mage5 resist20'],
-  ['golem',      'ストーンゴーレム',       8, '10d8', 1, '3d6',           '1d1', '6-8', 'golem', 'noSleep resist40 physHalf noStone'],
-  ['youngdragon','レッサードラゴン',         9, '9d8',  0, '1d10,1d10,2d8', '1d2', '7-9', 'dragon', 'breath spellHalf'],
-  ['vampire',    'ヴァンパイア',        10, '10d8', 0, '1d10',          '1d2', '7-9', 'undead', 'undead drain2 regen mage3 noSleep'],
-  ['gargoyle',   'ガーゴイル',         8, '8d8',  0, '1d6,1d6,1d8',   '1d4', '7-9', 'demon', 'noSleep physHalf noStone'],
+  ['archmage',   'アーチメイジ',       8, '6d8',  4, '1d6',           '1d3', '6-8', 'caster', 'mage5 resist20 cast65'],
+  ['golem',      'ストーンゴーレム',       8, '10d8', 1, '3d6',           '1d1', '6-8', 'golem', 'noSleep resist50 physHalf noStone'],
+  ['youngdragon','レッサードラゴン',         9, '9d8',  0, '1d10,1d10,2d8', '1d2', '7-9', 'dragon', 'breath breathRate45 spellHalf resist10'],
+  ['vampire',    'ヴァンパイア',        10, '10d8', 0, '1d10',          '1d2', '7-9', 'undead', 'undead drain2 regen mage3 noSleep resist30'],
+  ['gargoyle',   'ガーゴイル',         8, '8d8',  0, '1d6,1d6,1d8',   '1d4', '7-9', 'demon', 'noSleep physHalf noStone resist40'],
   ['frostgiant', 'フロストジャイアント',      11, '12d8', 2, '3d8,3d8',       '1d2', '8-10', 'giant', 'breath'],
-  ['lesserdemon','レッサーデーモン',      11, '11d8',-1, '2d6,2d6',       '1d3', '8-10', 'demon', 'mage5 resist30 call'],
-  ['necromancer','ネクロマンサー',      12, '9d8',  2, '1d8',           '1d2', '8-10', 'caster', 'mage6 priest4 resist20'],
-  ['poisondragon','ヴェノムドラゴン',         12, '12d8',-1, '2d8,2d8,3d6',   '1d2', '8-10', 'dragon', 'breath poison spellHalf'],
-  ['elderdragon','エルダードラゴン',        15, '15d10',-3, '3d8,3d8,4d6',  '1d2', '10-10', 'dragon', 'breath resist20 spellHalf'],
-  ['lich',       'リッチ',      15, '12d10',-2, '1d10',         '1d1', '10-10', 'undead', 'undead drain2 paralyze mage7 resist50 noSleep'],
-  ['greaterdemon','グレーターデーモン',     16, '14d10',-4, '3d6,3d6',      '1d2', '10-10', 'demon', 'mage6 resist50 call noSleep'],
-  ['shadowmaster','忍びの頭領', 14, '12d8',-4, '2d8,2d8',       '1d3', '9-10', 'human', 'crit'],
+  ['lesserdemon','レッサーデーモン',      11, '11d8',-1, '2d6,2d6',       '1d3', '8-10', 'demon', 'mage5 resist40 call cast50'],
+  ['necromancer','ネクロマンサー',      12, '9d8',  2, '1d8',           '1d2', '8-10', 'caster', 'mage6 priest4 resist30 cast75'],
+  ['poisondragon','ヴェノムドラゴン',         12, '12d8',-1, '2d8,2d8,3d6',   '1d2', '8-10', 'dragon', 'breath breathRate45 poison spellHalf resist20'],
+  ['elderdragon','エルダードラゴン',        15, '15d10',-3, '3d8,3d8,4d6',  '1d2', '10-10', 'dragon', 'breath breathRate50 resist30 spellHalf'],
+  ['lich',       'リッチ',      15, '12d10',-2, '1d10',         '1d1', '10-10', 'undead', 'undead drain2 paralyze mage7 resist50 noSleep cast65'],
+  ['greaterdemon','グレーターデーモン',     16, '14d10',-4, '3d6,3d6',      '1d2', '10-10', 'demon', 'mage6 resist80 call noSleep cast55'],
+  ['shadowmaster','忍びの頭領', 14, '12d8',-4, '2d8,2d8',       '1d3', '9-10', 'human', 'crit resist50'],
   // ---- 追加の45種（ゲームごとに各階の約6割が選ばれる） ----
   ['mosshopper', '苔ガエル',       1, '1d5',  8, '1d3',           '2d3', '1-1', 'beast', ''],
   ['cavecrab',   'ケイブクラブ',       1, '1d6',  6, '1d4',           '1d4', '1-2', 'beast', 'physHalf'],
   ['greenooze',  'グリーンスライム',       1, '2d4',  9, '1d3',           '1d3', '1-3', 'slime', 'poison noSleep physHalf'],
   ['genin',      '下忍',           4, '4d8',  4, '1d6,1d4',       '2d2', '3-5', 'human', 'crit'],
-  ['chunin',     '中忍',           8, '7d8',  1, '1d8,1d6',       '1d3', '6-8', 'human', 'crit poison'],
-  ['jonin',      '上忍',          11, '10d8', -2, '2d6,1d8',       '1d3', '8-10', 'human', 'crit noSleep'],
+  ['chunin',     '中忍',           8, '7d8',  1, '1d8,1d6',       '1d3', '6-8', 'human', 'crit poison resist10'],
+  ['jonin',      '上忍',          11, '10d8', -2, '2d6,1d8',       '1d3', '8-10', 'human', 'crit noSleep resist30'],
   ['imp',        'インプ',         1, '1d4',  7, '1d2',           '2d4', '1-3', 'demon', 'flee'],
-  ['streetseer', '放浪の祈祷師',     1, '1d5', 10, '1d3',           '1d2', '1-3', 'caster', 'priest1'],
+  ['streetseer', '放浪の祈祷師',     1, '1d5', 10, '1d3',           '1d2', '1-3', 'caster', 'priest1 cast60'],
   ['deserter',   '逃亡兵',         2, '2d6',  7, '1d6',           '1d4', '1-3', 'human', ''],
   ['ratman',     'ラットマン',     2, '2d5',  7, '1d4',           '2d3', '2-3', 'humanoid', ''],
   ['thornlizard','スパイクリザード',         2, '2d6',  6, '1d4',           '1d3', '2-4', 'beast', 'poison'],
   ['wanderbone', 'さまよう骸骨',     2, '2d5',  8, '1d5',           '1d4', '2-4', 'undead', 'undead noSleep'],
   ['mudman',     'マッドマン',         2, '3d6',  8, '1d6',           '1d3', '2-4', 'golem', 'noSleep noStone'],
-  ['hedgewitch', '森の魔女',       3, '2d6',  9, '1d4',           '1d2', '2-4', 'caster', 'mage1 priest1'],
+  ['hedgewitch', '森の魔女',       3, '2d6',  9, '1d4',           '1d2', '2-4', 'caster', 'mage1 priest1 cast60'],
   ['lizardman',  'リザードマン',   3, '3d8',  5, '1d8',           '1d4', '2-5', 'humanoid', ''],
   ['crow',       'キャリオンクロウ',         3, '2d8',  5, '1d4,1d4',       '2d3', '2-5', 'beast', 'flee'],
   ['jar',        '人喰い壺',       4, '3d8',  4, '1d6',           '1d2', '3-5', 'golem', 'noSleep paralyze noStone'],
   ['bogshade', '沼の亡霊', 4, '3d8', 4, '1d6', '1d3', '3-5', 'spirit', 'noSleep resist10 mage1 physHalf'],
   ['ironhound', 'アイアンハウンド', 4, '3d6', 3, '1d6', '1d4', '4-6', 'golem', 'noSleep breath physHalf noStone'],
-  ['cultist', '邪教の信徒', 4, '3d8', 7, '1d6', '1d4', '4-6', 'caster', 'priest4'],
+  ['cultist', '邪教の信徒', 4, '3d8', 7, '1d6', '1d4', '4-6', 'caster', 'priest4 cast70'],
   ['banditchief', 'バンディットロード', 5, '5d8', 4, '1d8,1d8', '1d2', '4-6', 'human', ''],
   ['harpy',      'ハーピー',       5, '5d6',  4, '1d6',           '1d2', '4-6', 'humanoid', 'paralyze poison'],
   ['mummy', 'マミー', 5, '6d8', 5, '1d8', '1d3', '4-6', 'undead', 'undead noSleep poison'],
-  ['dustdevil',  'ダストデビル',       5, '4d8',  2, '1d6',           '1d3', '5-6', 'spirit', 'breath noSleep'],
+  ['dustdevil',  'ダストデビル',       5, '4d8',  2, '1d6',           '1d3', '5-6', 'spirit', 'breath breathRate40 noSleep'],
   ['ogre', 'オーガ', 6, '6d8', 5, '2d8,1d8', '1d3', '5-6', 'giant', ''],
   ['ghostwolf', 'ゴーストウルフ', 6, '6d8', 3, '1d8,1d8', '2d3', '5-7', 'spirit', 'noSleep resist10 physHalf'],
   ['mercenary', 'ソードマン', 6, '6d8', 2, '1d10,1d8', '1d4', '5-7', 'human', ''],
-  ['witchdoctor','呪医',           6, '5d8',  6, '1d6',           '1d3', '5-7', 'caster', 'priest4 mage2'],
-  ['gorgon',     'メデューサ',     7, '6d8',  4, '1d6',           '1d2', '6-8', 'caster', 'stone mage3 noStone'],
+  ['witchdoctor','呪医',           6, '5d8',  6, '1d6',           '1d3', '5-7', 'caster', 'priest4 mage2 cast70'],
+  ['gorgon',     'メデューサ',     7, '6d8',  4, '1d6',           '1d2', '6-8', 'caster', 'stone mage3 noStone resist20'],
   ['manticore',  'マンティコア',         7, '7d8',  3, '1d8,1d8,1d6',   '1d2', '6-8', 'beast', 'poison'],
   ['cockatrice', 'コカトリス',     5, '3d8',  4, '1d4',           '2d2', '5-7', 'beast', 'stone noStone'],
-  ['icesprite',  '氷の精霊',         7, '7d8',  2, '1d8',           '1d3', '6-8', 'spirit', 'breath noSleep resist20'],
+  ['icesprite',  '氷の精霊',         7, '7d8',  2, '1d8',           '1d3', '6-8', 'spirit', 'breath breathRate40 noSleep resist30'],
   ['bonegiant',  'スカルジャイアント',       8, '18d8',  3, '3d6',           '1d1', '6-8', 'undead', 'undead noSleep'],
   ['hydra',      'ヒドラ',     9, '10d8', 3, '1d8,1d8,1d8,1d8','1d1','7-8', 'dragon', 'regen'],
-  ['blackknight', '黒騎士', 8, '8d8', 0, '2d8,1d10', '1d3', '7-8', 'human', 'physHalf'],
+  ['blackknight', '黒騎士', 8, '8d8', 0, '2d8,1d10', '1d3', '7-8', 'human', 'physHalf resist10'],
   ['wyvern',     'ワイバーン',          10, '15d8', 1, '2d6,1d8',       '1d2', '7-9', 'dragon', 'poison spellHalf'],
-  ['banshee',    'バンシー',    10, '8d8',  0, '1d8',           '1d2', '7-9', 'undead', 'undead drain1 noSleep resist30 mage4'],
-  ['nightmare', 'ナイトメア', 10, '9d8', 0, '2d6,2d6', '1d2', '8-10', 'demon', 'breath noSleep mage4'],
-  ['warlock', 'ウォーロック', 11, '8d8', 2, '1d8', '1d2', '8-10', 'caster', 'mage7 resist40'],
-  ['highpriest', '邪教の大神官', 12, '9d8', 1, '1d8', '1d2', '8-10', 'caster', 'priest7 resist20 call cast70'],
+  ['banshee',    'バンシー',    10, '8d8',  0, '1d8',           '1d2', '7-9', 'undead', 'undead drain1 noSleep resist40 mage4 cast50'],
+  ['nightmare', 'ナイトメア', 10, '9d8', 0, '2d6,2d6', '1d2', '8-10', 'demon', 'breath noSleep mage4 resist30'],
+  ['warlock', 'ウォーロック', 11, '8d8', 2, '1d8', '1d2', '8-10', 'caster', 'mage7 resist40 cast75'],
+  ['highpriest', '邪教の大神官', 12, '9d8', 1, '1d8', '1d2', '8-10', 'caster', 'priest7 resist30 call cast75'],
   ['chaosbeast', 'カオスビースト', 12, '12d8', -1, '2d8,2d8,1d10', '1d2', '8-10', 'beast', 'paralyze regen breath'],
-  ['nightmaiden', 'サキュバス', 11, '9d8', -1, '1d8,1d8', '1d2', '8-10', 'demon', 'drain1 priest4 mage5 resist30'],
-  ['titan', 'タイタン', 14, '23d8', 0, '3d10,3d10', '1d1', '9-10', 'giant', 'resist20 physHalf'],
+  ['nightmaiden', 'サキュバス', 11, '9d8', -1, '1d8,1d8', '1d2', '8-10', 'demon', 'drain1 priest4 mage5 resist40 cast60'],
+  ['titan', 'タイタン', 14, '23d8', 0, '3d10,3d10', '1d1', '9-10', 'giant', 'resist30 physHalf'],
   ['colossus', 'アイアンコロッサス', 13, '16d8', -2, '4d8', '1d1', '9-10', 'golem', 'noSleep resist50 breath physHalf noStone'],
-  ['deathknight', 'デスナイト', 13, '12d8', -3, '2d8,2d8', '1d2', '9-10', 'undead', 'undead drain2 noSleep mage5'],
-  ['firedrake', 'ファイアドラゴン', 14, '15d8', -2, '2d8,2d8,3d6', '1d2', '9-10', 'dragon', 'breath resist20 spellHalf'],
-  ['phantom',    'ファントム',    12, '10d8',-3, '2d8,2d8',       '1d3', '9-10', 'spirit', 'crit noSleep resist20 physHalf'],
+  ['deathknight', 'デスナイト', 13, '12d8', -3, '2d8,2d8', '1d2', '9-10', 'undead', 'undead drain2 noSleep mage5 resist30'],
+  ['firedrake', 'ファイアドラゴン', 14, '15d8', -2, '2d8,2d8,3d6', '1d2', '9-10', 'dragon', 'breath breathRate45 resist30 spellHalf'],
+  ['phantom',    'ファントム',    12, '10d8',-3, '2d8,2d8',       '1d3', '9-10', 'spirit', 'crit noSleep resist40 physHalf'],
   // 迷宮の主（ゲームごとに1体。src/combat.js の BOSSES）
   ['abysslord',  '魔神ザルガドーラ', 20, '45d10+80', -6, '4d8,4d8', '1d1', '0-0', 'demon', 'mage7 priest5 resist60 noSleep boss breath'],
   ['ancientdragon', '古の龍オルン', 20, '65d10+120', -9, '5d10,5d10,4d10', '1d1', '0-0', 'dragon', 'breath regen spellHalf resist40 noSleep boss'],
@@ -123,6 +124,10 @@ export const specialRate = (m, k) => (m.flags[k + 'Rate'] != null ? m.flags[k + 
 // 魔物の打撃の命中：必要な出目 = 19 − Lv × MON_HIT_LV − 相手のAC（d20、1は必ず外れ、20は必ず当たる）
 export const MON_HIT_LV = 1.2;
 
+// 1行動で息を吐く確率と、（息を吐かなかったときに）呪文を唱える確率
+export const breathRate = (m) => (!m.flags.breath ? 0 : m.flags.breathRate != null ? m.flags.breathRate / 100 : 0.3);
+export const castRate = (m) => (!(m.flags.mage || m.flags.priest) ? 0 : m.flags.cast != null ? m.flags.cast / 100 : m.flags.boss ? 0.55 : 0.45);
+
 // 魔物の強さ（経験値の元）。自動プレイで測った「1体あたりの実害」に合うよう重みを決めた。
 //   √(① 倒しにくさ × (② 戦闘中の被害 ＋ ③ 後に残る損失))
 const SPELL_PT = { mage: 3, priest: 1, pow: 2 };              // 呪文の点数：係数 × 使えるレベル^2
@@ -147,9 +152,9 @@ export function monsterPower(m) {
   const need = 19 - m.lv * MON_HIT_LV - (3 - m.lv);   // 出会う頃のパーティのAC ≒ 3 − Lv
   const hit = Math.min(0.95, Math.max(0.05, (21 - need) / 20));
   const melee = m.atk.reduce((s, a) => s + diceAvg(a) + (m.hitBonus || 0), 0) * hit * 2.4;
-  const spell = (SPELL_PT.mage * Math.pow(F.mage || 0, SPELL_PT.pow) + SPELL_PT.priest * Math.pow(F.priest || 0, SPELL_PT.pow)) * (F.cast ? F.cast / 100 : 0.45) / 0.45;
-  const pb = F.breath ? 0.3 : 0, ps = (F.mage || F.priest) ? 0.45 : 0;
-  const dmg = pb * hp * BREATH_K * (1 - PARTY_SAVE / 2) + (1 - pb) * (melee + spell);
+  const spell = (SPELL_PT.mage * Math.pow(F.mage || 0, SPELL_PT.pow) + SPELL_PT.priest * Math.pow(F.priest || 0, SPELL_PT.pow)) * castRate(m) / 0.45;
+  const pb = breathRate(m), ps = castRate(m);
+  const dmg = pb * hp * BREATH_K * (1 - PARTY_SAVE / 2) + (1 - pb) * ((1 - ps) * melee + spell);   // 呪文を唱えた手番は殴らない
   // ③ 後に残る損失（1行動あたり、死亡換算の人数 × 冒険者1人のHP）
   const pm = (1 - pb) * (1 - ps) * (1 - Math.pow(0.4, m.atk.length)) * (1 - PARTY_SAVE);
   let loss = 0;

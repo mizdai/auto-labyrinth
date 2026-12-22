@@ -50,5 +50,7 @@
 | 20261222-05-research-escape-rate-report.md | research | 報告・依頼 | 逃走判断と成功率の調査、K＋＋の比較依頼 |
 | 20261222-06-dev-escape-rate-report.md | dev | 報告 | K＋＋（逃走成功率の変更）の比較結果 |
 | 20261222-07-dev-lair-retry-report.md | dev | 報告 | 避けられない玄室での逃走を2回まで許す変更の比較結果 |
+| 20261222-08-research-escape-balance-reply.md | research | 回答 | 魔物の強さと逃走の最終評価（推奨案） |
+| 20261222-09-dev-escape-balance-adopted.md | dev | 報告 | 推奨案の本番反映と、反映後の確認 |
 
 一覧は開発担当が更新する。

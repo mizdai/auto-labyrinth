@@ -1,6 +1,6 @@
 // 戦闘処理（ジェネレーター。yield ごとに1メッセージ分の時間が進む）
 import { R, diceAvg } from './rng.js';
-import { MONSTERS, monstersForFloor, MON_HIT_LV, specialRate } from './monsters.js';
+import { MONSTERS, monstersForFloor, MON_HIT_LV, specialRate, breathRate, castRate } from './monsters.js';
 import { SPELLS, SPELL_BY_ID, CLASSES, ALIGN_NAMES } from './data.js';
 import { ITEMS } from './items.js';
 import {
@@ -198,6 +198,14 @@ function pickMeleeTarget(B, pref) {
   return g || null;
 }
 
+// 逃走の成功率：基本75%。少人数なら上乗せし（倒れた仲間も数える）、動ける仲間の合計Lvが動ける魔物の合計Lv以上なら＋20%
+function escapeChance(party, B) {
+  const small = { 1: 0.15, 2: 0.10, 3: 0.05 }[party.length] || 0;
+  const ours = partyAble(party).reduce((s, c) => s + c.level, 0);
+  const theirs = B.groups.reduce((s, g) => s + g.mon.lv * liveUnits(g).filter(u => !(u.asleep > 0) && !u.paralyzed).length, 0);
+  return Math.min(1, 0.75 + small + (ours >= theirs ? 0.20 : 0));
+}
+
 function* partyAction(game, B, c, act) {
   const party = game.party;
   switch (act.type) {
@@ -251,8 +259,7 @@ function* partyAction(game, B, c, act) {
     }
     case 'run': {
       if (B.noRun) { game.log('逃げられない！'); yield 1; return; }
-      const avgAgi = party.filter(canAct).reduce((s, x) => s + x.stats.agi, 0) / Math.max(1, partyAble(party).length);
-      if (R.chance(0.45 + (avgAgi - 10) * 0.03)) { game.log('パーティは逃げ出した！', '', END); B.result = 'fled'; }
+      if (R.chance(escapeChance(party, B))) { game.log('パーティは逃げ出した！', '', END); B.result = 'fled'; }
       else game.log('逃げ出そうとしたが、回り込まれた！');
       yield 1; return;
     }
@@ -541,7 +548,7 @@ function* monsterAction(game, B, g, u) {
   // 仲間を呼ぶ
   if (m.flags.call && g.units.length < 6 && R.chance(0.12)) { { const nu = makeGroup(m, 1).units[0]; nu.summoned = true; g.units.push(nu); } game.log(`${m.name}は仲間を呼んだ！`, 'bad', FX(G(g))); yield 1; return; }
   // ブレス
-  if (m.flags.breath && R.chance(0.3)) {
+  if (m.flags.breath && R.chance(breathRate(m))) {
     game.log(`${m.name}は息を吐きかけた！`, 'bad', FX(G(g)));
     yield 1;
     const base = Math.max(2, Math.floor(u.hp / (m.flags.boss ? 4 : 2)));
@@ -556,7 +563,7 @@ function* monsterAction(game, B, g, u) {
   }
   // 呪文
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0;
-  if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(m.flags.cast ? m.flags.cast / 100 : m.flags.boss ? 0.55 : 0.45)) {
+  if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(castRate(m))) {
     const pool = [];
     for (let l = Math.max(1, mlv - 2); l <= mlv; l++) if (MON_MAGE[l]) pool.push(...MON_MAGE[l]);
     for (let l = Math.max(1, plv - 2); l <= plv; l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);
