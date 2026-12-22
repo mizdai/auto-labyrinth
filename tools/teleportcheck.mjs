@@ -6,8 +6,7 @@ import { getFloor, W, H } from '../src/dungeon.js';
 let ok = 0, ng = 0, total = 0;
 for (let seed = 1; seed <= 20; seed++) {
   R.s = seed;
-  const g = Game.newGame({});
-  g.seed = seed * 31 + 7;
+  const g = Game.newGame({}, seed * 31 + 7);
   for (const c of g.party) { c.level = 15; c.maxhp = c.hp = 999; }
   const floor = 1 + (seed % 9);
   const F = getFloor(g.seed, floor);

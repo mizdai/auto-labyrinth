@@ -5,8 +5,7 @@ import { R } from '../src/rng.js';
 import { getFloor, W } from '../src/dungeon.js';
 
 R.s = 5;
-const g = Game.newGame({});
-g.seed = 5 * 31 + 7;
+const g = Game.newGame({}, 5 * 31 + 7);
 for (const c of g.party) { c.level = 2; c.maxhp = c.hp = 300; c.exp = 0; }
 g.location = 'dungeon'; g.floor = 1; g.deepest = 1;
 const F = getFloor(g.seed, 1);

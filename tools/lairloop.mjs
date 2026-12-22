@@ -3,7 +3,7 @@ import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
 const seed = +(process.argv[2] || 1), maxTicks = +(process.argv[3] || 300000);
 R.s = seed;
-const g = Game.newGame({}); g.seed = seed * 31 + 7;
+const g = Game.newGame({}, seed * 31 + 7);
 let inLair = false, lairFlees = 0, repeatFlees = 0, wipes = 0, wipeInReturn = 0;
 const fledAt = new Set();
 g.onLog = (t) => {

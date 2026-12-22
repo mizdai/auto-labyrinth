@@ -8,8 +8,7 @@ const s0 = +(process.argv[2] || 7), n = +(process.argv[3] || 8), maxTicks = +(pr
 const lv = [];
 for (let seed = s0; seed < s0 + n; seed++) {
   R.s = seed;
-  const g = Game.newGame({});
-  g.seed = seed * 31 + 7;
+  const g = Game.newGame({}, seed * 31 + 7);
   let reached10 = null;
   g.onLog = (t) => { if (!reached10 && /地下10階に初めて/.test(t)) reached10 = partyLevel(g); };
   const it = g.run();

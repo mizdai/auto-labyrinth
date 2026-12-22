@@ -7,8 +7,7 @@ import { partyLevel } from '../src/ai.js';
 const s0 = +(process.argv[2] || 7), n = +(process.argv[3] || 6), maxTicks = +(process.argv[4] || 400000), composition = process.argv[5] || 'good';
 for (let seed = s0; seed < s0 + n; seed++) {
   R.s = seed;
-  const g = Game.newGame({ composition });
-  g.seed = seed * 31 + 7;
+  const g = Game.newGame({ composition }, seed * 31 + 7);
   const ev = [];
   let t = 0;
   g.onLog = (s) => { if (/に転職した/.test(s)) ev.push(`t${t} 深${g.deepest} 平均Lv${partyLevel(g).toFixed(0)} ${s.replace('訓練場で、', '')}`); };

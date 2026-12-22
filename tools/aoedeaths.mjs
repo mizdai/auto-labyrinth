@@ -7,8 +7,7 @@ const s0 = +(process.argv[2] || 7), n = +(process.argv[3] || 8), maxTicks = +(pr
 let byBreath = 0, bySpell = 0, other = 0, battles = 0, wards = 0, unresists = 0;
 for (let seed = s0; seed < s0 + n; seed++) {
   R.s = seed;
-  const g = Game.newGame({});
-  g.seed = seed * 31 + 7;
+  const g = Game.newGame({}, seed * 31 + 7);
   let last = '';
   g.onLog = (t) => {
     if (/息を吐きかけた/.test(t)) last = 'breath';

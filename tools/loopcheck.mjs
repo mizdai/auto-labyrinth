@@ -9,8 +9,7 @@ const LIMIT = +(process.env.LIM || 6);     // 歩いた区画がこれ以下な�
 
 for (let seed = s0; seed < s0 + n; seed++) {
   R.s = seed;
-  const g = Game.newGame({});
-  g.seed = seed * 31 + 7;
+  const g = Game.newGame({}, seed * 31 + 7);
   const tail = [];
   g.onLog = (t) => { tail.push(t); if (tail.length > 12) tail.shift(); };
   const it = g.run();

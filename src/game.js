@@ -1,7 +1,7 @@
 // ゲーム全体の状態と進行（AIによる自動進行）
 import { floorName } from './floorname.js';
 import { townNames } from './townname.js';
-import { R, diceAvg } from './rng.js';
+import { Rng, R, diceAvg } from './rng.js';
 import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN_NAMES } from './data.js';
 import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee, RARE_WEIGHT } from './items.js';
 import {
@@ -26,16 +26,36 @@ const FXP = (cs, kind, actor = null) => ({ a: actor ? { p: actor.id } : null, t:
 // 編成方針：系統ごとに何人ほしいか（戦士系 W・僧侶系 P・魔術師系 M・盗賊系 T。司教は僧侶系と魔術師系に0.5ずつ）。
 // slots は新しい冒険の最初の6人の系統（B は司教）
 export const FORMATIONS = {
-  standard: { name: '標準', slots: ['W', 'W', 'P', 'T', 'M', 'B'], target: { W: 2, P: 1.5, M: 1.5, T: 1 } },
+  auto:     { name: 'おまかせ' },   // 周回ごとに autoFormation が決める
   melee:    { name: '直接戦闘重視', slots: ['W', 'W', 'W', 'P', 'T', 'M'], target: { W: 3, P: 1, M: 1, T: 1 } },
-  heal:     { name: '回復呪文重視', slots: ['W', 'W', 'P', 'P', 'T', 'M'], target: { W: 2, P: 2, M: 1, T: 1 } },
   attack:   { name: '攻撃呪文重視', slots: ['W', 'W', 'P', 'T', 'M', 'M'], target: { W: 2, P: 1, M: 2, T: 1 } },
+  heal:     { name: '回復呪文重視', slots: ['W', 'W', 'P', 'P', 'T', 'M'], target: { W: 2, P: 2, M: 1, T: 1 } },
+  standard: { name: '鑑定重視', slots: ['W', 'W', 'P', 'T', 'M', 'B'], target: { W: 2, P: 1.5, M: 1.5, T: 1 } },
 };
 // 前の「パーティ構成」の設定からの読み替え
 const OLD_COMPOSITION = { good: 'standard', evil: 'standard', warrior: 'melee', magic: 'attack' };
-export const formationOf = (settings) => FORMATIONS[OLD_COMPOSITION[settings.composition] || settings.composition] || FORMATIONS.standard;
+export const formationKey = (settings) => { const k = OLD_COMPOSITION[settings.composition] || settings.composition; return FORMATIONS[k] ? k : 'standard'; };
+export const formationOf = (settings, seed) => { const k = formationKey(settings); return k === 'auto' ? autoFormation(seed) : FORMATIONS[k]; };
+// 「おまかせ」の編成：戦士系・僧侶系・盗賊系・魔術師系を1人ずつと、残り2人（それぞれ戦士系50%・僧侶系20%・魔術師系20%・司教10%）。
+// 周回のシードから専用の乱数で決めるので、同じ冒険のあいだは変わらず、ゲーム進行用の乱数も使わない
+const autoCache = new Map();
+export function autoFormation(seed) {
+  if (!autoCache.has(seed)) {
+    const r = new Rng((seed ^ 0x5f3759df) >>> 0), slots = ['W', 'P', 'T', 'M'];
+    for (let i = 0; i < 2; i++) { const x = r.next(); slots.push(x < 0.5 ? 'W' : x < 0.7 ? 'P' : x < 0.9 ? 'M' : 'B'); }
+    slots.sort((a, b) => 'WPTMB'.indexOf(a) - 'WPTMB'.indexOf(b));
+    const n = (k) => slots.filter(s => s === k).length;
+    autoCache.set(seed, { name: FORMATIONS.auto.name, slots, target: { W: n('W'), P: n('P') + n('B') / 2, M: n('M') + n('B') / 2, T: n('T') } });
+  }
+  return autoCache.get(seed);
+}
+// 目標編成の表示（略号は系統。実際の仲間の職業とは別）
+const KIND_ABBR = { W: '戦', P: '僧', T: '盗', M: '魔', B: '司' };
+export const formationText = (settings, seed) => formationOf(settings, seed).slots.map(k => KIND_ABBR[k]).join('・');
 
-export const DEFAULT_SETTINGS = { policy: 'normal', spellUse: 'normal', chest: 'auto', composition: 'standard', speed: 2, friendly: 'auto', alignPolicy: 'auto' };
+// 設定の項目がない古いセーブは、これまでの初期値のまま続ける
+const OLD_DEFAULTS = { composition: 'standard', alignPolicy: 'auto' };
+export const DEFAULT_SETTINGS = { policy: 'normal', spellUse: 'normal', chest: 'auto', composition: 'auto', speed: 2, friendly: 'auto', alignPolicy: 'random' };
 
 // キャラ加入時の性格方針
 export const ALIGN_POLICIES = {
@@ -115,10 +135,11 @@ export class Game {
     this.lastWander = null;
   }
 
-  static newGame(settings = {}) {
+  static newGame(settings = {}, seed = null) {
     const g = new Game();
+    if (seed != null) g.seed = seed;
     g.settings = { ...DEFAULT_SETTINGS, ...settings };
-    const form = formationOf(g.settings);
+    const form = formationOf(g.settings, g.seed);
     const used = new Set();
     for (const kind of form.slots) {
       const nG = g.party.filter(p => p.align === 'G').length, nE = g.party.filter(p => p.align === 'E').length;
@@ -177,7 +198,7 @@ export class Game {
       location: d.location, floor: d.floor, x: d.x, y: d.y, dir: d.dir, lairsCleared: d.lairsCleared || [], lairsFled: d.lairsFled || [],
       deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, victoryPending: !!d.victoryPending, bossId: BOSSES[d.bossId] ? d.bossId : 'abysslord', lastBossName: d.lastBossName || null, tripTarget: d.tripTarget || null, cycleFloor: d.cycleFloor || 0, mode: d.mode || 'explore', cleared: !!d.cleared,
       // 宝箱と呪文の使い方は設定からなくした（固定）
-      settings: { ...DEFAULT_SETTINGS, ...d.settings, chest: 'auto', spellUse: 'normal', ...(d.settings && d.settings.dest === 'cycle' ? { dest: 'auto' } : {}) }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
+      settings: { ...DEFAULT_SETTINGS, ...OLD_DEFAULTS, ...d.settings, chest: 'auto', spellUse: 'normal', ...(d.settings && d.settings.dest === 'cycle' ? { dest: 'auto' } : {}) }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
     });
     if (d.mapVersion === MAP_VERSION) {
       // 作り方の変わったテーマがあれば、その最初の階（cut）から下の記録だけ消す
@@ -309,7 +330,7 @@ export class Game {
       const weaker = this.party.filter(p => !retraining(p) && !lastTrapper(p) && charValue(p) < charValue(r) - 1 && (p.cls === r.cls || (roleOf(p) === roleOf(r) && (p.cls === 'thief') === (r.cls === 'thief')))).sort((a, b) => (a.cls === r.cls ? -1 : 0) - (b.cls === r.cls ? -1 : 0) || charValue(a) - charValue(b))[0];
       // 編成方針の役割を崩す入れ替えはしない（どの役割も、目標を下回る分が入れ替え前より増えないこと）
       if (weaker) {
-        const target = formationOf(this.settings).target;
+        const target = formationOf(this.settings, this.seed).target;
         const before = headcountTotals(this.party), after = headcountTotals(this.party.map(p => p === weaker ? r : p));
         if (KINDS.some(k => Math.max(0, target[k] - after[k]) > Math.max(0, target[k] - before[k]) + 1e-9)) continue;
       }
@@ -345,7 +366,7 @@ export class Game {
     const used = new Set([...this.party, ...this.reserve].map(c => c.name));
     if (this.party.length < 6) this.enter('tavern');
     // 編成方針の目標に対して足りない人数（系統ごとの不足の合計）
-    const target = formationOf(this.settings).target;
+    const target = formationOf(this.settings, this.seed).target;
     const lack = (P) => { const have = headcountTotals(P); return KINDS.reduce((t, k) => t + Math.max(0, target[k] - have[k]), 0); };
     while (this.party.length < 6) {
       // 新人を雇う前に、足りない系統を0.5人分以上埋められる元気な控えがいれば、有用な者から呼び戻す
@@ -361,7 +382,7 @@ export class Game {
       }
       // 足りない系統を補充：編成方針の目標と今の仲間の系統の合計を比べ、いちばん足りない系統の新人を雇う。
       // 職業は、新人の能力値と性格でなれる、その系統のいちばん上の職業（戦士系なら忍者→君主→侍→戦士）
-      const form = formationOf(this.settings);
+      const form = formationOf(this.settings, this.seed);
       const kind = nextKind(form.target, headcountTotals(this.party));
       const nG = this.party.filter(p => p.align === 'G').length, nE = this.party.filter(p => p.align === 'E').length;
       const pref = nG > nE ? 'G' : nE > nG ? 'E' : 'G';

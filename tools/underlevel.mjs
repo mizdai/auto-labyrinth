@@ -9,8 +9,7 @@ const s0 = +(process.argv[2] || 7), n = +(process.argv[3] || 6), maxTicks = +(pr
 let steps = 0, under = 0, deepUnder = 0;
 for (let seed = s0; seed < s0 + n; seed++) {
   R.s = seed;
-  const g = Game.newGame({});
-  g.seed = seed * 31 + 7;
+  const g = Game.newGame({}, seed * 31 + 7);
   const it = g.run();
   let last = g.stats.steps;
   for (let t = 0; t < maxTicks && !g.cleared; t++) {

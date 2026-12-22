@@ -8,8 +8,7 @@ const s0 = +(process.argv[2] || 7), n = +(process.argv[3] || 6), maxTicks = +(pr
 const tot = { friendly: 0, fight: 0, leave: 0, toE: 0, toG: 0, cc: 0 };
 for (let seed = s0; seed < s0 + n; seed++) {
   R.s = seed;
-  const g = Game.newGame({ composition });
-  g.seed = seed * 31 + 7;
+  const g = Game.newGame({ composition }, seed * 31 + 7);
   const c = { friendly: 0, fight: 0, leave: 0, toE: 0, toG: 0, cc: 0 };
   const ev = [];
   let t = 0;

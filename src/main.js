@@ -1,6 +1,6 @@
 // 画面・入力・メインループ
 import { floorName } from './floorname.js';
-import { Game, SAVE_KEY, FORMATIONS, formationOf, ALIGN_POLICIES, FRIENDLY_POLICIES, RESERVE_MAX } from './game.js';
+import { Game, SAVE_KEY, FORMATIONS, formationKey, formationText, ALIGN_POLICIES, FRIENDLY_POLICIES, RESERVE_MAX } from './game.js';
 import { POLICIES, SPELL_USE, partyLevel, targetFloor, goalOf, goalReachable } from './ai.js';
 import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest, preloadTown } from './render.js';
 import { MONSTERS } from './monsters.js';
@@ -349,9 +349,10 @@ function openSettings() {
   <label>友好的な相手への対応</label>
   <select id="sFriendly">${options(FRIENDLY_POLICIES, s.friendly || 'auto')}</select>
   <label>キャラ加入時の性格方針</label>
-  <select id="sAlign">${options(ALIGN_POLICIES, s.alignPolicy || 'auto')}</select>
+  <select id="sAlign">${options(Object.fromEntries(Object.entries(ALIGN_POLICIES).filter(([k]) => k !== 'auto' || (s.alignPolicy || 'auto') === 'auto')), s.alignPolicy || 'auto')}</select>
   <label>編成方針（新しい冒険・欠員補充に使用）</label>
-  <select id="sComp">${options(FORMATIONS, Object.keys(FORMATIONS).find(k => FORMATIONS[k] === formationOf(s)))}</select>
+  <select id="sComp">${options(FORMATIONS, formationKey(s))}</select>
+  <div class="note" id="sCompGoal"></div>
   <hr class="sep">
   <h2>やり直し</h2>
   <label>上の構成で初期化して、最初から始めます。</label>
@@ -359,6 +360,9 @@ function openSettings() {
   <div class="navRow"><button id="sClose">閉じる</button></div>`, 'sheet settings');
   const bind = (id, key) => { $(id).onchange = (e) => { game.settings[key] = e.target.value; save(); }; };
   bind('#sDest', 'dest'); bind('#sPolicy', 'policy'); bind('#sFriendly', 'friendly'); bind('#sAlign', 'alignPolicy'); bind('#sComp', 'composition');
+  const showGoal = () => { $('#sCompGoal').textContent = `目標編成：${formationText(game.settings, game.seed)}`; };
+  showGoal();
+  $('#sComp').addEventListener('change', showGoal);
   $('#sClose').onclick = closeModal;
   $('#sNew').onclick = () => {
     if (!confirm('本当に最初からやり直しますか？（今の冒険は消えます）')) return;
