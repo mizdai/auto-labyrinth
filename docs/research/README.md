@@ -52,5 +52,6 @@
 | 20261222-07-dev-lair-retry-report.md | dev | 報告 | 避けられない玄室での逃走を2回まで許す変更の比較結果 |
 | 20261222-08-research-escape-balance-reply.md | research | 回答 | 魔物の強さと逃走の最終評価（推奨案） |
 | 20261222-09-dev-escape-balance-adopted.md | dev | 報告 | 推奨案の本番反映と、反映後の確認 |
+| 20261222-10-dev-spell-balance-request.md | dev | 依頼 | 冒険者の呪文のバランス調査（強すぎる呪文、レベルの逆転） |
 
 一覧は開発担当が更新する。
