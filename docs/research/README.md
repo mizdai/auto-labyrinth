@@ -57,5 +57,6 @@
 | 20261222-12-research-resist-down-reply.md | research | 回答 | 〈破魔の祈り〉の効果量の予備比較 |
 | 20261222-13-research-resist-down-proposal.md | research | 依頼 | 〈破魔の祈り〉の比例減算とAI使用条件の比較依頼 |
 | 20261222-14-dev-resist-down-report.md | dev | 報告 | 上記の比較結果 |
+| 20261222-15-dev-wipe-variance-request.md | dev | 依頼 | 全滅回数のばらつきの原因調査 |
 
 一覧は開発担当が更新する。
