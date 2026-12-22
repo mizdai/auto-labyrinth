@@ -1,16 +1,16 @@
 // ゲーム全体の状態と進行（AIによる自動進行）
 import { floorName } from './floorname.js';
 import { townNames } from './townname.js';
-import { R } from './rng.js';
+import { R, diceAvg } from './rng.js';
 import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN_NAMES } from './data.js';
 import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee, RARE_WEIGHT } from './items.js';
 import {
   isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
   canCast, roleOf, ninjaWantsBare, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
-  KINDS, headcountTotals, createRecruit,
+  KINDS, headcountTotals, createRecruit, numAttacks, weaponDice, strBonus,
 } from './character.js';
 import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, THEME_VERSION, firstChangedFloor, OPEN } from './dungeon.js';
-import { battle, makeEncounter, bossEncounter, BOSSES, BOSS_IDS, damageChar, damageParty } from './combat.js';
+import { battle, makeEncounter, bossEncounter, BOSSES, BOSS_IDS, damageChar, damageParty, critChance } from './combat.js';
 import { MONSTERS } from './monsters.js';
 // 上へ戻るときの転移装置の選び方：1階を通り抜ける平均的な歩数（地図の分からない階の見積もり）、
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
@@ -385,8 +385,17 @@ export class Game {
     const able = this.party.filter(canAct);
     const avg = able.length ? able.reduce((t, c) => t + c.level, 0) / able.length : 1;
     const roleBase = (c) => ({ front: 60, mid: 35 }[roleOf(c)] ?? (c.cls === 'thief' ? 20 : 0));
+    // 呪文を使えない忍者は、後列ではすることがないので前列に出しやすくする。1ターンの直接攻撃の強さ
+    // （全部当たったときのダメージ。急所は1回を50ダメージ分とみなす）に応じて最大20点、さらに8点を足す
+    const ninjaScore = (c) => {
+      const m = maxSlots(c);
+      if (c.cls !== 'ninja' || [...m.mage, ...m.priest].some(n => n > 0)) return 0;
+      const w = c.equip.weapon ? ITEMS[c.equip.weapon.id] : null;
+      const might = numAttacks(c) * (Math.max(1, diceAvg(weaponDice(c)) + strBonus(c)) + critChance(c, w) * 50);
+      return Math.min(100, might) * 0.2 + 8;
+    };
     const frontScore = (c) => roleBase(c) + Math.min(c.maxhp, 120) * 0.4 + (10 - charAC(c)) * 2 + c.level
-      - (c.level < avg * 0.5 ? 200 : 0);
+      - (c.level < avg * 0.5 ? 200 : 0) + ninjaScore(c);
     const backRank = (c) => ({ front: 0, mid: 1 }[roleOf(c)] ?? (c.cls === 'thief' ? 2 : 3));
     const idx = new Map(this.party.map((c, i) => [c, i]));
     const front = [...able].sort((a, b) => frontScore(b) - frontScore(a) || idx.get(a) - idx.get(b)).slice(0, 3);
