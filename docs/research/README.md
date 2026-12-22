@@ -61,5 +61,6 @@
 | 20261222-16-research-wipe-variance-reply.md | research | 回答 | 全滅回数のばらつきの原因と、4条件の比較案 |
 | 20261222-17-dev-wipe-variance-report.md | dev | 報告 | 上記の比較結果と、別シードでの確認 |
 | 20261222-18-dev-harai-bell-report.md | dev | 報告 | 〈亡者祓い〉と〈葬送の鐘〉の変更案の比較結果 |
+| 20261222-19-dev-critical-text-request.md | dev | 依頼 | 急所攻撃（一撃死）のログ表現の統一 |
 
 一覧は開発担当が更新する。
