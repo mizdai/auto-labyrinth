@@ -233,7 +233,7 @@ function* partyAction(game, B, c, act) {
           const critP = critChance(c, w);
           if (tgt.hp > 0 && critP > 0 && !g.mon.flags.boss && R.chance(critP)) {
             tgt.hp = 0; killed = true;
-            game.log(`${c.name}は${g.mon.name}の急所を突いた！ 首をはねた！`, 'good', FX(P(c), [[G(g), 'dmg']]));
+            game.log(`${c.name}は${g.mon.name}の急所を突いた！`, 'good', FX(P(c), [[G(g), 'dmg']]));
           }
         }
       }
@@ -605,7 +605,7 @@ function* monsterAction(game, B, g, u) {
     if (m.flags.paralyze && t.status === 'ok' && fires('paralyze')) { t.status = 'paralyzed'; game.log(`${t.name}は麻痺した！`, 'bad', FX(null, [[P(t), 'st']])); }
     if (m.flags.stone && t.status !== 'stoned' && fires('stone')) { t.status = 'stoned'; game.log(`${t.name}は石になった！`, 'bad', FX(null, [[P(t), 'st']])); }
     if (m.flags.drain && fires('drain')) { drainLevel(t, m.flags.drain); game.log(`${t.name}はレベルを吸い取られた！（Lv${t.level}）`, 'bad', FX(null, [[P(t), 'st']])); }
-    if (m.flags.crit && R.chance((m.lv * 2 + 1) / 100) && !R.chance(statusResist(t, m.lv))) { t.hp = 0; t.status = 'dead'; game.log(`${m.name}は${t.name}の急所を貫いた！`, 'bad', FX(G(g), [[P(t), 'dmg']])); }
+    if (m.flags.crit && R.chance((m.lv * 2 + 1) / 100) && !R.chance(statusResist(t, m.lv))) { game.log(`${m.name}は${t.name}の急所を突いた！`, 'bad', FX(G(g), [[P(t), 'dmg']])); damageChar(game, t, t.hp, true); }
   }
   yield 1;
 }
