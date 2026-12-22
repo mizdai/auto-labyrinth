@@ -1,6 +1,6 @@
 // 戦闘処理（ジェネレーター。yield ごとに1メッセージ分の時間が進む）
 import { R, diceAvg } from './rng.js';
-import { MONSTERS, monstersForFloor, MON_HIT_LV, specialRate, breathRate, castRate } from './monsters.js';
+import { MONSTERS, monstersForFloor, MON_HIT_LV, specialRate, breathRate, castRate, resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { SPELLS, SPELL_BY_ID, CLASSES, ALIGN_NAMES } from './data.js';
 import { ITEMS } from './items.js';
 import {
@@ -382,8 +382,8 @@ function* castSpell(game, B, c, sp, target) {
       yield 1; return;
     }
     case 'unresist': {
-      B.resistDown = Math.min(1, (B.resistDown || 0) + 0.1);
-      game.log(`魔物たちの守りの力が弱まった（呪文への抵抗-${Math.round(B.resistDown * 100)}%）。`, '', FX(null, liveGroups(B).map(g => [G(g), 'st'])));
+      B.resistCut = Math.min(RESIST_CUT_MAX, (B.resistCut || 0) + 1);
+      game.log(`魔物たちの守りの力が弱まった（呪文への抵抗が元の${10 - B.resistCut}割に。${B.resistCut}/${RESIST_CUT_MAX}回目）。`, '', FX(null, liveGroups(B).map(g => [G(g), 'st'])));
       yield 1; return;
     }
     case 'debuff':
@@ -612,7 +612,7 @@ function* monsterAction(game, B, g, u) {
 
 // 魔物の呪文への抵抗（<破魔の祈り>で下がる）
 function isResisted(B, g) {
-  const r = Math.max(0, (g.mon.flags.resist || 0) - (B.resistDown || 0));
+  const r = resistRate(g.mon, B.resistCut);
   return r > 0 && R.chance(r);
 }
 // 味方の障壁（<守りの結界>）：魔物の呪文・ブレスのダメージを減らし、効果を防ぐ

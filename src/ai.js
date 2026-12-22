@@ -1,5 +1,6 @@
 // AI：プレイヤーの代わりにすべての判断を行う
 import { SPELLS, SPELL_BY_ID, TEMPLE_COST } from './data.js';
+import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { ITEMS, BAG_MAX } from './items.js';
 import { R, diceAvg } from './rng.js';
 import { isAlive, canAct, canCast, mpRatio, maxSlots } from './character.js';
@@ -71,6 +72,21 @@ export function bestHeal(c, need) {
   return best;
 }
 
+// 無効率の判定を受ける呪文（攻撃・即死・石化・行動阻害）で、その敵に効く見込みがあるか
+function affects(s, g) {
+  if (!s.combat) return false;
+  const f = g.mon.flags;
+  switch (s.effect) {
+    case 'damage': return !s.only || !!f.undead;
+    case 'silence': return !!(f.mage || f.priest) && liveUnits(g).some(u => !u.silenced);
+    case 'sleep': return !f.boss && !f.noSleep;
+    case 'stone': return !f.boss && !f.noStone;
+    case 'death': return !f.boss && g.mon.lv <= s.maxLv;
+    case 'banish': return !f.boss && g.mon.type === 'demon';
+    case 'paralyze': case 'fear': case 'deathOne': case 'deathGroup': case 'deathAll': case 'chaos': case 'drain': return !f.boss;
+    default: return false;
+  }
+}
 function damageSpells(c, kinds) {
   return SPELLS.filter(s => s.effect === 'damage' && !s.only && kinds.includes(s.target) && usable(c, s));
 }
@@ -144,10 +160,10 @@ function chooseActionsInner(game, B) {
       if ((harsh || B.boss) && B.round <= 3 && (B.ward || 0) < 0.5 && !groupSpellsCast.has('ward') && usable(c, SPELL_BY_ID.kekkai)) {
         acts.set(c, { type: 'spell', spell: 'kekkai' }); groupSpellsCast.add('ward'); return;
       }
-      // 抵抗を下げる：呪文の効きにくい敵がいて、攻撃呪文の使い手がいるとき
-      const resistant = groups.some(g => (g.mon.flags.resist || 0) - (B.resistDown || 0) >= 0.3);
-      const nukers = party.filter(t => canAct(t) && maxSlots(t).mage[2] > 0).length;
-      if (resistant && nukers > 0 && B.round <= 3 && !groupSpellsCast.has('unresist') && usable(c, SPELL_BY_ID.yaburi)) {
+      // 抵抗を下げる：いまの無効率が50%以上の敵がいて、その敵に効く呪文を唱えられる仲間がほかにいるとき（3回まで）
+      const resistant = (B.resistCut || 0) < RESIST_CUT_MAX && groups.some(g => resistRate(g.mon, B.resistCut) >= 0.5 - 1e-9
+        && party.some(t => t !== c && canAct(t) && !t._silenced && SPELLS.some(s => affects(s, g) && usable(t, s))));
+      if (resistant && B.round <= 3 && !groupSpellsCast.has('unresist') && usable(c, SPELL_BY_ID.yaburi)) {
         acts.set(c, { type: 'spell', spell: 'yaburi' }); groupSpellsCast.add('unresist'); return;
       }
       // 不死を祓う
