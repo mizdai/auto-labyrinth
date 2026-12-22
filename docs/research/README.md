@@ -53,5 +53,9 @@
 | 20261222-08-research-escape-balance-reply.md | research | 回答 | 魔物の強さと逃走の最終評価（推奨案） |
 | 20261222-09-dev-escape-balance-adopted.md | dev | 報告 | 推奨案の本番反映と、反映後の確認 |
 | 20261222-10-dev-spell-balance-request.md | dev | 依頼 | 冒険者の呪文のバランス調査（強すぎる呪文、レベルの逆転） |
+| 20261222-11-research-spell-balance-reply.md | research | 回答 | 全52呪文の評価と、4条件の変更案 |
+| 20261222-12-research-resist-down-reply.md | research | 回答 | 〈破魔の祈り〉の効果量の予備比較 |
+| 20261222-13-research-resist-down-proposal.md | research | 依頼 | 〈破魔の祈り〉の比例減算とAI使用条件の比較依頼 |
+| 20261222-14-dev-resist-down-report.md | dev | 報告 | 上記の比較結果 |
 
 一覧は開発担当が更新する。
