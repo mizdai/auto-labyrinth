@@ -389,12 +389,13 @@ function* castSpell(game, B, c, sp, target) {
     case 'debuff':
     case 'fear': {
       const gs = sp.target === 'all' ? liveGroups(B) : [B.groups.includes(target) && liveUnits(target).length ? target : liveGroups(B)[0]].filter(Boolean);
+      let scared = 0;   // ACは必ず変わるが、怯えは1体ごとに抵抗される（ボスは怯えない）
       for (const g of gs) {
         g.acMod = (g.acMod || 0) + sp.amount;
-        if (sp.effect === 'fear') for (const u of liveUnits(g)) if (!g.mon.flags.boss && !(isResisted(B, g)) && R.chance(vsMon(sp, c, g.mon))) u.afraid = R.range(2, 3);
+        if (sp.effect === 'fear') for (const u of liveUnits(g)) if (!g.mon.flags.boss && !(isResisted(B, g)) && R.chance(vsMon(sp, c, g.mon))) { u.afraid = R.range(2, 3); scared++; }
       }
       const who = sp.target === 'all' ? '魔物たち' : (gs[0] ? gs[0].mon.name : '魔物');
-      game.log(sp.effect === 'fear' ? `${who}は怯えている（AC+${sp.amount}）。` : `${who}は闇に包まれた（AC+${sp.amount}）。`, '', FX(null, gs.map(g => [G(g), 'st'])));
+      game.log(sp.effect === 'fear' ? `${who}に隙ができた（AC+${sp.amount}）。${scared ? `${scared}体が怯えた。` : ''}` : `${who}は闇に包まれた（AC+${sp.amount}）。`, '', FX(null, gs.map(g => [G(g), 'st'])));
       yield 1; return;
     }
     case 'stone':
