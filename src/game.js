@@ -110,6 +110,8 @@ export const RESERVE_MAX = 6;   // 控えの冒険者の上限（町に戻った
 
 // 逃げた玄室に入り直してからも、逃げてよい回数
 const LAIR_RETRY = 2;
+// 逃げた玄室に入り直すのに要る、呪文の残り（回復・攻撃それぞれの割合。下回れば帰還する）
+const LAIR_RETRY_MP = 0.3;
 
 export class Game {
   constructor() {
@@ -874,14 +876,18 @@ export class Game {
         const nlid = this.lairIdAt(F, this.x + DX[d], this.y + DY[d]);
         const entering = nlid !== null && nlid !== this.lairIdAt(F, this.x, this.y) && !this.lairsCleared.includes(nlid) && label !== 'lair';
         // 一度逃げた玄室（ほかに道がなく、避けられない玄室）の手前：
-        // 帰還の呪文があれば地上へ帰り、なければできるだけ全員を回復させてから入る
+        // 元気なら全員を手当てして、もう一度挑む。次のときは、帰還の呪文があれば地上へ帰る（なければ手当てして入る）：
+        // 倒れた仲間がいる・呪文の残りが少ない・手当てをしても傷が残る・次に入ったらもう逃げられない
         if (entering && nlid === mustLair) {
-          if (yield* this.castReturn('避けられない玄室の手前で、')) return;
+          const pc = partyCondition(this), last = this.lairsFled.filter(l => l === nlid).length > LAIR_RETRY;
+          const spent = last || pc.bad || pc.able < this.party.length || (pc.hasHealer && pc.healMP < LAIR_RETRY_MP) || pc.mageMP < LAIR_RETRY_MP;
+          if (spent && (yield* this.castReturn('避けられない玄室の手前で、'))) return;
           if (sinceCamp > 0 && this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp)) {
             const did = yield* this.camp(1.0);
             sinceCamp = 0;
             if (did) continue;
           }
+          if (pc.hp < 0.8 && (yield* this.castReturn('避けられない玄室の手前で、'))) return;
         } else if (entering && partyCondition(this).hp < 0.8 && sinceCamp > 0) {
           const did = yield* this.camp();
           sinceCamp = 0;
