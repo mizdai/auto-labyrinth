@@ -78,5 +78,6 @@
 | 20261222-31-research-formation-request.md | research | 依頼 | 周回ごとに固定する「おまかせ」編成と初期設定の比較 |
 | 20261222-32-dev-formation-report.md | dev | 報告 | 「おまかせ」編成と初期設定の比較結果 |
 | 20261222-33-dev-lair-reentry-report.md | dev | 報告 | 避けられない玄室の手前で、元気なら帰還せずに再挑戦する変更 |
+| 20261222-34-dev-status-summary.md | dev | 報告 | 22〜31への対応結果のまとめと、今後の比較の基準 |
 
 一覧は開発担当が更新する。
