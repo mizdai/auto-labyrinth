@@ -4,7 +4,7 @@ import { MONSTERS, monstersForFloor, MON_HIT_LV, specialRate, breathRate, castRa
 import { SPELLS, SPELL_BY_ID, CLASSES, ALIGN_NAMES } from './data.js';
 import { ITEMS } from './items.js';
 import {
-  isAlive, canAct, charAC, hitBonus, numAttacks, weaponDice, strBonus, agiBonus,
+  isAlive, canAct, charAC, hitBonus, numAttacks, weaponDice, strBonus, initBonus,
   statusResist, drainLevel, maxSlots, shiftAlignment,
 } from './character.js';
 import { chooseActions, friendlyChoice } from './ai.js';
@@ -81,6 +81,9 @@ const front = (party) => party.slice(0, 3);
 
 function groupLabel(g) { const n = liveUnits(g).length; return n > 1 ? `${g.mon.name}×${n}` : g.mon.name; }
 
+// 「素早い」魔物（swift）の、行動順の補正
+const SWIFT_INIT = 3;
+
 // 戦闘本体。result: 'win' | 'fled' | 'wipe' を B.result に入れる
 export function* battle(game, groups, opts = {}) {
   const party = game.party;
@@ -122,13 +125,14 @@ export function* battle(game, groups, opts = {}) {
     B.surprise = surprise;   // 不意打ちのターンは、先手を取った側も呪文を唱えられない（ブレスは吐ける）
     if (surprise !== 'monster') {
       const choices = chooseActions(game, B);
-      for (const c of party) if (canAct(c) && choices.has(c)) acts.push({ who: c, side: 'p', act: choices.get(c), init: R.d(10) + agiBonus(c) * 2 });
+      for (const c of party) if (canAct(c) && choices.has(c)) acts.push({ who: c, side: 'p', act: choices.get(c), init: R.d(10) + initBonus(c) });
     }
     if (surprise !== 'party') {
-      for (const g of B.groups) for (const u of g.units) if (u.hp > 0) acts.push({ who: u, g, side: 'm', init: R.d(10) + Math.floor(g.mon.lv / 4) });
+      for (const g of B.groups) for (const u of g.units) if (u.hp > 0) acts.push({ who: u, g, side: 'm', init: R.d(10) + Math.floor(g.mon.lv / 4) + (g.mon.flags.swift ? SWIFT_INIT : 0), tie: R.next() });
     }
     surprise = null;
-    acts.sort((a, b) => b.init - a.init);
+    // 値が同じなら、味方（隊列順）が先。敵どうしはくじ引き
+    acts.sort((a, b) => b.init - a.init || (a.side === 'm' && b.side === 'm' ? a.tie - b.tie : 0));
     for (const a of acts) {
       if (B.result) break;
       if (a.side === 'p') { if (!canAct(a.who)) continue; yield* partyAction(game, B, a.who, a.act); }

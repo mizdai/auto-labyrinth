@@ -26,8 +26,9 @@ const traits = (m) => {
   if (f.spellHalf) o.push('攻撃呪文ダメージ半減');
   if (f.noSleep) o.push('眠らない');
   if (f.noStone) o.push('石化しない');
+  if (f.swift) o.push('素早い');
   if (f.flee) o.push('逃げる');
-  const known = ['boss', 'mage', 'priest', 'cast', 'breath', 'breathRate', 'poison', 'paralyze', 'stone', 'drain', 'poisonRate', 'paralyzeRate', 'stoneRate', 'drainRate', 'crit', 'call', 'regen', 'resist', 'physHalf', 'spellHalf', 'noSleep', 'noStone', 'flee', 'undead'];
+  const known = ['boss', 'mage', 'priest', 'cast', 'breath', 'breathRate', 'poison', 'paralyze', 'stone', 'drain', 'poisonRate', 'paralyzeRate', 'stoneRate', 'drainRate', 'crit', 'call', 'regen', 'resist', 'physHalf', 'spellHalf', 'noSleep', 'noStone', 'flee', 'swift', 'undead'];
   for (const k of Object.keys(f)) if (!known.includes(k)) throw new Error(`${m.id}: 一覧に書き方のない特徴 ${k}`);
   if (f.boss) o.push(`取り巻き：${BOSSES[m.id].escort.map(([id, n]) => MONSTERS[id].name + (n > 1 ? `×${n}` : '')).join('、')}`);
   return o.join('、') || '―';

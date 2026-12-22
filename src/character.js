@@ -178,6 +178,9 @@ export const vitBonus = (c) => { const v = c.stats.vit; return v <= 3 ? -2 : v <
 export const strBonus = (c) => { const v = c.stats.str; return v <= 5 ? -1 : v >= 18 ? 3 : v >= 17 ? 2 : v >= 16 ? 1 : 0; };
 export const agiBonus = (c) => { const v = c.stats.agi; return v <= 5 ? -1 : v >= 18 ? 3 : v >= 16 ? 2 : v >= 14 ? 1 : 0; };
 
+// 行動順の補正：素早さ13で+1、1ごとに1ずつ上がり、18で+6（5以下は-2）
+export const initBonus = (c) => { const v = c.stats.agi; return v <= 5 ? -2 : Math.max(0, Math.min(6, v - 12)); };
+
 export const isAlive = (c) => c.status !== 'dead' && c.status !== 'ash' && c.status !== 'lost';
 export const canAct = (c) => c.status === 'ok';
 export const isHealthy = (c) => c.status === 'ok' || c.status === 'asleep';
