@@ -283,13 +283,15 @@ export function partyLevel(game) {
 }
 // その階に挑むのに必要な平均レベル
 export function recommendedLevel(floor) { return [0, 1, 3, 5, 7, 8, 9, 11, 12, 13, 15][floor] || 15; }
+// 最低レベルを比べるときのレベル：転職した仲間はHPと呪文を引き継いでいるので、転職1回につき2レベル高く見る
+const seasonedLevel = (c) => c.level + 2 * (c.history || []).length;
 // その階に連れて行ける最低レベル（全員がこれ以上であること）
 export function minimumLevel(floor) { return Math.max(1, recommendedLevel(floor) - 4); }
 // avgOnly：いちばん低い仲間の条件を見ない（表示用：「鍛え直す」の判定）
 export function readyFor(game, floor, avgOnly = false) {
   const margin = policy(game).levelMargin;
   const al = game.party.filter(isAlive);
-  const weakest = al.length ? Math.min(...al.map(c => c.level)) : 0;
+  const weakest = al.length ? Math.min(...al.map(seasonedLevel)) : 0;
   return partyLevel(game) >= recommendedLevel(floor) + margin && (avgOnly || weakest >= minimumLevel(floor) + Math.min(0, margin));
 }
 // 行き先の設定（game.settings.dest）：'auto'（おまかせ：安全に行ける最深部）・'random'（到達済みの階からランダム）・
