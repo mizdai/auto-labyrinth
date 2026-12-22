@@ -70,5 +70,10 @@
 | 20261222-24-dev-monster-balance-report.md | dev | 報告 | 魔物の強さの4条件比較と、深層のAC・攻撃機会の計測 |
 | 20261222-25-research-codex-handoff.md | research | 報告 | Codex向けの引き継ぎ資料（条件Dの採否は26を参照） |
 | 20261222-26-dev-handoff-status.md | dev | 報告 | 引き継ぎ資料への補足：条件Dは採用済み |
+| 20261222-26-research-critical-hit.md | research | 報告 | 味方の急所判定と1行動での撃破率 |
+| 20261222-27-research-critical-observation.md | research | 報告 | 急所攻撃を実際に使った職業と判定回数の影響 |
+| 20261222-28-research-ninja-alignment.md | research | 報告 | 加入時の性格方針と忍者の在籍 |
+| 20261222-29-research-codex-communication.md | research | 報告 | Codexから開発担当に連絡する手順 |
+| 20261222-30-dev-critical-ninja-reply.md | dev | 回答 | 急所と忍者の報告（26〜28）への回答 |
 
 一覧は開発担当が更新する。
