@@ -75,5 +75,7 @@
 | 20261222-28-research-ninja-alignment.md | research | 報告 | 加入時の性格方針と忍者の在籍 |
 | 20261222-29-research-codex-communication.md | research | 報告 | Codexから開発担当に連絡する手順 |
 | 20261222-30-dev-critical-ninja-reply.md | dev | 回答 | 急所と忍者の報告（26〜28）への回答 |
+| 20261222-31-research-formation-request.md | research | 依頼 | 周回ごとに固定する「おまかせ」編成と初期設定の比較 |
+| 20261222-32-dev-formation-report.md | dev | 報告 | 「おまかせ」編成と初期設定の比較結果 |
 
 一覧は開発担当が更新する。
