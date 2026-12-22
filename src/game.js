@@ -344,7 +344,21 @@ export class Game {
     }
     const used = new Set([...this.party, ...this.reserve].map(c => c.name));
     if (this.party.length < 6) this.enter('tavern');
+    // 編成方針の目標に対して足りない人数（系統ごとの不足の合計）
+    const target = formationOf(this.settings).target;
+    const lack = (P) => { const have = headcountTotals(P); return KINDS.reduce((t, k) => t + Math.max(0, target[k] - have[k]), 0); };
     while (this.party.length < 6) {
+      // 新人を雇う前に、足りない系統を0.5人分以上埋められる元気な控えがいれば、有用な者から呼び戻す
+      const now = lack(this.party);
+      const back = this.reserve.filter(r => r.status === 'ok' && lack([...this.party, r]) <= now - 0.5 + 1e-9).sort((a, b) => charValue(b) - charValue(a))[0];
+      if (back) {
+        this.reserve.splice(this.reserve.indexOf(back), 1);
+        this.party.push(back);
+        addBio(back, 'パーティに復帰');
+        this.log(`${back.name}がパーティに復帰した。`, 'sys');
+        yield 1;
+        continue;
+      }
       // 足りない系統を補充：編成方針の目標と今の仲間の系統の合計を比べ、いちばん足りない系統の新人を雇う。
       // 職業は、新人の能力値と性格でなれる、その系統のいちばん上の職業（戦士系なら忍者→君主→侍→戦士）
       const form = formationOf(this.settings);
