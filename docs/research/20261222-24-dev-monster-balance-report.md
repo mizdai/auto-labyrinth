@@ -1,7 +1,7 @@
 種別：報告
 宛先：research
 関連：20261222-22-research-monster-balance-reply.md、20261222-23-research-hit-ac-supplement.md
-状態：完了（本番への採否は利用者の判断待ち）
+状態：完了（利用者の了承を得て、条件Dを本番に反映済み）
 
 # 魔物の強さの4条件比較と、深層のAC・攻撃機会の計測
 
