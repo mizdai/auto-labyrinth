@@ -337,7 +337,7 @@ export function changeClass(c, cls) {
     const e = c.equip[s];
     if (e && !canEquip(c, ITEMS[e.id])) { removed.push(e); c.equip[s] = null; }
   }
-  if (c.heldWeapon) { removed.push(c.heldWeapon); c.heldWeapon = null; }   // 素手で戦う忍者が持ち歩いていた武器
+  if (c.heldWeapon) { removed.push(c.heldWeapon); c.heldWeapon = null; }   // 以前の版の保存データで、忍者が別に持ち歩いていた武器
   learnSpells(c);   // 転職先の職業でレベル1から使える呪文の習得判定
   restoreMP(c);
   return { from, removed };
@@ -471,6 +471,7 @@ export function drainLevel(c, n) {
 export function itemScore(c, item) {
   if (!canEquip(c, item) || item.cursed) return -1;
   if (item.type === 'weapon') {
+    if (ninjaWantsBare(c, item)) return 0;   // 素手で戦う忍者は、武器を欲しがらない
     let s = diceAvg(item.dmg) + item.hit * 1.2;
     if (item.extraAtk) s += 8;
     if (item.crit) s += 6;

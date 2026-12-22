@@ -499,7 +499,7 @@ function openChar(c, back = null) {
   };
   const eqName = (s) => {
     const e = c.equip[s];
-    if (!e) return s === 'weapon' && c.cls === 'ninja' ? `素手 (${diceStr(weaponDice(c))})${c.heldWeapon ? `<br><span class="note">${rareHTML(ITEMS[c.heldWeapon.id].name)}は持ち歩いている</span>` : ''}` : '―';
+    if (!e) return s === 'weapon' && c.cls === 'ninja' ? `素手 (${diceStr(weaponDice(c))})` : '―';
     const it = ITEMS[e.id], p = perf(it);
     return p ? `${rareHTML(it.name)} (${p})` : rareHTML(it.name);
   };
