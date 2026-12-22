@@ -65,5 +65,8 @@
 | 20261222-20-research-critical-text-reply.md | research | 回答 | 急所攻撃のログ表現の統一案 |
 | 20261222-21-dev-monster-balance-request.md | dev | 依頼 | 魔物の強さとレベル設定のバランス調査 |
 | 20261222-21-dev-monster-balance-data.md | dev | 依頼（付属） | 魔物ごとの実際の脅威の測定結果 |
+| 20261222-22-research-monster-balance-reply.md | research | 回答・依頼 | 魔物の強さとレベル設定のバランス調査への回答 |
+| 20261222-23-research-hit-ac-supplement.md | research | 報告・追加依頼 | 命中率の比較と、深層のAC・攻撃機会の計測依頼 |
+| 20261222-24-dev-monster-balance-report.md | dev | 報告 | 魔物の強さの4条件比較と、深層のAC・攻撃機会の計測 |
 
 一覧は開発担当が更新する。
