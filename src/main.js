@@ -22,6 +22,7 @@ const SPEEDS = [
 ];
 
 let game = null, runner = null, paused = false;
+let held = false;   // 記録・設定・ステータスなどの窓を開いているあいだは時間を止める。paused（一時停止ボタン）は変えないので、閉じれば開く前の状態に戻る
 let pendingLogs = [];
 let mapZoom = false; // 地図の拡大表示（現在地のまわり）
 let mapFloor = null;  // 地図で見ている階（null：現在地。別の階は全体表示だけ）
@@ -66,7 +67,7 @@ function save() {
 let acc = 0, last = performance.now(), wait = 0, lastSave = Date.now();
 function frame(now) {
   const dt = Math.min(1000, now - last); last = now;
-  if (!paused) {
+  if (!paused && !held) {
     const sp = SPEEDS[game.settings.speed] || SPEEDS[1];
     if (sp.ms === 0) {
       // 最速：1フレームあたり最大40手（約2400手/秒）
@@ -327,8 +328,8 @@ $('#party tbody').onclick = (e) => {
 };
 $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
 
-function openModal(html, cls = '') { const b = $('#modalBody'); b.className = cls; b.innerHTML = html; $('#modal').classList.remove('hidden'); }
-function closeModal() { $('#modal').classList.add('hidden'); }
+function openModal(html, cls = '') { held = true; const b = $('#modalBody'); b.className = cls; b.innerHTML = html; $('#modal').classList.remove('hidden'); }
+function closeModal() { held = false; $('#modal').classList.add('hidden'); }
 
 function options(obj, cur) { return Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v.name || v}</option>`).join(''); }
 
