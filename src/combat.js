@@ -130,7 +130,7 @@ export function* battle(game, groups, opts = {}) {
 
   while (!B.result) {
     B.round++;
-    if (B.round > 1) game.log(`── ${B.round}ターン目 ──`, 'turn');   // ターンの切れ目（1ターン目は「現れた」の行があるので出さない）
+    game.log(`── ${B.round}ターン目 ──`, 'turn');   // ターンの切れ目
     const acts = [];
     B.surprise = surprise;   // 不意打ちのターンは、先手を取った側も呪文を唱えられない（ブレスは吐ける）
     if (surprise !== 'monster') {
