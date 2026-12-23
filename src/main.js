@@ -80,8 +80,6 @@ function frame(now) {
       while (!paused && acc >= sp.ms * Math.max(1, wait) && guard++ < 50) {
         acc -= sp.ms * Math.max(1, wait);
         if (!logQueue.length) wait = step();
-        // ターンの切れ目は、次の行と同時に出す（待ち時間を増やさない）
-        if (logQueue.length && logQueue[0][1] === 'turn') { appendLog(logQueue[0][0], 'turn'); logQueue.shift(); }
         if (logQueue.length) { const [t, c, w, fx] = logQueue.shift(); appendLog(t, c); applyFx(fx, sp.ms * w); wait = w; }
       }
     }
