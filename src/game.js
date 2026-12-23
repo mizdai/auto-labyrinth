@@ -190,7 +190,7 @@ export class Game {
     return JSON.stringify({
       v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, bossSensed: !!this.bossSensed, bossId: this.currentBoss(), lastBossName: this.lastBossName || null, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
       location: this.location, floor: this.floor, x: this.x, y: this.y, dir: this.dir, known, lairsCleared: this.lairsCleared, lairsFled: this.lairsFled,
-      deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, victoryPending: !!this.victoryPending, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
+      deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, victoryPending: !!this.victoryPending, markPending: !!this.markPending, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
       logs: this.logs.slice(-300), nextId: getNextId(), rng: R.s,
     });
   }
@@ -200,7 +200,7 @@ export class Game {
     Object.assign(g, {
       seed: d.seed, party: d.party, reserve: d.reserve || [], gold: d.gold, bag: d.bag, stock: d.stock || {},
       location: d.location, floor: d.floor, x: d.x, y: d.y, dir: d.dir, lairsCleared: d.lairsCleared || [], lairsFled: d.lairsFled || [],
-      deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, victoryPending: !!d.victoryPending, bossId: BOSSES[d.bossId] ? d.bossId : 'abysslord', lastBossName: d.lastBossName || null, tripTarget: d.tripTarget || null, cycleFloor: d.cycleFloor || 0, mode: d.mode || 'explore', cleared: !!d.cleared,
+      deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, victoryPending: !!d.victoryPending, markPending: !!d.markPending, bossId: BOSSES[d.bossId] ? d.bossId : 'abysslord', lastBossName: d.lastBossName || null, tripTarget: d.tripTarget || null, cycleFloor: d.cycleFloor || 0, mode: d.mode || 'explore', cleared: !!d.cleared,
       // 宝箱と呪文の使い方は設定からなくした（固定）
       settings: { ...DEFAULT_SETTINGS, ...OLD_DEFAULTS, ...d.settings, chest: 'auto', spellUse: 'normal', ...(d.settings && d.settings.dest === 'cycle' ? { dest: 'auto' } : {}) }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
     });
@@ -253,6 +253,7 @@ export class Game {
     this.battle = null;
     this.log(this.stats.trips ? `${this.towns.town}の城下町に帰還した。` : `${this.towns.town}の城下町にたどり着いた。`, 'sys');
     if (this.victoryPending && !this.cleared) yield* this.arriveVictorious();
+    this.awardMarks();   // 制覇したあとの再戦
     for (const c of this.party) c.poison = false;
     yield 2;
     yield* this.temple();
@@ -1597,6 +1598,7 @@ export class Game {
 
   *wipe(bossName = null) {
     this.stats.wipes++;
+    this.markPending = false;
     this.victoryPending = false;   // ラスボスを倒しても、城下町に帰り着く前に全滅したら制覇にならない
     this.log('パーティは全滅した…', 'bad');
     // 経歴：同じ場所での全滅が続いたら、1行にまとめて回数を数える（「地下10階でパーティ全滅（3回）」）。
@@ -1621,8 +1623,10 @@ export class Game {
     this.bossBeaten = true;
     const name = MONSTERS[this.currentBoss()].name;
     this.lastBossName = name;
-    // 迷宮の主を倒した回数（仲間ごと。名前の横の印になる）。この数を持つ前の保存では、経歴に撃破があれば1回とみなす
-    for (const c of this.party) c.bossKills = (c.bossKills ?? ((c.bio || []).some(b => b.boss) ? 1 : 0)) + 1;
+    // 名前の横の印（bossKills）が増えるのは、城下町に生きて帰り着いたとき（awardMarks）。
+    // この数を持つ前の保存では経歴の撃破を1回とみなすので、経歴に記す前にいまの数を確定させておく
+    for (const c of this.party) c.bossKills = c.bossKills ?? ((c.bio || []).some(b => b.boss) ? 1 : 0);
+    this.markPending = true;
     // 経歴：迷宮の主を倒したのは、その仲間にとって初めてのときだけ記す（倒した主の名前で）
     for (const c of this.party) if (!(c.bio || []).some(b => b.boss)) addBio(c, `${name}を討ち果たす`, c.age, { boss: true });
     this.stats.bossKills = (this.stats.bossKills || 0) + 1;
@@ -1645,6 +1649,12 @@ export class Game {
     yield 3;
     this.mode = 'return'; this.returnWhy = 'victory';
   }
+  // 迷宮の主を倒したパーティが城下町に帰り着いた：全員の、名前の横の印を1つ増やす
+  awardMarks() {
+    if (!this.markPending) return;
+    this.markPending = false;
+    for (const c of this.party) c.bossKills = (c.bossKills || 0) + 1;
+  }
   // ラスボスを倒して城下町に帰り着いたとき：ここで迷宮制覇（おめでとう画面を出す）
   *arriveVictorious() {
     this.victoryPending = false;
@@ -1657,6 +1667,7 @@ export class Game {
     this.gold += 50000;
     this.log('城下町から褒賞として50000Gが贈られた。冒険はまだ続く…。', 'sys');
     yield 2;
+    this.awardMarks();
     if (this.onVictory) this.onVictory();
   }
 }
