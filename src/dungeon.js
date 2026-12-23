@@ -101,6 +101,22 @@ export class Floor {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (this.isOpenCell(x, y)) out.push({ x, y });
     return out;
   }
+  // テレポーターの飛び先にしてよい区画：最下層では、迷宮の主を倒さないと入れない所（主のマス・部屋の奥・帰り道の通路）を除く
+  warpCells() {
+    if (!this.boss) return this.openCells();
+    const B = this.boss, seen = new Uint8Array(W * H), q = [[this.up.x, this.up.y]];
+    seen[this.up.y * W + this.up.x] = 1;
+    while (q.length) {
+      const [x, y] = q.pop();
+      for (let d = 0; d < 4; d++) {
+        if (!this.passable(x, y, d)) continue;
+        const nx = x + DX[d], ny = y + DY[d];
+        if (seen[ny * W + nx] || (nx === B.x && ny === B.y)) continue;
+        seen[ny * W + nx] = 1; q.push([nx, ny]);
+      }
+    }
+    return this.openCells().filter(p => seen[p.y * W + p.x]);
+  }
   // 全体BFS（距離マップ）
   distances(sx, sy) {
     const dist = new Int16Array(W * H).fill(-1);
