@@ -81,6 +81,9 @@ const front = (party) => party.slice(0, 3);
 
 function groupLabel(g) { const n = liveUnits(g).length; return n > 1 ? `${g.mon.name}×${n}` : g.mon.name; }
 
+// 知恵（与える攻撃呪文のダメージ）と信仰（受ける攻撃呪文のダメージ）の効き方：10を基準に、1につき2%（18で16%、3で-14%）
+const statPct = (v) => (v - 10) * 0.02;
+
 // 「素早い」魔物（swift）の、行動順の補正
 const SWIFT_INIT = 3;
 
@@ -311,7 +314,7 @@ function* castSpell(game, B, c, sp, target) {
         const r = byGroup.get(g) || { ds: [], kills: 0, resisted: 0, n: 0 };
         byGroup.set(g, r); r.n++;
         if (isResisted(B, g)) { r.resisted++; continue; }
-        let d = Math.round(R.roll(sp.dice) * (1 + c.stats.iq / 100));   // 知恵の値（%）だけダメージが増える
+        let d = Math.round(R.roll(sp.dice) * (1 + statPct(c.stats.iq)));   // 知恵で増減する
         if (g.mon.flags.spellHalf) d = Math.max(1, Math.ceil(d / 2));   // 竜の鱗：攻撃呪文のダメージ半減
         u.hp -= d; r.ds.push(d);
         if (u.hp <= 0) { r.kills++; onKillQuiet(B, g, u, c); }
@@ -578,7 +581,7 @@ function* monsterAction(game, B, g, u) {
     yield 1;
     const alive = party.filter(isAlive);
     if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, wardCut(B, R.roll(sp.single))); }
-    else if (sp.all) damageParty(game, alive.map(t => [t, wardCut(B, Math.round(R.roll(sp.all) * (1 - Math.min(0.9, t.stats.pie / 100))))]));   // 攻撃呪文は抵抗で半減せず、信仰の値（%）だけ減る
+    else if (sp.all) damageParty(game, alive.map(t => [t, wardCut(B, Math.round(R.roll(sp.all) * (1 - statPct(t.stats.pie))))]));   // 攻撃呪文は抵抗で半減せず、信仰で増減する
     else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } game.log(hit.length ? `${hit.length}人が眠ってしまった。` : '誰も眠らなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
     else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } game.log(hit.length ? `${hit.length}人が呪文を封じられた。` : '呪文封じは効かなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } game.log(hit.length ? `${hit.length}人が麻痺した！` : '誰も麻痺しなかった。', hit.length ? 'bad' : '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
