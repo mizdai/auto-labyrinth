@@ -524,7 +524,7 @@ function openChar(c, back = null) {
     return `<tr><td colspan="3" class="school">${SPELL_HEAD[sc]}</td></tr>${rows || '<tr><td colspan="3" class="spells">まだ使えない</td></tr>'}`;
   }).join('');
   openModal(`<div class="sheetScroll"><h2>${c.name}${markHtml(c)}</h2>
-  <div>${RACES[c.race].name}・${ALIGN_NAMES[c.align]}・${cl.name}${c.history && c.history.length ? `（元${c.history.map(k => CLASSES[k].name).join('・')}）` : ''}　Lv${c.level}　${c.age}歳</div>
+  <div>${RACES[c.race].name}・${ALIGN_NAMES[c.align]}・${cl.name}　Lv${c.level}　${c.age}歳</div>
   <div>HP ${c.hp}/${c.maxhp}　AC ${charAC(c)}　${STATUS_NAMES[c.status] || '健康'}${c.poison ? '・毒' : ''}</div>
   <div>経験値 ${c.exp.toLocaleString()}（次まで ${Math.max(0, expNext(c) - c.exp).toLocaleString()}）　倒した数 ${c.kills || 0}</div>
   ${goalRow(c)}
