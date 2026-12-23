@@ -10,7 +10,7 @@ import {
   KINDS, headcountTotals, createRecruit, numAttacks, weaponDice, strBonus,
 } from './character.js';
 import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, THEME_VERSION, firstChangedFloor, OPEN } from './dungeon.js';
-import { battle, makeEncounter, bossEncounter, BOSSES, BOSS_IDS, damageChar, damageParty, critChance } from './combat.js';
+import { battle, makeEncounter, bossEncounter, BOSSES, BOSS_IDS, damageChar, damageParty, logEach, critChance } from './combat.js';
 import { MONSTERS } from './monsters.js';
 // 上へ戻るときの転移装置の選び方：1階を通り抜ける平均的な歩数（地図の分からない階の見積もり）、
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
@@ -1539,7 +1539,7 @@ export class Game {
       switch (trap) {
         case '毒針': opener.poison = true; this.log(`${opener.name}は毒に冒された。`, 'bad'); break;
         case 'ボウガン': damageChar(this, opener, R.dice(floor, 8)); break;
-        case 'ガス': for (const c of all) if (!R.chance(c.stats.luk * 0.03)) c.poison = true; this.log('毒ガスが広がった。', 'bad'); break;
+        case 'ガス': { const hit = all.filter(c => !R.chance(c.stats.luk * 0.03)); this.log('毒ガスが広がった。', 'bad'); for (const c of hit) c.poison = true; if (hit.length) logEach(this, hit, 'は毒に冒された。', 'bad'); else this.log('誰も毒に冒されなかった。'); break; }
         case '爆弾': damageParty(this, all.map(c => [c, R.chance(c.stats.luk * 0.03) ? R.dice(floor, 3) : R.dice(floor, 6)])); break;
         case 'しびれ針': opener.status = 'paralyzed'; this.log(`${opener.name}は麻痺した。`, 'bad'); break;
         case 'テレポーター': { const p = R.pick(this.F.openCells()); this.x = p.x; this.y = p.y; } this.knownMap()[this.y * W + this.x] = 1; this.log('どこかへ飛ばされた！', 'bad'); yield 1; return;

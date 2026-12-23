@@ -567,13 +567,14 @@ function* monsterAction(game, B, g, u) {
     game.log(`${m.name}は息を吐きかけた！`, 'bad', FX(G(g)));
     yield 1;
     const base = Math.max(2, Math.floor(u.hp / (m.flags.boss ? 4 : 2)));
-    const hits = [];
+    const hits = [], poisoned = [];
     for (const c of party) {
       if (!isAlive(c)) continue;
       hits.push([c, wardCut(B, R.chance(statusResist(c, m.lv)) ? Math.floor(base / 2) : base)]);
-      if (m.flags.poison && R.chance(0.5) && !R.chance(statusResist(c, m.lv))) c.poison = true;
+      if (m.flags.poison && R.chance(0.5) && !R.chance(statusResist(c, m.lv)) && !c.poison) { c.poison = true; poisoned.push(c); }
     }
     damageParty(game, hits);
+    logEach(game, poisoned.filter(isAlive), 'は毒に冒された。', 'bad');
     yield 1; return;
   }
   // 呪文
@@ -589,9 +590,9 @@ function* monsterAction(game, B, g, u) {
     const alive = party.filter(isAlive);
     if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, wardCut(B, R.roll(sp.single))); }
     else if (sp.all) damageParty(game, alive.map(t => [t, wardCut(B, Math.round(R.roll(sp.all) * (1 - statPct(t.stats.pie))))]));   // 攻撃呪文は抵抗で半減せず、信仰で増減する
-    else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } game.log(hit.length ? `${hit.length}人が眠ってしまった。` : '誰も眠らなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
-    else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } game.log(hit.length ? `${hit.length}人が呪文を封じられた。` : '呪文封じは効かなかった。', '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
-    else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } game.log(hit.length ? `${hit.length}人が麻痺した！` : '誰も麻痺しなかった。', hit.length ? 'bad' : '', hit.length ? FX(null, hit.map(t => [P(t), 'st'])) : null); }
+    else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } if (hit.length) logEach(game, hit, 'は眠ってしまった。', 'bad'); else game.log('誰も眠らなかった。'); }
+    else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad'); else game.log('呪文封じは効かなかった。'); }
+    else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }
     else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, t.hp - Math.min(t.hp, R.d(8))); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }   // 味方の<生命の収奪>と同じく、相手のHPを1d8まで吸い取る
     else if (sp.heal && sp.group) { for (const x of g.units) if (x.hp > 0) x.hp = Math.min(x.max, x.hp + R.roll(sp.heal)); game.log(`${m.name}${liveUnits(g).length > 1 ? "たち" : ""}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
     else if (sp.heal) { const t = g.units.filter(x => x.hp > 0).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (t) t.hp = sp.heal === 'full' ? t.max : Math.min(t.max, t.hp + R.roll(sp.heal)); game.log(`${m.name}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
@@ -635,16 +636,19 @@ const wardBlocks = (B) => (B.ward || 0) > 0 && R.chance(B.ward);
 
 const rangeStr = (ds) => { const lo = Math.min(...ds), hi = Math.max(...ds); return lo === hi ? `${lo}` : `${lo}〜${hi}`; };
 
-// 何人かにまとめてダメージを与え、ログは1行にまとめる（倒れた仲間だけは1人ずつ書く）
+// 何人かにまとめてダメージを与える。生きている全員が受けたときはログを1行にまとめ（倒れた仲間は1人ずつ書く）、一部だけなら1人ずつ書く
 // hits: [[仲間, ダメージ], ...]
 export function damageParty(game, hits) {
   hits = hits.filter(([c]) => isAlive(c));
   if (!hits.length) return;
   const everyone = hits.length === game.party.filter(isAlive).length && hits.length > 1;
-  const who = everyone ? 'パーティは' : hits.length <= 2 ? hits.map(([c]) => c.name).join('と') + 'は' : `${hits.length}人が`;
-  game.log(`${who}${rangeStr(hits.map(([, d]) => d))}のダメージを受けた。`, 'hurt', FX(null, hits.map(([c]) => [P(c), 'dmg'])));
+  if (!everyone) { for (const [c, d] of hits) damageChar(game, c, d); return; }
+  game.log(`パーティは${rangeStr(hits.map(([, d]) => d))}のダメージを受けた。`, 'hurt', FX(null, hits.map(([c]) => [P(c), 'dmg'])));
   for (const [c, d] of hits) damageChar(game, c, d, true);
 }
+
+// 状態異常などの結果を、仲間の名前ごとに1行ずつ示す
+export const logEach = (game, cs, text, cls = '') => { for (const c of cs) game.log(`${c.name}${text}`, cls, FX(null, [[P(c), 'st']])); };
 
 export function damageChar(game, c, d, quiet = false) {
   if (!isAlive(c)) return;
