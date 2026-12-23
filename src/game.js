@@ -1623,12 +1623,7 @@ export class Game {
     this.bossBeaten = true;
     const name = MONSTERS[this.currentBoss()].name;
     this.lastBossName = name;
-    // 名前の横の印（bossKills）が増えるのは、城下町に生きて帰り着いたとき（awardMarks）。
-    // この数を持つ前の保存では経歴の撃破を1回とみなすので、経歴に記す前にいまの数を確定させておく
-    for (const c of this.party) c.bossKills = c.bossKills ?? ((c.bio || []).some(b => b.boss) ? 1 : 0);
-    this.markPending = true;
-    // 経歴：迷宮の主を倒したのは、その仲間にとって初めてのときだけ記す（倒した主の名前で）
-    for (const c of this.party) if (!(c.bio || []).some(b => b.boss)) addBio(c, `${name}を討ち果たす`, c.age, { boss: true });
+    this.markPending = true;   // 名前の横の印と経歴は、城下町に生きて帰り着いたときに付く（awardMarks）
     this.stats.bossKills = (this.stats.bossKills || 0) + 1;
     if (this.cleared) {
       // 制覇後の再戦：次に挑む迷宮の主は、毎回選び直す
@@ -1649,11 +1644,15 @@ export class Game {
     yield 3;
     this.mode = 'return'; this.returnWhy = 'victory';
   }
-  // 迷宮の主を倒したパーティが城下町に帰り着いた：全員の、名前の横の印を1つ増やす
+  // 迷宮の主を倒したパーティが城下町に帰り着いた：全員の、名前の横の印（bossKills）を1つ増やし、経歴に記す
   awardMarks() {
     if (!this.markPending) return;
     this.markPending = false;
-    for (const c of this.party) c.bossKills = (c.bossKills || 0) + 1;
+    for (const c of this.party) {
+      const told = (c.bio || []).some(b => b.boss);
+      c.bossKills = (c.bossKills ?? (told ? 1 : 0)) + 1;   // この数を持つ前の保存では、経歴に撃破があれば1回とみなす
+      if (!told) addBio(c, `${this.lastBossName || '迷宮の主'}を討ち果たす`, c.age, { boss: true });   // 初めてのときだけ
+    }
   }
   // ラスボスを倒して城下町に帰り着いたとき：ここで迷宮制覇（おめでとう画面を出す）
   *arriveVictorious() {
