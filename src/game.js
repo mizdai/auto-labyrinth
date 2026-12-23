@@ -251,13 +251,17 @@ export class Game {
     this.dungeonFloat = false;   // <浮遊>（落とし穴にかからない）も地上に戻ると切れる
     this.bossBeaten = false;   // ラスボスは1回の探索につき1度まで（制覇後も、町に戻ればまた戦える）
     this.battle = null;
+    if (this.markPending || (this.victoryPending && !this.cleared)) {
+      this.log(`迷宮の入り口の衛兵に、${this.lastBossName || '迷宮の主'}を討ち果たしたと告げた。`, 'good');
+      yield 3;
+    }
     this.log(this.stats.trips ? `${this.towns.town}の城下町に帰還した。` : `${this.towns.town}の城下町にたどり着いた。`, 'sys');
     if (!this.stats.trips) {
       yield 2;
       // 冒険の始まり：迷宮へ挑む理由
       this.log('城門に、お触れが貼り出されている。', 'sys');
       yield 2;
-      for (const line of ['「迷宮の主が目覚めてより、瘴気が地上へあふれ、田畑は枯れ、病が広がっている。', 'このままでは、国は滅びるほかない。', '主の首を持ち帰った者には、莫大な褒賞を与える」']) { this.log(line); yield 2; }
+      for (const line of ['「迷宮の主が目覚めてより、瘴気が地上へあふれ、田畑は枯れ、病が広がっている。', 'このままでは、国は滅びるほかない。', '主の首を持ち帰った者には、莫大な報奨金を与える」']) { this.log(line); yield 2; }
     }
     if (this.victoryPending && !this.cleared) yield* this.arriveVictorious();
     else if (this.markPending) yield* this.arriveWithHead();
@@ -1668,7 +1672,7 @@ export class Game {
     yield* this.sealHead();
     this.awardMarks();
     this.gold += 10000;
-    this.log('城下町から褒賞として10000Gが贈られた。', 'sys');
+    this.log('国から報奨金として10000Gが支払われた。', 'good');
   }
   // 迷宮の主を倒したパーティが城下町に帰り着いた：全員の、名前の横の印（bossKills）を1つ増やし、経歴に記す
   awardMarks() {
@@ -1688,12 +1692,12 @@ export class Game {
     this.stats.clearedAt = Date.now();
     yield 2;
     yield* this.sealHead();
-    this.log('★ パーティは迷宮の最深部を制した！ ★', 'good');
-    yield 3;
     for (const c of this.party) if (isAlive(c)) c.exp += 50000;
     this.gold += 50000;
-    this.log('城下町から褒賞として50000Gが贈られた。冒険はまだ続く…。', 'sys');
-    yield 2;
+    this.log('国から報奨金として50000Gが支払われた。', 'good');
+    yield 3;
+    this.log('★ パーティは迷宮の最深部を制した！ ★', 'good');
+    yield 3;
     this.awardMarks();
     if (this.onVictory) this.onVictory();
   }
