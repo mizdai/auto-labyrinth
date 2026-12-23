@@ -16,7 +16,7 @@ import { MONSTERS } from './monsters.js';
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
 const CROSS_GUESS = 44, LOW_HP = 0.4, LIFT_DETOUR = 12;
 import {
-  shouldReturn, targetFloor, readyFor, campPlan, partyCondition, policy, partyLevel, recommendedLevel, classChangePlan, recruitAlign, rebuilding, retraining,
+  shouldReturn, targetFloor, readyFor, campPlan, partyCondition, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, recruitAlign, rebuilding, retraining,
 } from './ai.js';
 
 export const SAVE_KEY = 'autoLabyrinth.save.v1';
@@ -1093,10 +1093,10 @@ export class Game {
   }
 
   // ラスボスに挑めるか：行き先が「おまかせ」か「開始の階を指定」（ランダムでは挑まない）で、地下10階にいて、
-  // 平均レベルが推奨レベル＋2（＋方針の余裕）以上、HPが9割以上
+  // 平均レベル（転職1回につき+1と数える）が推奨レベル＋2（＋方針の余裕）以上、HPが9割以上
   bossReady() {
     return (this.settings.dest || 'auto') !== 'random' && this.floor === MAX_FLOOR && !this.bossBeaten
-      && partyLevel(this) >= recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin && partyCondition(this).hp > 0.9;
+      && strengthLevel(this) >= recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin && partyCondition(this).hp > 0.9;
   }
   sensedBossAt(F, x, y) { return !!(this.bossSensed && F.boss && x === F.boss.x && y === F.boss.y); }
   // 迷宮の主：ゲームのシードで3体から1体（古いセーブは魔神ザルガドーラ）。制覇したあとは倒すたびに選び直す

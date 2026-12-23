@@ -281,6 +281,11 @@ export function partyLevel(game) {
   const al = game.party.filter(isAlive);
   return al.length ? al.reduce((s, c) => s + c.level, 0) / al.length : 0;
 }
+// 迷宮の主に挑むかを決めるときの平均レベル：転職してもHPと呪文は残るので、転職1回につき1レベル高く見る
+export function strengthLevel(game) {
+  const al = game.party.filter(isAlive);
+  return al.length ? al.reduce((s, c) => s + c.level + (c.history || []).length, 0) / al.length : 0;
+}
 // その階に挑むのに必要な平均レベル
 export function recommendedLevel(floor) { return [0, 1, 3, 5, 7, 8, 9, 11, 12, 13, 15][floor] || 15; }
 // 最低レベルを比べるときのレベル：転職した仲間はHPと呪文を引き継いでいるので、転職1回につき2レベル高く見る
