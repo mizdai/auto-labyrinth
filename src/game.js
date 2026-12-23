@@ -112,6 +112,8 @@ export const RESERVE_MAX = 6;   // 控えの冒険者の上限（町に戻った
 const LAIR_RETRY = 2;
 // 逃げた玄室に入り直すのに要る、呪文の残り（回復・攻撃それぞれの割合。下回れば帰還する）
 const LAIR_RETRY_MP = 0.3;
+// 迷宮の主に挑むのに要る、HPの合計の割合（これを超える）と、呪文の残り（回復・攻撃それぞれの割合）
+const BOSS_HP = 0.9, BOSS_MP = 0.5;
 
 export class Game {
   constructor() {
@@ -740,6 +742,12 @@ export class Game {
       // HPバーが赤い（3割未満）仲間がいれば、間隔を空けずにすぐ手当てする
       const someoneRed = this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp * 0.3);
       const usualCamp = sinceCamp > 3 && (cond.hp < 0.75 || this.party.some(c => c.poison || c.status === 'paralyzed' || c.status === 'dead'));
+      // 迷宮の主に挑めるレベルで居場所も分かっているのに、傷だけが足りないとき：挑めるHPになるまで手当てしてから向かう
+      if (sinceCamp > 0 && this.mode !== 'return' && this.bossKnown() && this.bossWorthy() && cond.hp <= BOSS_HP) {
+        const did = yield* this.camp(1.0, () => !this.bossWorthy() || partyCondition(this).hp > BOSS_HP);
+        sinceCamp = 0;
+        if (did) continue;
+      }
       if ((someoneRed && sinceCamp > 0) || usualCamp) {
         // 赤い仲間の応急手当だけなら、呪文を温存するためHP5割までにとどめる
         const did = yield* this.camp(usualCamp ? 0.8 : 0.5);
@@ -905,7 +913,7 @@ export class Game {
           this.log('この先から、とてつもなく邪悪な気配が漂ってくる…。', 'bad');
           yield 2;
           if (!this.bossReady()) {
-            this.log('今の力では太刀打ちできそうにない。いったん引き返そう。', 'sys');
+            this.log(this.bossWorthy() ? '傷を負ったままでは危険だ。手当てをしてから挑もう。' : '今の力では太刀打ちできそうにない。いったん引き返そう。', 'sys');
             yield 2;
             continue;
           }
@@ -1093,11 +1101,17 @@ export class Game {
   }
 
   // ラスボスに挑めるか：行き先が「おまかせ」か「開始の階を指定」（ランダムでは挑まない）で、地下10階にいて、
-  // 平均レベル（転職1回につき+1と数える）が推奨レベル＋2（＋方針の余裕）以上、HPが9割以上
-  bossReady() {
-    return (this.settings.dest || 'auto') !== 'random' && this.floor === MAX_FLOOR && !this.bossBeaten
-      && strengthLevel(this) >= recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin && partyCondition(this).hp > 0.9;
+  // 平均レベル（転職1回につき+1と数える）が推奨レベル＋2（＋方針の余裕）以上、HPの合計が9割を超え、回復・攻撃の呪文がそれぞれ半分以上残っている
+  bossReady() { return this.bossWorthy() && partyCondition(this).hp > BOSS_HP; }
+  // HPのほかの条件（傷は手当てで治せるので分けておく）
+  bossWorthy() {
+    if ((this.settings.dest || 'auto') === 'random' || this.floor !== MAX_FLOOR || this.bossBeaten) return false;
+    if (strengthLevel(this) < recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin) return false;
+    const c = partyCondition(this);
+    return (!c.hasHealer || c.healMP >= BOSS_MP) && c.mageMP >= BOSS_MP;
   }
+  // 主の居場所がわかるのは、その区画に入ったことがあるか、部屋の前で気配を感じ取ったことがあるとき
+  bossKnown() { const B = this.F.boss; return !!B && (this.bossSensed || !!this.knownMap()[B.y * W + B.x]); }
   sensedBossAt(F, x, y) { return !!(this.bossSensed && F.boss && x === F.boss.x && y === F.boss.y); }
   // 迷宮の主：ゲームのシードで3体から1体（古いセーブは魔神ザルガドーラ）。制覇したあとは倒すたびに選び直す
   currentBoss() {
@@ -1135,7 +1149,7 @@ export class Game {
     if (this.mode === 'return') return upOrLift;
     const tf = targetFloor(this);
     // 玄室を倒し尽くしたあとの階の移動（下の「探索済み」を参照）：ひとつ上の階へ上がり、すぐに下りて戻る
-    if (this.lairBreak && this.lairBreak.home !== tf) this.lairBreak = null;
+    if (this.lairBreak && (this.lairBreak.home !== tf || (this.bossKnown() && this.bossReady()))) this.lairBreak = null;   // 主に挑めるようになったら、往復はやめる
     if (this.lairBreak && this.floor === this.lairBreak.home) return { goal: (x, y) => x === F.up.x && y === F.up.y, label: 'up', avoidBoss: true };
     if (this.lairBreak && this.floor === this.lairBreak.home - 1 && isKnown(F.down.x, F.down.y)) {
       return { goal: (x, y) => x === F.down.x && y === F.down.y, label: 'down', avoidBoss: true };
@@ -1186,9 +1200,7 @@ export class Game {
     // ボス
     // ラスボスに挑むのは、行き先が「おまかせ」か「開始の階を指定」のとき（ランダムでは挑まない）
     const bossReady = this.bossReady();
-    // ボスの居場所がわかるのは、その区画に入ったことがあるか、部屋の前で気配を感じ取ったことがあるとき
-    const bossKnown = F.boss && (isKnown(F.boss.x, F.boss.y) || this.bossSensed);
-    if (bossReady && bossKnown) return { goal: (x, y) => x === F.boss.x && y === F.boss.y, label: 'boss', avoidBoss: false };
+    if (bossReady && this.bossKnown()) return { goal: (x, y) => x === F.boss.x && y === F.boss.y, label: 'boss', avoidBoss: false };
     // ラスボスに挑めないうちは、ボスのいる区画の向こう（最後の部屋）は探索しない。
     // ボスの区画を通らずに行ける既知の区画（reach）から先の未踏の区画だけを目指す
     let reach = null;
@@ -1371,9 +1383,10 @@ export class Game {
     yield 2;
   }
 
-  *camp(hurtBelow = 0.8) {
+  *camp(hurtBelow = 0.8, enough = null) {
     let did = false;
     for (let k = 0; k < 10; k++) {
+      if (enough && enough()) break;
       const plan = campPlan(this, hurtBelow);
       if (!plan) break;
       if (!did) { this.log('パーティは野営して傷を手当てした。'); did = true; }
