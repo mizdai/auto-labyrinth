@@ -252,8 +252,15 @@ export class Game {
     this.bossBeaten = false;   // ラスボスは1回の探索につき1度まで（制覇後も、町に戻ればまた戦える）
     this.battle = null;
     this.log(this.stats.trips ? `${this.towns.town}の城下町に帰還した。` : `${this.towns.town}の城下町にたどり着いた。`, 'sys');
+    if (!this.stats.trips) {
+      yield 2;
+      // 冒険の始まり：迷宮へ挑む理由
+      this.log('城門に、お触れが貼り出されている。', 'sys');
+      yield 2;
+      for (const line of ['「迷宮の主が目覚めてより、瘴気が地上へあふれ、田畑は枯れ、病が広がっている。', 'このままでは、国は滅びるほかない。', '主の首を持ち帰った者には、莫大な褒賞を与える」']) { this.log(line); yield 2; }
+    }
     if (this.victoryPending && !this.cleared) yield* this.arriveVictorious();
-    this.awardMarks();   // 制覇したあとの再戦
+    else if (this.markPending) yield* this.arriveWithHead();
     for (const c of this.party) c.poison = false;
     yield 2;
     yield* this.temple();
@@ -1065,6 +1072,7 @@ export class Game {
 
   // 帰還の呪文（<帰還の祈り>・<転移の門>）で地上へ。唱えられる仲間がいなければ false
   *castReturn(prefix = '') {
+    if (this.markPending) return false;   // 迷宮の主の首の呪いが、帰還の呪文を拒む
     const caster = this.party.find(c => canCast(c, SPELL_BY_ID.kikan)) || this.party.find(c => canCast(c, SPELL_BY_ID.teni));
     if (!caster) return false;
     const sp = canCast(caster, SPELL_BY_ID.kikan) ? SPELL_BY_ID.kikan : SPELL_BY_ID.teni;
@@ -1254,7 +1262,7 @@ export class Game {
     if (this.location !== 'dungeon') return '出発の支度';
     if (this.mode === 'return') {
       const why = this.returnWhy;
-      if (why === 'victory') return '迷宮の主を倒し、城下町へ凱旋する';
+      if (why === 'victory') return '迷宮の主の首を城下町へ持ち帰る';
       if (!why) return '地上へ帰還する';
       if (why.endsWith('ため')) return `${why}帰還する`;
       return `${why}${why.endsWith('いっぱい') ? 'な' : ''}ので帰還する`;
@@ -1598,9 +1606,11 @@ export class Game {
 
   *wipe(bossName = null) {
     this.stats.wipes++;
+    const lostHead = this.markPending;
     this.markPending = false;
     this.victoryPending = false;   // ラスボスを倒しても、城下町に帰り着く前に全滅したら制覇にならない
     this.log('パーティは全滅した…', 'bad');
+    if (lostHead) { yield 2; this.log(`${this.lastBossName || '迷宮の主'}の首は、迷宮の奥へ消えた…。`, 'bad'); }
     // 経歴：同じ場所での全滅が続いたら、1行にまとめて回数を数える（「地下10階でパーティ全滅（3回）」）。
     // 迷宮の主に敗れたときは「魔神ザルガドーラに挑み、敗れる」
     const key = bossName ? `boss:${bossName}` : this.floor;
@@ -1629,10 +1639,8 @@ export class Game {
       // 制覇後の再戦：次に挑む迷宮の主は、毎回選び直す
       this.log(`${name}を打ち倒した！（迷宮の主の撃破${this.stats.bossKills}回目）`, 'good');
       this.bossId = R.pick(BOSS_IDS);
-      yield 2;
-      this.gold += 10000;
-      this.log('城下町から10000Gが贈られた。', 'sys');
-      yield 2;
+      yield 3;
+      yield* this.takeHead(name);
       this.mode = 'return'; this.returnWhy = 'victory';
       return;
     }
@@ -1640,9 +1648,27 @@ export class Game {
     this.victoryPending = true;
     this.log(`${name}は崩れ落ちた！`, 'good');
     yield 3;
-    this.log('迷宮を覆っていた瘴気が晴れていく…。城下町へ帰ろう。', 'good');
-    yield 3;
+    yield* this.takeHead(name);
     this.mode = 'return'; this.returnWhy = 'victory';
+  }
+  // 討伐の証に首を取る。首の呪いのため、帰りは帰還の呪文を使えない（castReturn）
+  *takeHead(name) {
+    this.log(`討伐の証に、${name}の首を取った。`, 'good');
+    yield 3;
+    this.log('首にかかった呪いが、帰還の呪文を拒んでいる…。', 'bad');
+    yield 3;
+  }
+  *sealHead() {
+    this.log(`寺院の僧侶たちが、${this.lastBossName || '迷宮の主'}の首を封印した。`, 'good');
+    yield 3;
+  }
+  // 制覇したあとの再戦で、迷宮の主の首を持ち帰ったとき
+  *arriveWithHead() {
+    yield 2;
+    yield* this.sealHead();
+    this.awardMarks();
+    this.gold += 10000;
+    this.log('城下町から褒賞として10000Gが贈られた。', 'sys');
   }
   // 迷宮の主を倒したパーティが城下町に帰り着いた：全員の、名前の横の印（bossKills）を1つ増やし、経歴に記す
   awardMarks() {
@@ -1660,6 +1686,8 @@ export class Game {
     this.cleared = true;
     this.bossId = R.pick(BOSS_IDS);   // 制覇したあとの再戦では、迷宮の主が毎回変わる
     this.stats.clearedAt = Date.now();
+    yield 2;
+    yield* this.sealHead();
     this.log('★ パーティは迷宮の最深部を制した！ ★', 'good');
     yield 3;
     for (const c of this.party) if (isAlive(c)) c.exp += 50000;

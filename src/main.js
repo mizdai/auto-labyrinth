@@ -444,7 +444,8 @@ function openVictory() {
   const st = game.stats;
   const members = game.party.map(c => `<tr><td>${c.name}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>Lv${c.level}</td></tr>`).join('');
   openModal(`<div class="sheetScroll"><h2>★ 迷宮制覇 ★</h2>
-  <p>${game.lastBossName || '迷宮の主'}は倒れ、迷宮を覆っていた瘴気は晴れた。</p>
+  <p>${game.lastBossName || '迷宮の主'}の首は寺院に封印され、国を覆っていた瘴気は晴れた。</p>
+  <p>だが玉座が空けば、いずれ次の主が現れる…。</p>
   <table>
   <tr><td>プレイ時間</td><td>${fmtTime((st.clearedAt || Date.now()) - st.startedAt)}</td></tr>
   <tr><td>迷宮での経過週</td><td>${st.weeks}週</td></tr>
