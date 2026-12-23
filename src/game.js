@@ -673,14 +673,16 @@ export class Game {
     const bought = [np && `${ITEMS.potion.name}${np}個`, na && `${ITEMS.antidote.name}${na}個`].filter(Boolean);
     if (bought.length) { this.log(`${bought.join('と')}を買い足した。（${np * ITEMS.potion.price + na * ITEMS.antidote.price}G）`); yield 1; }
     // 古い装備を売る
+    let oldN = 0, oldG = 0;
     for (let i = this.bag.length - 1; i >= 0; i--) {
       const e = this.bag[i]; const it = ITEMS[e.id];
-      if (it.type === 'item' || !e.identified) continue;
-      if (this.party.some(c => itemScore(c, it) > this.bestScoreFor(c, it.type))) continue;
-      this.gold += Math.floor(it.price / 2);
+      if (!e.identified || !this.isJunk(it) || this.isSpare(e)) continue;
+      const price = it.cursed ? 1 : Math.floor(it.price / 2);
+      this.gold += price; oldG += price; oldN++;
       if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
       this.bag.splice(i, 1);
     }
+    if (oldN) this.log(`買い替えた古い装備を${oldN}個売り、${oldG}Gを得た。`);
     yield* this.trimBag();
   }
   // 持ち物整理：迷宮に入る前に、持ち物を BAG_READY 個以下にする。
