@@ -281,6 +281,7 @@ function updateSpeedLabel() {
   $('#btnX4').classList.toggle('on', (sp & 2) !== 0);
   $('#btnPause').textContent = paused ? '▶️' : '⏸️';
   $('#btnPause').classList.toggle('on', paused);
+  $('#pauseMark').classList.toggle('hidden', !paused);
 }
 $('#btnPause').onclick = () => { paused = !paused; autoPaused = false; updateSpeedLabel(); };
 // メッセージ欄を上へスクロールして過去のログを読んでいるあいだは自動で一時停止し、いちばん下まで戻したら再開する。

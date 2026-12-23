@@ -10,6 +10,9 @@ body { overscroll-behavior: none; }
 #locFloor { font-weight: bold; } #locName { margin-left: 0.8em; }
 #viewWrap { position: relative; flex: 1; min-height: 0; min-width: 0; border: 1px solid #445; border-radius: 4px; overflow: hidden; background: #000; }
 #view { width: 100%; height: 100%; display: block; }
+/* 一時停止の印：絵の上に重ねる。魔物の絵は下寄りなので、まん中より少し上に置く */
+#pauseMark { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 8px 18px; background: rgba(5,8,12,0.88); border: 1px solid #9ab; border-radius: 6px; color: #fff; font-size: 15px; letter-spacing: 0.1em; white-space: nowrap; pointer-events: none; }
+#pauseMark.hidden { display: none; }
 #side { width: 38%; display: flex; flex-direction: column; gap: 6px; }
 #map { width: 100%; aspect-ratio: 1; border: 1px solid #445; border-radius: 4px; display: block; flex: none; }
 #mapNav { flex: none; display: flex; gap: 4px; }
