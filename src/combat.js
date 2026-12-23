@@ -86,6 +86,8 @@ const statPct = (v) => (v - 10) * 0.02;
 
 // 「素早い」魔物（swift）の、行動順の補正
 const SWIFT_INIT = 3;
+// 「鈍い」魔物（slow）は、行動順の値からこれを引く
+const SLOW_INIT = 3;
 
 // 戦闘本体。result: 'win' | 'fled' | 'wipe' を B.result に入れる
 export function* battle(game, groups, opts = {}) {
@@ -131,7 +133,7 @@ export function* battle(game, groups, opts = {}) {
       for (const c of party) if (canAct(c) && choices.has(c)) acts.push({ who: c, side: 'p', act: choices.get(c), init: R.d(10) + initBonus(c) });
     }
     if (surprise !== 'party') {
-      for (const g of B.groups) for (const u of g.units) if (u.hp > 0) acts.push({ who: u, g, side: 'm', init: R.d(10) + Math.floor(g.mon.lv / 4) + (g.mon.flags.swift ? SWIFT_INIT : 0), tie: R.next() });
+      for (const g of B.groups) for (const u of g.units) if (u.hp > 0) acts.push({ who: u, g, side: 'm', init: R.d(10) + Math.floor(g.mon.lv / 4) + (g.mon.flags.swift ? SWIFT_INIT : 0) - (g.mon.flags.slow ? SLOW_INIT : 0), tie: R.next() });
     }
     surprise = null;
     // 値が同じなら、味方（隊列順）が先。敵どうしはくじ引き
