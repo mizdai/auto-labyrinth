@@ -130,7 +130,9 @@ export function* battle(game, groups, opts = {}) {
 
   while (!B.result) {
     B.round++;
-    game.log(`── ${B.round}ターン目 ──`, 'turn');   // ターンの切れ目
+    // ターンの切れ目。ここで一度区切らないと、この行を出している間に次の行動の結果（敵が倒れるなど）が画面に出てしまう
+    game.log(`── ${B.round}ターン目 ──`, 'turn');
+    yield 1;
     const acts = [];
     B.surprise = surprise;   // 不意打ちのターンは、先手を取った側も呪文を唱えられない（ブレスは吐ける）
     if (surprise !== 'monster') {
