@@ -448,9 +448,12 @@ async function copyText(text) {
 // 迷宮制覇：進行を止めて、記録を表示する
 function openVictory() {
   const st = game.stats;
-  const members = game.party.map(c => `<tr><td>${c.name}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>Lv${c.level}</td></tr>`).join('');
+  const members = game.party.map(c => `<tr><td>${c.name}${markHtml(c, true)}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>Lv${c.level}</td></tr>`).join('');
   openModal(`<div class="sheetScroll"><h2 class="congrats">＊ おめでとう！ ＊</h2>
   <p>${game.lastBossName || '迷宮の主'}の首は寺院に封印され、国を覆っていた瘴気は晴れた。</p>
+  <p>勇気ある者たちには、勲章が授けられた。</p>
+  <table>${members}</table>
+  <h3>冒険の記録</h3>
   <table>
   <tr><td>プレイ時間</td><td>${fmtTime((st.clearedAt || Date.now()) - st.startedAt)}</td></tr>
   <tr><td>迷宮での経過週</td><td>${st.weeks}週</td></tr>
@@ -459,8 +462,6 @@ function openVictory() {
   <tr><td>全滅</td><td>${st.wipes}回</td></tr>
   <tr><td>失われた仲間</td><td>${st.deaths}人</td></tr>
   </table>
-  <h3>制覇したパーティ</h3>
-  <table>${members}</table>
   <p class="note">このあとも冒険は続きます。迷宮の主には、町に戻るたびに何度でも挑めます。</p></div>
   <div class="navRow"><button id="vClose">冒険を続ける</button></div>`, 'sheet');
   $('#vClose').onclick = () => { closeModal(); paused = false; updateSpeedLabel(); };
