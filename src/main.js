@@ -461,8 +461,7 @@ function openVictory() {
   <tr><td>戦闘勝利</td><td>${st.battles}回</td></tr>
   <tr><td>全滅</td><td>${st.wipes}回</td></tr>
   <tr><td>失われた仲間</td><td>${st.deaths}人</td></tr>
-  </table>
-  <p class="note">このあとも冒険は続きます。迷宮の主には、町に戻るたびに何度でも挑めます。</p></div>
+  </table></div>
   <div class="navRow"><button id="vClose">冒険を続ける</button></div>`, 'sheet');
   $('#vClose').onclick = () => { closeModal(); paused = false; updateSpeedLabel(); };
 }
