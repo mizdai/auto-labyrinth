@@ -32,7 +32,7 @@ body { overscroll-behavior: none; }
 #controls button.on { background: #2e5a80; border-color: #7ab; color: #fff; }
 #log { flex: 1; min-height: 90px; overflow-y: auto; font-size: 13px; line-height: 1.5; border: 1px solid #334; border-radius: 4px; padding: 4px 6px; background: #05080c; }
 #log div { white-space: pre-wrap; }
-#log .enc { color: #ffd070; } #log .good { color: #80e0a0; } #log .bad { color: #ff7070; } #log .hurt { color: #e0a0a0; }
+#log .enc { color: #ffd070; } #log .good { color: #80e0a0; } #log .bad { color: #ff7070; }
 /* ターンの切れ目：線のまん中に数字。高さがほかの行と違うと、ログの上端で文字が切れて残るので、大きさはそろえる */
 #log .turn { display: flex; align-items: center; gap: 8px; color: #7d8b99; }
 #log .turn::before, #log .turn::after { content: ''; flex: 1; border-top: 1px solid #334250; }
@@ -43,6 +43,8 @@ body { overscroll-behavior: none; }
 #log .tagHalf { color: #8a96a3; }
 #log .tagDouble { color: #ffa860; font-weight: bold; }
 .rare1 { color: #6fd6ff; font-weight: bold; text-shadow: 0 0 4px rgba(90, 200, 255, 0.4); }
+/* ダメージの数字と急所：味方が与えたら緑、受けたら赤 */
+#log .dmgOut { color: #80e0a0; } #log .dmgIn { color: #ff7070; }
 #log .stats .up { color: #80e0a0; } #log .stats .down { color: #ff7070; }
 #party { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; flex: none; table-layout: fixed; font-variant-numeric: tabular-nums; }
 /* 列幅を固定して、数値や状態が変わっても表が動かないようにする */

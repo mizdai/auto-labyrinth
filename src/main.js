@@ -248,18 +248,22 @@ function statLine(div, text) {
 // 最上位品の名前を金色にする（ログの文中・持ち物・装備欄）
 // ダメージの印（*軽減* *倍打*）もここで色を付ける。【】は以前の印（保存したログに残っている分）
 const TAG_CLASS = { '*軽減*': 'tagHalf', '*倍打*': 'tagDouble', '【軽減】': 'tagHalf', '【倍打】': 'tagDouble' };
+// ダメージの数字と「急所を突いた！」：行は白のまま、ここだけ、味方が与えたら緑・味方が受けたら赤にする
+const DMG_RE = '\\d+(?:〜\\d+)?(?=のダメージ|吸い取った)|急所を突いた！';
+const CRIT_RE = /の急所を突いた！$/;
 let rareKey = '', rareRe = null;
 const rareRegExp = () => {
   const names = rareNames().sort((a, b) => b.length - a.length), key = names.join('\n');
-  if (key !== rareKey) { rareKey = key; rareRe = new RegExp([...names, ...Object.keys(TAG_CLASS)].map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'); }
+  if (key !== rareKey) { rareKey = key; rareRe = new RegExp([...names, ...Object.keys(TAG_CLASS)].map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + '|' + DMG_RE, 'g'); }
   return rareRe;
 };
-function rareLine(div, text) {
+function rareLine(div, text, cls) {
+  const dmg = cls === 'hurt' || cls === 'bad' ? 'dmgIn' : 'dmgOut';
   let last = 0;
   for (const m of text.matchAll(rareRegExp())) {
     div.append(text.slice(last, m.index));
     const sp = document.createElement('span');
-    sp.className = TAG_CLASS[m[0]] || rareClass(m[0]); sp.textContent = m[0];
+    sp.className = TAG_CLASS[m[0]] || rareClass(m[0]) || dmg; sp.textContent = m[0];
     div.append(sp);
     last = m.index + m[0].length;
   }
@@ -272,8 +276,8 @@ function appendLog(text, cls) {
   const div = document.createElement('div');
   if (cls === 'stats') statLine(div, text);
   else if (cls === 'turn') div.textContent = text.replace(/^── | ──$/g, '');   // 両側の線は style.css で引く
-  else rareLine(div, text);
-  if (cls) div.className = cls;
+  else rareLine(div, text, cls);
+  if (cls && !CRIT_RE.test(text)) div.className = cls;
   logEl.appendChild(div);
   while (logEl.children.length > 150) logEl.removeChild(logEl.firstChild);
   // 新しいメッセージが来たら常に最新まで移動する（過去ログを読むために上へスクロールすると自動で一時停止する）
