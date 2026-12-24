@@ -1602,16 +1602,20 @@ export class Game {
 
     // 4. 中身
     this.chestView.open = true;
-    const gold = R.dice(floor * 2, 30) + (guaranteed ? floor * 50 : 0);
-    this.gold += gold;
     this.stats.chests++;
-    this.log(`${gold}Gを手に入れた。`, '');
-    yield 1;
     // アイテムは最大3個。1個目は玄室・ボス75%／通常45%、2個目以降はそれぞれ35%／20%
     let n = 0;
     if (R.chance(guaranteed ? 0.75 : 0.45)) {
       n = 1;
       while (n < 3 && R.chance(guaranteed ? 0.35 : 0.2)) n++;
+    }
+    // お金は約半分の宝箱に入っている（空の宝箱は作らない）。通常の宝箱は、品物があればお金はなし（45%）。
+    // 玄室・ボスは、品物があるとき3回に2回はお金なし（全体の50%）。持ち物がいっぱいで品物を持ち帰れないときは必ず入っている
+    if (!(n && this.bag.length < BAG_MAX && R.chance(guaranteed ? 2 / 3 : 1))) {
+      const gold = (R.dice(floor * 2, 30) + (guaranteed ? floor * 50 : 0)) * 2;
+      this.gold += gold;
+      this.log(`${gold}Gを手に入れた。`, '');
+      yield 1;
     }
     for (let i = 0; i < n; i++) {
       const it = this.dropItem(floor);
