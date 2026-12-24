@@ -449,7 +449,7 @@ async function copyText(text) {
 function openVictory() {
   const st = game.stats;
   const members = game.party.map(c => `<tr><td>${c.name}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>Lv${c.level}</td></tr>`).join('');
-  openModal(`<div class="sheetScroll"><h2 class="congrats">★ おめでとう！ ★</h2>
+  openModal(`<div class="sheetScroll"><h2 class="congrats">＊ おめでとう！ ＊</h2>
   <p>${game.lastBossName || '迷宮の主'}の首は寺院に封印され、国を覆っていた瘴気は晴れた。</p>
   <table>
   <tr><td>プレイ時間</td><td>${fmtTime((st.clearedAt || Date.now()) - st.startedAt)}</td></tr>
