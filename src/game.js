@@ -1605,7 +1605,7 @@ export class Game {
     const gold = R.dice(floor * 2, 30) + (guaranteed ? floor * 50 : 0);
     this.gold += gold;
     this.stats.chests++;
-    this.log(`宝箱には${gold}Gが入っていた。`, 'good');
+    this.log(`${gold}Gを手に入れた。`, '');
     yield 1;
     // アイテムは最大3個。1個目は玄室・ボス75%／通常45%、2個目以降はそれぞれ35%／20%
     let n = 0;
@@ -1618,7 +1618,7 @@ export class Game {
       const name = it.unknown;   // 拾った品はすべて未鑑定
       if (this.bag.length < BAG_MAX) {
         this.bag.push({ id: it.id, identified: false, from: floor });   // from：拾った階（持ち物整理で浅い階の品から手放す）
-        this.log(`${name}を見つけた。`, 'good');
+        this.log(`${name}を見つけた。`, '');
       } else {
         this.log(`${name}は持ちきれなかった。`);
       }
