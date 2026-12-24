@@ -429,6 +429,13 @@ export class Game {
 
   // 隊列：前列（先頭3人）は「前列向きの点数」の高い順。職業に加え、HP・AC・レベルを見る。
   // パーティの平均レベルの半分に届かない仲間は、職業に関係なく後列へ
+  // 戦闘の外で、動けない仲間が動ける仲間より前にいれば、後ろへ下げる
+  *moveDownBack() {
+    if (!this.party.some((c, i) => i > 0 && canAct(c) && !canAct(this.party[i - 1]))) return;
+    this.sortParty();
+    this.log('動けない仲間を後ろへ下げ、隊列を組み直した。');
+    yield 1;
+  }
   sortParty() {
     const able = this.party.filter(canAct);
     const avg = able.length ? able.reduce((t, c) => t + c.level, 0) / able.length : 1;
@@ -778,6 +785,9 @@ export class Game {
         if (did) continue;
       }
 
+      // 罠などで動けなくなった仲間が、動ける仲間より前にいれば、後ろへ下げる（すぐに手当てできたときは、その必要はない）
+      yield* this.moveDownBack();
+
       // 迷宮にいるあいだ続く守り：地下2階以上で、僧侶Lv4の回数に余裕があれば唱える
       if (!this.dungeonAC && this.floor >= 2 && this.mode !== 'return') {
         const caster = this.party.find(c => canCast(c, SPELL_BY_ID.matoi) && c.mp.priest[3] >= 3);
@@ -961,7 +971,10 @@ export class Game {
       yield wasDoor ? 2 : 1;
 
       // 毒
-      if (this.stats.steps % 4 === 0) for (const c of this.party) if (c.poison && isAlive(c)) { c.hp -= 1; if (c.hp <= 0) { c.hp = 0; c.status = 'dead'; c.poison = false; this.log(`${c.name}は毒で力尽きた…`, 'bad', FXP([c], 'dmg')); yield 1; } }
+      if (this.stats.steps % 4 === 0) {
+        for (const c of this.party) if (c.poison && isAlive(c)) { c.hp -= 1; if (c.hp <= 0) { c.hp = 0; c.status = 'dead'; c.poison = false; this.log(`${c.name}は毒で力尽きた…`, 'bad', FXP([c], 'dmg')); yield 1; } }
+        if (this.party.some(c => c.status === 'dead')) yield* this.moveDownBack();
+      }
 
       // 転移装置：部屋に入ると作動し、この階の転移装置が使えるようになる
       if (F.cell(this.x, this.y).type === 'elevator' && !this.elevators.includes(this.floor)) {
