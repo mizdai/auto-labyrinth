@@ -115,6 +115,9 @@ const LAIR_RETRY_MP = 0.3;
 // 迷宮の主に挑むのに要る、HPの合計の割合（これを超える）と、呪文の残り（回復・攻撃それぞれの割合）
 const BOSS_HP = 0.9, BOSS_MP = 0.3;
 
+// 迷宮の主を倒しても、いずれ次の主が現れる
+const EMBERS = 'しかし、迷宮の奥では、まだ瘴気がくすぶっているようだ……。';
+
 export class Game {
   constructor() {
     this.seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
@@ -251,10 +254,6 @@ export class Game {
     this.dungeonFloat = false;   // <浮遊>（落とし穴にかからない）も地上に戻ると切れる
     this.bossBeaten = false;   // ラスボスは1回の探索につき1度まで（制覇後も、町に戻ればまた戦える）
     this.battle = null;
-    if (this.markPending || (this.victoryPending && !this.cleared)) {
-      this.log(`迷宮の入り口の衛兵に、${this.lastBossName || '迷宮の主'}を討ち果たしたと告げた。`, 'good');
-      yield 3;
-    }
     this.log(this.stats.trips ? `${this.towns.town}の城下町に帰還した。` : `${this.towns.town}の城下町にたどり着いた。`, 'sys');
     if (!this.stats.trips) {
       yield 2;
@@ -1663,7 +1662,9 @@ export class Game {
     yield 3;
   }
   *sealHead() {
-    this.log(`寺院の僧侶たちが、${this.lastBossName || '迷宮の主'}の首を封印した。`, 'good');
+    this.log('衛兵に、迷宮の主を討ち果たしたと告げた。', 'good');
+    yield 3;
+    this.log('迷宮の主の首は、寺院で封印された。', 'good');
     yield 3;
   }
   // 制覇したあとの再戦で、迷宮の主の首を持ち帰ったとき
@@ -1672,7 +1673,10 @@ export class Game {
     yield* this.sealHead();
     this.awardMarks();
     this.gold += 10000;
-    this.log('国から報奨金として10000Gが支払われた。', 'good');
+    this.log('国王から、報奨金として10000Gが支払われた。', 'good');
+    yield 3;
+    this.log(EMBERS, 'sys');
+    yield 3;
   }
   // 迷宮の主を倒したパーティが城下町に帰り着いた：全員の、名前の横の印（bossKills）を1つ増やし、経歴に記す
   awardMarks() {
@@ -1694,11 +1698,14 @@ export class Game {
     yield* this.sealHead();
     for (const c of this.party) if (isAlive(c)) c.exp += 50000;
     this.gold += 50000;
-    this.log('国から報奨金として50000Gが支払われた。', 'good');
+    this.log('国王から、報奨金として50000Gが支払われた。', 'good');
     yield 3;
-    this.log('★ パーティは迷宮の最深部を制した！ ★', 'good');
+    this.log('おめでとう！', 'gold');
     yield 3;
     this.awardMarks();
     if (this.onVictory) this.onVictory();
+    yield 1;   // おめでとう画面を閉じたあとに出す
+    this.log(EMBERS, 'sys');
+    yield 3;
   }
 }
