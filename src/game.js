@@ -1710,8 +1710,6 @@ export class Game {
     this.gold += 50000;
     this.log('国王から、報奨金として50000Gが支払われた。', 'good');
     yield 3;
-    this.log('おめでとう！', 'gold');
-    yield 3;
     this.awardMarks();
     if (this.onVictory) this.onVictory();
     yield 1;   // おめでとう画面を閉じたあとに出す

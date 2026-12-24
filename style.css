@@ -33,7 +33,6 @@ body { overscroll-behavior: none; }
 #log { flex: 1; min-height: 90px; overflow-y: auto; font-size: 13px; line-height: 1.5; border: 1px solid #334; border-radius: 4px; padding: 4px 6px; background: #05080c; }
 #log div { white-space: pre-wrap; }
 #log .enc { color: #ffd070; } #log .good { color: #80e0a0; } #log .bad { color: #ff7070; } #log .hurt { color: #e0a0a0; }
-#log .gold { color: #ffc63a; font-weight: bold; text-shadow: 0 0 6px rgba(255, 198, 58, 0.55); }
 /* ターンの切れ目：線のまん中に小さな数字 */
 #log .turn { display: flex; align-items: center; gap: 8px; color: #7d8b99; font-size: 11px; }
 #log .turn::before, #log .turn::after { content: ''; flex: 1; border-top: 1px solid #334250; }
@@ -137,4 +136,5 @@ body { overscroll-behavior: none; }
 /* 迷宮の主を倒した印（名前の横） */
 .bossMark { color: #ffc63a; font-size: 0.8em; margin-left: 1px; letter-spacing: -0.5px; }
 /* キャラ詳細の見出しでは、名前と印の間を少し空ける */
+#modalBody h2.congrats { text-align: center; color: #ffc63a; text-shadow: 0 0 6px rgba(255, 198, 58, 0.55); }
 #modalBody h2 .bossMark { margin-left: 4px; }

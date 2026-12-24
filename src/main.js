@@ -45,7 +45,7 @@ function attach() {
   runner = game.run();
   game.onLog = (text, cls, fx) => pendingLogs.push([text, cls, fx]);
   game.onSave = () => save();
-  // 迷宮制覇：どの速度でも、ログの「おめでとう！」を少し見せてから窓を開く（その間も進行は止める。「一時停止中」は出さない）
+  // 迷宮制覇：どの速度でも、最後のログ（報奨金）を少し見せてから窓を開く（その間も進行は止める。「一時停止中」は出さない）
   game.onVictory = () => {
     const g = game;
     paused = true; autoPaused = false; save();
@@ -98,7 +98,7 @@ function frame(now) {
 // 歩くだけの手（ログなし）は1手。ログが出た手は、1行につき2手、重要なメッセージは3手（複数行なら合計）
 // 重要なメッセージ：敵の出現、仲間が倒れた・灰・失われた、全滅、迷宮制覇、戦闘の勝利、
 // レベルアップと転職（数値の変化・覚えた呪文・外した装備の行も含めて全部）
-const IMPORTANT = /が現れた|は死んだ|灰になって|は失われた|全滅した|^おめでとう！|老衰|魔物を倒した。経験値|レベル\d+に上がった|^HP \d|の呪文を覚えた|に転職した|^年齢 \d|は装備できなくなり/;
+const IMPORTANT = /が現れた|は死んだ|灰になって|は失われた|全滅した|老衰|魔物を倒した。経験値|レベル\d+に上がった|^HP \d|の呪文を覚えた|に転職した|^年齢 \d|は装備できなくなり/;
 // ログは表示待ちの列（logQueue）に入れ、メインループが1行ずつ、その行の間をあけて表示する
 const logQueue = [];
 function step() {
@@ -449,7 +449,7 @@ async function copyText(text) {
 function openVictory() {
   const st = game.stats;
   const members = game.party.map(c => `<tr><td>${c.name}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>Lv${c.level}</td></tr>`).join('');
-  openModal(`<div class="sheetScroll"><h2>★ 迷宮制覇 ★</h2>
+  openModal(`<div class="sheetScroll"><h2 class="congrats">★ おめでとう！ ★</h2>
   <p>${game.lastBossName || '迷宮の主'}の首は寺院に封印され、国を覆っていた瘴気は晴れた。</p>
   <table>
   <tr><td>プレイ時間</td><td>${fmtTime((st.clearedAt || Date.now()) - st.startedAt)}</td></tr>
