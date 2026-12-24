@@ -137,4 +137,5 @@ body { overscroll-behavior: none; }
 .bossMark { color: #ffc63a; font-size: 0.8em; margin-left: 1px; letter-spacing: -0.5px; }
 /* キャラ詳細の見出しでは、名前と印の間を少し空ける */
 #modalBody h2.congrats { text-align: center; color: #ffc63a; text-shadow: 0 0 6px rgba(255, 198, 58, 0.55); }
+#modalBody h3.record { margin-top: 26px; }
 #modalBody h2 .bossMark { margin-left: 4px; }

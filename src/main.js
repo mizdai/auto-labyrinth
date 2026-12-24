@@ -453,7 +453,7 @@ function openVictory() {
   <p>${game.lastBossName || '迷宮の主'}の首は寺院に封印され、国を覆っていた瘴気は晴れた。</p>
   <p>勇気ある者たちには、勲章が授けられた。</p>
   <table>${members}</table>
-  <h3>冒険の記録</h3>
+  <h3 class="record">冒険の記録</h3>
   <table>
   <tr><td>プレイ時間</td><td>${fmtTime((st.clearedAt || Date.now()) - st.startedAt)}</td></tr>
   <tr><td>迷宮での経過週</td><td>${st.weeks}週</td></tr>
