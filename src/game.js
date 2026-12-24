@@ -115,7 +115,17 @@ const LAIR_RETRY_MP = 0.3;
 // 迷宮の主に挑むのに要る、HPの合計の割合（これを超える）と、呪文の残り（回復・攻撃それぞれの割合）
 const BOSS_HP = 0.9, BOSS_MP = 0.3;
 
-// 迷宮の主を倒しても、いずれ次の主が現れる
+// 主を選び直していた頃の保存で、その冒険で最初に倒した主を求める。仲間の経歴（各人の初めての撃破だけが残る）で
+// いちばん多い名前。経歴になければ、最後に倒した主
+function firstBeatenBoss(d) {
+  const n = {};
+  for (const c of [...d.party, ...(d.reserve || [])]) for (const b of c.bio || []) {
+    const id = b.boss && BOSS_IDS.find(k => b.text.startsWith(MONSTERS[k].name));
+    if (id) n[id] = (n[id] || 0) + 1;
+  }
+  return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || BOSS_IDS.find(k => MONSTERS[k].name === d.lastBossName) || null;
+}
+// 迷宮の主は、倒してもいずれよみがえる
 const EMBERS = 'しかし、迷宮の奥では、まだ瘴気がくすぶっているようだ……。';
 
 export class Game {
@@ -191,7 +201,7 @@ export class Game {
     const known = {};
     for (const [f, arr] of Object.entries(this.known)) known[f] = Array.from(arr).join('');
     return JSON.stringify({
-      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, bossSensed: !!this.bossSensed, bossId: this.currentBoss(), lastBossName: this.lastBossName || null, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
+      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, bossSensed: !!this.bossSensed, bossId: this.currentBoss(), bossFixed: true, lastBossName: this.lastBossName || null, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
       location: this.location, floor: this.floor, x: this.x, y: this.y, dir: this.dir, known, lairsCleared: this.lairsCleared, lairsFled: this.lairsFled,
       deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, victoryPending: !!this.victoryPending, markPending: !!this.markPending, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
       logs: this.logs.slice(-300), nextId: getNextId(), rng: R.s,
@@ -207,6 +217,8 @@ export class Game {
       // 宝箱と呪文の使い方は設定からなくした（固定）
       settings: { ...DEFAULT_SETTINGS, ...OLD_DEFAULTS, ...d.settings, chest: 'auto', spellUse: 'normal', ...(d.settings && d.settings.dest === 'cycle' ? { dest: 'auto' } : {}) }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
     });
+    // 制覇したあと主を選び直していた頃の保存：最初に倒した主に戻す（いまは1つの冒険の中では変わらない）
+    if (g.cleared && !d.bossFixed) g.bossId = firstBeatenBoss(d) || g.bossId;
     if (d.mapVersion === MAP_VERSION) {
       // 作り方の変わったテーマがあれば、その最初の階（cut）から下の記録だけ消す
       const cut = firstChangedFloor(g.seed, d.themeVersion);
@@ -1125,7 +1137,7 @@ export class Game {
   // 主の居場所がわかるのは、その区画に入ったことがあるか、部屋の前で気配を感じ取ったことがあるとき
   bossKnown() { const B = this.F.boss; return !!B && (this.bossSensed || !!this.knownMap()[B.y * W + B.x]); }
   sensedBossAt(F, x, y) { return !!(this.bossSensed && F.boss && x === F.boss.x && y === F.boss.y); }
-  // 迷宮の主：ゲームのシードで3体から1体（古いセーブは魔神ザルガドーラ）。制覇したあとは倒すたびに選び直す
+  // 迷宮の主：ゲームのシードで3体から1体（古いセーブは魔神ザルガドーラ）。1つの冒険の中では、倒しても変わらない
   currentBoss() {
     if (!this.bossId) this.bossId = BOSS_IDS[(this.seed >>> 0) % BOSS_IDS.length];
     return this.bossId;
@@ -1639,9 +1651,8 @@ export class Game {
     this.markPending = true;   // 名前の横の印と経歴は、城下町に生きて帰り着いたときに付く（awardMarks）
     this.stats.bossKills = (this.stats.bossKills || 0) + 1;
     if (this.cleared) {
-      // 制覇後の再戦：次に挑む迷宮の主は、毎回選び直す
+      // 制覇後の再戦
       this.log(`${name}を打ち倒した！（迷宮の主の撃破${this.stats.bossKills}回目）`, 'good');
-      this.bossId = R.pick(BOSS_IDS);
       yield 3;
       yield* this.takeHead(name);
       this.mode = 'return'; this.returnWhy = 'victory';
@@ -1692,7 +1703,6 @@ export class Game {
   *arriveVictorious() {
     this.victoryPending = false;
     this.cleared = true;
-    this.bossId = R.pick(BOSS_IDS);   // 制覇したあとの再戦では、迷宮の主が毎回変わる
     this.stats.clearedAt = Date.now();
     yield 2;
     yield* this.sealHead();

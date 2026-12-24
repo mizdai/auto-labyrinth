@@ -461,7 +461,7 @@ function openVictory() {
   </table>
   <h3>制覇したパーティ</h3>
   <table>${members}</table>
-  <p class="note">このあとも冒険は続きます。迷宮の主には、町に戻るたびに何度でも挑めます（倒すたびに、次の主が変わります）。</p></div>
+  <p class="note">このあとも冒険は続きます。迷宮の主には、町に戻るたびに何度でも挑めます。</p></div>
   <div class="navRow"><button id="vClose">冒険を続ける</button></div>`, 'sheet');
   $('#vClose').onclick = () => { closeModal(); paused = false; updateSpeedLabel(); };
 }
