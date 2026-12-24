@@ -101,7 +101,7 @@ export function* battle(game, groups, opts = {}) {
   game.battle = B;
   B.order = game.party.map(c => c.id);   // 戦闘開始時の隊列（倒れた仲間が回復したら、この位置に戻す）
   for (const c of party) { c._silenced = false; c._acBuff = 0; }
-  game.log(groups.map(groupLabel).join('\n') + ' と遭遇した！', 'enc');   // グループごとに改行し、1つの行としてまとめて出す
+  game.log(groups.map(groupLabel).join('\n') + (B.boss ? ' と対峙した！' : ' と遭遇した！'), 'enc');   // グループごとに改行し、1つの行としてまとめて出す
   yield 2;
 
   // 友好的な相手
