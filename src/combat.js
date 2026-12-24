@@ -59,7 +59,7 @@ export function makeGroup(m, n) {
   return { mon: m, units };
 }
 // ラスボスは最後尾。手前の2グループのどちらかを倒すまで、打撃は届かない
-// 迷宮の主：ゲームごとに1体（制覇したあとの再戦では毎回変わる）。取り巻きと、現れたときの言葉
+// 迷宮の主：ゲームごとに1体（制覇したあとの再戦でも変わらない）。取り巻きと、現れたときの言葉
 export const BOSSES = {
   abysslord: { escort: [['greaterdemon', 2], ['deathknight', 2], ['lich', 1]],
     intro: ['禍々しい気配が満ちている…。', '「よくぞここまで来た。だがお前たちの旅はここで終わる」'] },
@@ -79,7 +79,8 @@ export const liveGroups = (B) => B.groups.filter(g => liveUnits(g).length > 0);
 const partyAble = (party) => party.filter(canAct);
 const front = (party) => party.slice(0, 3);
 
-function groupLabel(g) { const n = liveUnits(g).length; return n > 1 ? `${g.mon.name}×${n}` : g.mon.name; }
+// 遭遇の行の「下忍3体」。迷宮の主には数を付けない
+function groupLabel(g) { return g.mon.flags.boss ? g.mon.name : `${g.mon.name}${liveUnits(g).length}体`; }
 
 // 知恵（与える攻撃呪文のダメージ）と信仰（受ける攻撃呪文のダメージ）の効き方：10を基準に、1につき2%（18で16%、3で-14%）
 const statPct = (v) => (v - 10) * 0.02;
@@ -100,7 +101,7 @@ export function* battle(game, groups, opts = {}) {
   game.battle = B;
   B.order = game.party.map(c => c.id);   // 戦闘開始時の隊列（倒れた仲間が回復したら、この位置に戻す）
   for (const c of party) { c._silenced = false; c._acBuff = 0; }
-  game.log(groups.map(groupLabel).join('、') + ' が現れた！', 'enc');
+  game.log(groups.map(groupLabel).join('\n') + ' と遭遇した！', 'enc');   // グループごとに改行し、1つの行としてまとめて出す
   yield 2;
 
   // 友好的な相手
