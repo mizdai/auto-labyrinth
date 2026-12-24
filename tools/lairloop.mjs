@@ -15,7 +15,7 @@ g.onLog = (t) => {
     if (fledAt.has(key)) repeatFlees++;
     fledAt.add(key);
   }
-  if (t.startsWith('魔物を倒した') || t === 'パーティは逃げ出した！') inLair = false;
+  if (t.startsWith('戦闘に勝利した') || t === 'パーティは逃げ出した！') inLair = false;
   if (t.includes('全滅')) { wipes++; if (g.mode === 'return') wipeInReturn++; }
 };
 const it = g.run();

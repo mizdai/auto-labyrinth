@@ -201,7 +201,7 @@ export function* battle(game, groups, opts = {}) {
     for (const c of alive) c.exp += each;
     game.gold += B.gold;
     game.stats.battles++;
-    game.log(`魔物を倒した。経験値${each}を得た。${B.gold}Gを手に入れた。`, 'good', END);
+    game.log(`戦闘に勝利した。\n経験値${each}を得た。${B.gold}Gを手に入れた。`, '', END);
     yield 2;
   }
   game.battle = null;
