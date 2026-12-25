@@ -89,5 +89,6 @@
 | 20261223-08-research-story-reply.md | research | 回答 | 迷宮の主の物語の4案と、推奨案「主の影」 |
 | 20261223-09-research-classic-combat.md | research | 報告 | 古典作品の戦闘処理の再照合 |
 | 20261223-10-dev-story-report.md | dev | 報告 | 迷宮の主の物語：採用した案（主の首を持ち帰る） |
+| 20261226-01-research-combat-messages.md | research | 報告 | 古典作品の攻撃・命中・撃破の表示 |
 
 一覧は開発担当が更新する。
