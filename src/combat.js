@@ -233,10 +233,10 @@ function* partyAction(game, B, c, act) {
       if (!g) return;
       const tgt = R.pick(liveUnits(g));
       const n = numAttacks(c);
-      let hits = 0, dmg = 0, killed = false;
+      let hits = 0, dmg = 0, hp = tgt.hp, killed = false;   // hp：攻撃のあとの残り。結果の行を出すときに相手に反映する
       const w = c.equip.weapon ? ITEMS[c.equip.weapon.id] : null;
       const slay = !!(w && w.slay && (w.slay === g.mon.type || (w.slay === 'undead' && g.mon.flags.undead) || (w.slay === 'caster' && (g.mon.flags.mage || g.mon.flags.priest))));
-      for (let i = 0; i < n && tgt.hp > 0; i++) {
+      for (let i = 0; i < n && hp > 0; i++) {
         const roll = R.d(20);
         const need = 15 - hitBonus(c) - g.mon.ac - (g.acMod || 0) - (tgt.asleep || tgt.paralyzed ? 5 : 0);
         if (roll === 20 || (roll !== 1 && roll >= need)) {
@@ -245,19 +245,22 @@ function* partyAction(game, B, c, act) {
           if (tgt.asleep) d *= 2;   // 眠り・麻痺の相手には当たりやすく、眠っている相手にはダメージ2倍（敵味方共通）
           if (slay) d *= 2;
           if (g.mon.flags.physHalf) d = Math.max(1, Math.ceil(d / 2));   // 硬い体・不定形・霊体：武器のダメージ半減
-          dmg += d; tgt.hp -= d;
+          dmg += d; hp -= d;
           // 忍者・名刀の急所攻撃
           const critP = critChance(c, w);
-          if (tgt.hp > 0 && critP > 0 && !g.mon.flags.boss && R.chance(critP)) {
-            tgt.hp = 0; killed = true;
-            game.log(`${c.name}は${g.mon.name}の急所を突いた！`, 'good', FX(P(c), [[G(g), 'dmg']]));
-          }
+          if (hp > 0 && critP > 0 && !g.mon.flags.boss && R.chance(critP)) { hp = 0; killed = true; }
         }
       }
-      if (hits === 0) game.log(`${c.name}は${g.mon.name}に斬りかかったが、外れた。`, '', FX(P(c)));
-      else if (!killed) {
-        game.log(`${c.name}は${g.mon.name}に${hits}回命中、${dmg}のダメージ。${slay ? TAG_DOUBLE : ''}${g.mon.flags.physHalf ? TAG_HALF : ''}`, '', FX(P(c), [[G(g), 'dmg']]));
+      // 外れと急所は1行。命中は「攻撃」の行とダメージの行を、1行ずつ順に出す
+      const atk = `${c.name}は${g.mon.name}を攻撃。`;
+      if (hits === 0) game.log(`${atk}しかし、外れた。`, '', FX(P(c)));
+      else if (killed) game.log(`${atk}急所を突いた！`, 'good', FX(P(c), [[G(g), 'dmg']]));
+      else {
+        game.log(atk, '', FX(P(c)));
+        yield 1;
+        game.log(`${hits}回命中、${dmg}のダメージ。${slay ? TAG_DOUBLE : ''}${g.mon.flags.physHalf ? TAG_HALF : ''}`, '', FX(P(c), [[G(g), 'dmg']]));
       }
+      tgt.hp = hp;
       if (tgt.hp <= 0) { onKill(game, B, g, tgt, c); }
       yield 1;
       return;
@@ -614,8 +617,17 @@ function* monsterAction(game, B, g, u) {
     const need = 19 - m.lv * MON_HIT_LV - charAC(t, B.partyAC + (t._acBuff || 0)) + (t.status === 'asleep' || t.status === 'paralyzed' ? -5 : 0);
     if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += (R.roll(a) + (m.hitBonus || 0)) * (t.status === 'asleep' ? 2 : 1); }
   }
-  if (!hits) { game.log(`${m.name}の攻撃。${t.name}はかわした。`, '', FX(G(g))); yield 1; return; }
-  game.log(`${m.name}は${t.name}に${hits}回命中、${dmg}のダメージ。`, 'hurt', FX(G(g), [[P(t), 'dmg']]));
+  const atk = `${m.name}は${t.name}を攻撃。`;
+  if (!hits) { game.log(`${atk}しかし、外れた。`, '', FX(G(g))); yield 1; return; }
+  // 急所攻撃：打撃に耐えたときに判定する。急所なら即死なので、命中回数とダメージの代わりに「急所を突いた！」を出す（味方の急所と同じ）
+  if (t.hp > dmg && m.flags.crit && R.chance((m.lv * 2 + 1) / 100) && !R.chance(statusResist(t, m.lv))) {
+    game.log(`${atk}急所を突いた！`, 'bad', FX(G(g), [[P(t), 'dmg']]));
+    damageChar(game, t, t.hp, true);
+    yield 1; return;
+  }
+  game.log(atk, '', FX(G(g)));
+  yield 1;
+  game.log(`${hits}回命中、${dmg}のダメージ。`, 'hurt', FX(G(g), [[P(t), 'dmg']]));
   damageChar(game, t, dmg, true);
   if (isAlive(t)) {
     // 特殊攻撃：打撃が当たったら、種類ごとの発生率で判定し、さらに抵抗に失敗したらかかる
@@ -624,7 +636,6 @@ function* monsterAction(game, B, g, u) {
     if (m.flags.paralyze && t.status === 'ok' && fires('paralyze')) { t.status = 'paralyzed'; game.log(`${t.name}は麻痺した！`, 'bad', FX(null, [[P(t), 'st']])); }
     if (m.flags.stone && t.status !== 'stoned' && fires('stone')) { t.status = 'stoned'; game.log(`${t.name}は石になった！`, 'bad', FX(null, [[P(t), 'st']])); }
     if (m.flags.drain && fires('drain')) { drainLevel(t, m.flags.drain); game.log(`${t.name}はレベルを吸い取られた！（Lv${t.level}）`, 'bad', FX(null, [[P(t), 'st']])); }
-    if (m.flags.crit && R.chance((m.lv * 2 + 1) / 100) && !R.chance(statusResist(t, m.lv))) { game.log(`${m.name}は${t.name}の急所を突いた！`, 'bad', FX(G(g), [[P(t), 'dmg']])); damageChar(game, t, t.hp, true); }
   }
   yield 1;
 }

@@ -250,7 +250,7 @@ function statLine(div, text) {
 const TAG_CLASS = { '*軽減*': 'tagHalf', '*倍打*': 'tagDouble', '【軽減】': 'tagHalf', '【倍打】': 'tagDouble' };
 // 戦闘の数字と「急所を突いた！」：行は白のまま、ここだけ、味方が与えたダメージ・回復した量・得た経験値とお金と品物は緑、受けたダメージは赤にする
 const DMG_RE = '\\d+(?:〜\\d+)?(?=のダメージ|吸い取った|回復)|経験値\\d+(?=を得た)|\\d+G(?=を手に入れた)|^.+(?=を見つけた。$)|急所を突いた！';
-const CRIT_RE = /の急所を突いた！$/;
+const CRIT_RE = /急所を突いた！$/;
 let rareKey = '', rareRe = null;
 const rareRegExp = () => {
   const names = rareNames().sort((a, b) => b.length - a.length), key = names.join('\n');
