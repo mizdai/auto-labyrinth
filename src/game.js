@@ -475,7 +475,7 @@ export class Game {
         if (!plan) break;
         const [caster, sp, t] = plan;
         if (sp.effect === 'revive') break;
-        this.applyCampSpell(caster, sp, t, true);
+        yield* this.applyCampSpell(caster, sp, t, true);
         casts++;
       }
       if (casts) { this.log('僧侶たちが仲間の傷を癒やした。', '', FXP(this.party.filter(c => isAlive(c) && hpBefore.get(c) < c.hp), 'heal')); yield 1; }
@@ -791,13 +791,13 @@ export class Game {
       // 迷宮にいるあいだ続く守り：地下2階以上で、僧侶Lv4の回数に余裕があれば唱える
       if (!this.dungeonAC && this.floor >= 2 && this.mode !== 'return') {
         const caster = this.party.find(c => canCast(c, SPELL_BY_ID.matoi) && c.mp.priest[3] >= 3);
-        if (caster) { this.applyCampSpell(caster, SPELL_BY_ID.matoi, null); yield 1; }
+        if (caster) { yield* this.applyCampSpell(caster, SPELL_BY_ID.matoi, null); yield 1; }
       }
 
       // 迷宮にいるあいだ浮く：落とし穴の出る地下2階以上で、魔術Lv4の回数に余裕があれば唱える
       if (!this.dungeonFloat && this.floor >= 2 && this.mode !== 'return') {
         const caster = this.party.find(c => canCast(c, SPELL_BY_ID.ukimi) && c.mp.mage[3] >= 2);
-        if (caster) { this.applyCampSpell(caster, SPELL_BY_ID.ukimi, null); yield 1; }
+        if (caster) { yield* this.applyCampSpell(caster, SPELL_BY_ID.ukimi, null); yield 1; }
       }
 
       // 撤退判断
@@ -1104,8 +1104,10 @@ export class Game {
     const caster = this.party.find(c => canCast(c, SPELL_BY_ID.kikan)) || this.party.find(c => canCast(c, SPELL_BY_ID.teni));
     if (!caster) return false;
     const sp = canCast(caster, SPELL_BY_ID.kikan) ? SPELL_BY_ID.kikan : SPELL_BY_ID.teni;
+    this.log(`${prefix}${caster.name}は<${sp.name}>を唱えた！`, 'spell', FXP([], '', caster));
+    yield 1;
     caster.mp[sp.school][sp.lv - 1]--;
-    this.log(`${prefix}${caster.name}は<${sp.name}>を唱えた！\nパーティは光に包まれ、城下町へ戻った。`, 'spell');
+    this.log('パーティは光に包まれ、城下町へ戻った。');
     yield 2;
     this.location = 'town';
     return true;
@@ -1428,7 +1430,7 @@ export class Game {
       if (!plan) break;
       if (!did) { this.log('パーティは野営して傷を手当てした。'); did = true; }
       const [caster, sp, t] = plan;
-      this.applyCampSpell(caster, sp, t);
+      yield* this.applyCampSpell(caster, sp, t);
       yield 1;
     }
     // 呪文がなければ傷薬
@@ -1452,9 +1454,11 @@ export class Game {
     return did;
   }
 
-  applyCampSpell(caster, sp, t, quiet = false) {
+  // 唱えた行を出して一度区切り、そのあとで効果を反映して結果の行を出す（区切らないと、唱えた行と同時にHPが増えて見える）
+  *applyCampSpell(caster, sp, t, quiet = false) {
+    if (!quiet) { this.log(`${caster.name}は<${sp.name}>を唱えた！`, 'spell', FXP([], '', caster)); yield 1; }
     caster.mp[sp.school][sp.lv - 1]--;
-    let msg = `${caster.name}は<${sp.name}>を唱えた！\n`;   // 1つのログにして、唱えた行と効果の行を同時に出す
+    let msg = '', failed = false;
     if (sp.effect === 'floatLong') {
       this.dungeonFloat = true;
       msg += 'パーティの体がふわりと浮いた（迷宮にいるあいだ落とし穴にかからない）。';
@@ -1474,13 +1478,13 @@ export class Game {
     if (sp.effect === 'revive') {
       const p = sp.full ? 0.9 : Math.min(0.9, 0.4 + t.stats.vit * 0.025 + caster.level * 0.01);
       if (R.chance(p)) { t.status = 'ok'; t.hp = sp.full ? t.maxhp : 1; ageLine = this.ageOnRevive(t); msg += `${t.name}は蘇った！`; }
-      else if (t.status === 'dead') { t.status = 'ash'; msg += `${t.name}は灰になってしまった…`; }
-      else { t.status = 'lost'; msg += `${t.name}は失われた…`; }
+      else if (t.status === 'dead') { t.status = 'ash'; failed = true; msg += `${t.name}は灰になってしまった…`; }
+      else { t.status = 'lost'; failed = true; msg += `${t.name}は失われた…`; }
     }
     if (!quiet) {
       const tgt = sp.effect === 'heal' && sp.target === 'party' ? this.party.filter(isAlive) : ['floatLong', 'acLong', 'wardLong'].includes(sp.effect) ? this.party.filter(isAlive) : [t];
       const kind = ['floatLong', 'acLong', 'wardLong'].includes(sp.effect) ? 'buff' : sp.effect === 'revive' && t && t.status !== 'ok' ? 'dmg' : 'heal';
-      this.log(msg, 'spell', FXP(tgt, kind, caster));
+      this.log(msg, failed ? 'bad' : '', FXP(tgt, kind));
       if (ageLine) this.log(ageLine, 'stats');   // 蘇生で年を取ったら、次の行に（年齢が増えた値は赤）
     }
   }
