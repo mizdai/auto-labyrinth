@@ -255,11 +255,10 @@ function* partyAction(game, B, c, act) {
       const atk = `${c.name}は${g.mon.name}を攻撃。`;
       if (hits === 0) game.log(`${atk}外れた。`, '', FX(P(c)));
       else {
-        // 倍打・軽減の印は攻撃の行に付ける（急所のときも付ける。付けないと、結果の行の前に急所だと分かってしまう）
-        game.log(`${atk}${slay ? TAG_DOUBLE : ''}${g.mon.flags.physHalf ? TAG_HALF : ''}`, '', FX(P(c)));
+        game.log(atk, '', FX(P(c)));
         yield 1;
         if (killed) game.log('急所を突いて、一撃で仕留めた！', 'good', FX(P(c), [[G(g), 'dmg']]));
-        else game.log(`${hits}回ヒット、${dmg}のダメージを${hp <= 0 ? '与えて、倒した。' : '与えた。'}`, '', FX(P(c), [[G(g), 'dmg']]));
+        else game.log(`${hits}回ヒット、${dmg}のダメージを${hp <= 0 ? '与えて、倒した。' : '与えた。'}`, dmgCls(slay, g.mon.flags.physHalf), FX(P(c), [[G(g), 'dmg']]));
       }
       tgt.hp = hp;
       if (tgt.hp <= 0) onKill(B, g, tgt, c);
@@ -295,8 +294,8 @@ export function critChance(c, w) {
   return Math.max(wc, w ? Math.min(0.10, c.level * 0.005) : Math.min(0.40, c.level * 0.02));
 }
 
-// ダメージの印（打撃は攻撃の行、呪文はダメージの行の最後に付ける）：耐性でダメージが半分になったら*軽減*、特攻の武器で2倍になったら*倍打*
-export const TAG_HALF = '*軽減*', TAG_DOUBLE = '*倍打*';
+// ダメージの数字の色：特攻の武器で2倍なら金色（dbl）、耐性で半分なら灰色（half）。両方かかれば元の量なので、ふつうの緑
+const dmgCls = (dbl, half) => (!dbl === !half ? '' : dbl ? 'dbl' : 'half');
 
 function* castSpell(game, B, c, sp, target) {
   if (c._silenced) { game.log(`${c.name}は呪文を唱えられない！`, '', FX(P(c))); yield 1; return; }
@@ -330,8 +329,7 @@ function* castSpell(game, B, c, sp, target) {
         let msg = `${name}${r.n > 1 ? r.n + '体' : ''}に${rangeStr(r.ds)}のダメージ。`;
         if (r.kills) msg += r.n > 1 ? `${r.kills}体を倒した。` : '倒した。';
         if (r.resisted) msg += `${r.resisted}体には効かなかった。`;
-        if (g.mon.flags.spellHalf) msg += TAG_HALF;
-        game.log(msg, '', FX(null, [[G(g), 'dmg']]));
+        game.log(msg, dmgCls(false, g.mon.flags.spellHalf), FX(null, [[G(g), 'dmg']]));
       }
       yield 1; return;
     }
