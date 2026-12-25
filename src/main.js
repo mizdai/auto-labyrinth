@@ -248,8 +248,9 @@ function statLine(div, text) {
 // 最上位品の名前を金色にする（ログの文中・持ち物・装備欄）
 // ダメージの印（*軽減* *倍打*）もここで色を付ける。【】は以前の印（保存したログに残っている分）
 const TAG_CLASS = { '*軽減*': 'tagHalf', '*倍打*': 'tagDouble', '【軽減】': 'tagHalf', '【倍打】': 'tagDouble' };
-// 戦闘の数字と「急所を突いた！」：行は白のまま、ここだけ、味方が与えたダメージ・得た経験値とお金と品物は緑、受けたダメージは赤にする
-const DMG_RE = '\\d+(?:〜\\d+)?(?=のダメージ|吸い取った)|経験値\\d+(?=を得た)|\\d+G(?=を手に入れた)|^.+(?=を見つけた。$)|急所を突いた！';
+// 戦闘の数字と「急所を突いた！」：行は白のまま、ここだけ、味方が与えたダメージ・回復した量・得た経験値とお金と品物は緑、受けたダメージは赤にする
+const DMG_RE = '\\d+(?:〜\\d+)?(?=のダメージ|吸い取った|回復)|経験値\\d+(?=を得た)|\\d+G(?=を手に入れた)|^.+(?=を見つけた。$)|急所を突いた！';
+const CAST_RE = /を唱えた！\n./;
 const CRIT_RE = /の急所を突いた！$/;
 let rareKey = '', rareRe = null;
 const rareRegExp = () => {
@@ -276,7 +277,16 @@ function appendLog(text, cls) {
   const div = document.createElement('div');
   if (cls === 'stats') statLine(div, text);
   else if (cls === 'turn') div.textContent = text.replace(/^── | ──$/g, '');   // 両側の線は style.css で引く
-  else rareLine(div, text, cls);
+  else if (CAST_RE.test(text)) {
+    // 戦闘の外の呪文：唱えた行は紫、効果の行は白（蘇生の失敗は赤）
+    const [cast, effect] = text.split('\n'), fail = /灰になって|は失われた/.test(effect);
+    for (const [t, c] of [[cast + '\n', 'spell'], [effect, fail ? 'bad' : '']]) {
+      const sp = document.createElement('span');
+      if (c) sp.className = c;
+      rareLine(sp, t, c); div.append(sp);
+    }
+    cls = '';
+  } else rareLine(div, text, cls);
   if (cls && !CRIT_RE.test(text)) div.className = cls;
   logEl.appendChild(div);
   while (logEl.children.length > 150) logEl.removeChild(logEl.firstChild);

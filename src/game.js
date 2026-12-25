@@ -1105,7 +1105,7 @@ export class Game {
     if (!caster) return false;
     const sp = canCast(caster, SPELL_BY_ID.kikan) ? SPELL_BY_ID.kikan : SPELL_BY_ID.teni;
     caster.mp[sp.school][sp.lv - 1]--;
-    this.log(`${prefix}${caster.name}は<${sp.name}>を唱えた。パーティは光に包まれ、城下町へ戻った。`, 'spell');
+    this.log(`${prefix}${caster.name}は<${sp.name}>を唱えた！\nパーティは光に包まれ、城下町へ戻った。`, 'spell');
     yield 2;
     this.location = 'town';
     return true;
@@ -1454,7 +1454,7 @@ export class Game {
 
   applyCampSpell(caster, sp, t, quiet = false) {
     caster.mp[sp.school][sp.lv - 1]--;
-    let msg = `${caster.name}は<${sp.name}>を唱えた。`;
+    let msg = `${caster.name}は<${sp.name}>を唱えた！\n`;   // 1つのログにして、唱えた行と効果の行を同時に出す
     if (sp.effect === 'floatLong') {
       this.dungeonFloat = true;
       msg += 'パーティの体がふわりと浮いた（迷宮にいるあいだ落とし穴にかからない）。';
@@ -1529,7 +1529,7 @@ export class Game {
       yield 1;
     } else if (detector && (floor >= 2 || setting === 'always')) {
       detector.mp.priest[1]--;
-      this.log(`${detector.name}は<${SPELL_BY_ID.minuki.name}>を唱えた。`, 'spell');
+      this.log(`${detector.name}は<${SPELL_BY_ID.minuki.name}>を唱えた！`, 'spell');
       yield 1;
       guess = R.int(100) < 95 ? trap : R.pick(traps);
       // <真実の眼>も5%は見立て違いがあるので、盗賊が調べたときと同じく言い切らない
