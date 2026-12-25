@@ -40,7 +40,7 @@ body { overscroll-behavior: none; }
 /* 最上位品の名前（ログ・持ち物・装備欄） */
 .rare { color: #ffc63a; font-weight: bold; text-shadow: 0 0 4px rgba(255, 190, 40, 0.45); }
 /* ダメージの印：耐性で半減は控えめな灰色、特攻で2倍は明るい橙 */
-#log .tagHalf { color: #8a96a3; }
+#log .tagHalf { color: #8a96a3; font-weight: bold; }
 #log .tagDouble { color: #ffa860; font-weight: bold; }
 .rare1 { color: #6fd6ff; font-weight: bold; text-shadow: 0 0 4px rgba(90, 200, 255, 0.4); }
 /* ダメージの数字と急所：味方が与えたら緑、受けたら赤 */

@@ -255,10 +255,11 @@ function* partyAction(game, B, c, act) {
       const atk = `${c.name}は${g.mon.name}を攻撃。`;
       if (hits === 0) game.log(`${atk}外れた。`, '', FX(P(c)));
       else {
-        game.log(atk, '', FX(P(c)));
+        // 倍打・軽減の印は攻撃の行に付ける（急所のときも付ける。付けないと、結果の行の前に急所だと分かってしまう）
+        game.log(`${atk}${slay ? TAG_DOUBLE : ''}${g.mon.flags.physHalf ? TAG_HALF : ''}`, '', FX(P(c)));
         yield 1;
         if (killed) game.log('急所を突いて、一撃で仕留めた！', 'good', FX(P(c), [[G(g), 'dmg']]));
-        else game.log(`${hits}回ヒット、${dmg}のダメージを${hp <= 0 ? '与えて、倒した。' : '与えた。'}${slay ? TAG_DOUBLE : ''}${g.mon.flags.physHalf ? TAG_HALF : ''}`, '', FX(P(c), [[G(g), 'dmg']]));
+        else game.log(`${hits}回ヒット、${dmg}のダメージを${hp <= 0 ? '与えて、倒した。' : '与えた。'}`, '', FX(P(c), [[G(g), 'dmg']]));
       }
       tgt.hp = hp;
       if (tgt.hp <= 0) onKill(B, g, tgt, c);
@@ -294,7 +295,7 @@ export function critChance(c, w) {
   return Math.max(wc, w ? Math.min(0.10, c.level * 0.005) : Math.min(0.40, c.level * 0.02));
 }
 
-// ダメージの行の最後に付ける印：耐性でダメージが半分になったら*軽減*、特攻の武器で2倍になったら*倍打*
+// ダメージの印（打撃は攻撃の行、呪文はダメージの行の最後に付ける）：耐性でダメージが半分になったら*軽減*、特攻の武器で2倍になったら*倍打*
 export const TAG_HALF = '*軽減*', TAG_DOUBLE = '*倍打*';
 
 function* castSpell(game, B, c, sp, target) {
