@@ -251,17 +251,17 @@ function* partyAction(game, B, c, act) {
           if (hp > 0 && critP > 0 && !g.mon.flags.boss && R.chance(critP)) { hp = 0; killed = true; }
         }
       }
-      // 外れと急所は1行。命中は「攻撃」の行とダメージの行を、1行ずつ順に出す
+      // 外れは1行。命中と急所は「攻撃」の行と結果の行を、1行ずつ順に出す。倒したことも結果の行に入れる
       const atk = `${c.name}は${g.mon.name}を攻撃。`;
-      if (hits === 0) game.log(`${atk}しかし、外れた。`, '', FX(P(c)));
-      else if (killed) game.log(`${atk}急所を突いた！`, 'good', FX(P(c), [[G(g), 'dmg']]));
+      if (hits === 0) game.log(`${atk}外れた。`, '', FX(P(c)));
       else {
         game.log(atk, '', FX(P(c)));
         yield 1;
-        game.log(`${hits}回命中、${dmg}のダメージ。${slay ? TAG_DOUBLE : ''}${g.mon.flags.physHalf ? TAG_HALF : ''}`, '', FX(P(c), [[G(g), 'dmg']]));
+        if (killed) game.log('急所を突いて、一撃で仕留めた！', 'good', FX(P(c), [[G(g), 'dmg']]));
+        else game.log(`${hits}回ヒット、${dmg}のダメージを${hp <= 0 ? '与えて、倒した。' : '与えた。'}${slay ? TAG_DOUBLE : ''}${g.mon.flags.physHalf ? TAG_HALF : ''}`, '', FX(P(c), [[G(g), 'dmg']]));
       }
       tgt.hp = hp;
-      if (tgt.hp <= 0) { onKill(game, B, g, tgt, c); }
+      if (tgt.hp <= 0) onKill(B, g, tgt, c);
       yield 1;
       return;
     }
@@ -297,15 +297,6 @@ export function critChance(c, w) {
 // ダメージの行の最後に付ける印：耐性でダメージが半分になったら*軽減*、特攻の武器で2倍になったら*倍打*
 export const TAG_HALF = '*軽減*', TAG_DOUBLE = '*倍打*';
 
-function onKill(game, B, g, u, killer) {
-  u.hp = 0;
-  if (!u.summoned) B.exp += g.mon.exp;
-  B.gold += Math.round(g.mon.gold * (0.5 + R.next()));
-  if (killer) killer.kills = (killer.kills || 0) + 1;
-  game.log(`${g.mon.name}を倒した。`);
-  if (g.mon.flags.boss) B.bossKilled = true;
-}
-
 function* castSpell(game, B, c, sp, target) {
   if (c._silenced) { game.log(`${c.name}は呪文を唱えられない！`, '', FX(P(c))); yield 1; return; }
   c.mp[sp.school][sp.lv - 1]--;
@@ -330,7 +321,7 @@ function* castSpell(game, B, c, sp, target) {
         let d = Math.round(R.roll(sp.dice) * (1 + statPct(c.stats.iq)));   // 知恵で増減する
         if (g.mon.flags.spellHalf) d = Math.max(1, Math.ceil(d / 2));   // 竜の鱗：攻撃呪文のダメージ半減
         u.hp -= d; r.ds.push(d);
-        if (u.hp <= 0) { r.kills++; onKillQuiet(B, g, u, c); }
+        if (u.hp <= 0) { r.kills++; onKill(B, g, u, c); }
       }
       for (const [g, r] of byGroup) {
         const name = g.mon.name;
@@ -373,7 +364,7 @@ function* castSpell(game, B, c, sp, target) {
       let n = 0;
       for (const u of liveUnits(g)) {
         if (g.mon.lv > sp.maxLv || g.mon.flags.boss || (isResisted(B, g))) continue;
-        if (R.chance(vsMon(sp, c, g.mon))) { n++; onKillQuiet(B, g, u, c); }
+        if (R.chance(vsMon(sp, c, g.mon))) { n++; onKill(B, g, u, c); }
       }
       game.log(n ? `${g.mon.name}${n}体の命を奪った。` : `${g.mon.name}には効かなかった。`, '', n ? FX(null, [[G(g), 'dmg']]) : null);
       yield 1; return;
@@ -383,7 +374,7 @@ function* castSpell(game, B, c, sp, target) {
       if (!g) return;
       if (!g.mon.flags.undead) { game.log(`${g.mon.name}には効かない。`); yield 1; return; }
       let n = 0;
-      for (const u of liveUnits(g)) if (!g.mon.flags.boss && R.chance(vsMon(sp, c, g.mon))) { n++; onKillQuiet(B, g, u, c); }
+      for (const u of liveUnits(g)) if (!g.mon.flags.boss && R.chance(vsMon(sp, c, g.mon))) { n++; onKill(B, g, u, c); }
       game.log(n ? `${g.mon.name}${n}体が塵と消えた。` : `${g.mon.name}は祓えなかった。`, '', n ? FX(null, [[G(g), 'dmg']]) : null);
       yield 1; return;
     }
@@ -429,7 +420,7 @@ function* castSpell(game, B, c, sp, target) {
         if (g.mon.flags.boss || (sp.effect === 'stone' && g.mon.flags.noStone) || (isResisted(B, g))) continue;
         if (!R.chance(vsMon(sp, c, g.mon))) continue;
         n++;
-        if (sp.effect === 'stone') onKillQuiet(B, g, u, c); else u.paralyzed = true;
+        if (sp.effect === 'stone') onKill(B, g, u, c); else u.paralyzed = true;
       }
       game.log(n ? `${g.mon.name}${n}体を${sp.effect === 'stone' ? '石にした' : '麻痺させた'}。` : `${g.mon.name}には効かなかった。`, '', n ? FX(null, [[G(g), 'st']]) : null);
       yield 1; return;
@@ -444,7 +435,7 @@ function* castSpell(game, B, c, sp, target) {
       let n = 0;
       for (const u of units) {
         if (g.mon.flags.boss || (isResisted(B, g))) continue;
-        if (R.chance(vsMon(sp, c, g.mon))) { n++; onKillQuiet(B, g, u, c); }
+        if (R.chance(vsMon(sp, c, g.mon))) { n++; onKill(B, g, u, c); }
       }
       game.log(n ? `${g.mon.name}${n > 1 ? n + '体' : ''}の命を奪った。` : `${g.mon.name}には効かなかった。`, '', n ? FX(null, [[G(g), 'dmg']]) : null);
       yield 1; return;
@@ -460,7 +451,7 @@ function* castSpell(game, B, c, sp, target) {
         else if (r < 0.45) { u.paralyzed = true; hit('を麻痺させた'); }
         else if (r < 0.7) { u.silenced = true; hit('の呪文を封じた'); }
         else if (r < 0.92) { u.afraid = R.range(2, 3); hit('を怯えさせた'); }
-        else { if (g.mon.flags.noStone) continue; onKillQuiet(B, g, u, c); hit('を石にした'); }
+        else { if (g.mon.flags.noStone) continue; onKill(B, g, u, c); hit('を石にした'); }
       }
       if (!byGroup.size) game.log('魔物たちには効かなかった。');
       for (const [g, m] of byGroup) for (const [did, n] of Object.entries(m)) logHits(game, [[g, n]], did, 'st');
@@ -470,7 +461,7 @@ function* castSpell(game, B, c, sp, target) {
       const hit = new Map();
       for (const g of liveGroups(B)) for (const u of liveUnits(g)) {
         if (g.mon.flags.boss || isResisted(B, g)) continue;
-        if (R.chance(vsMon(sp, c, g.mon))) { addHit(hit, g); onKillQuiet(B, g, u, c); }
+        if (R.chance(vsMon(sp, c, g.mon))) { addHit(hit, g); onKill(B, g, u, c); }
       }
       if (!hit.size) game.log('死の風は魔物たちに届かなかった。');
       logHits(game, hit, 'の命を奪った', 'dmg');
@@ -515,7 +506,7 @@ function* castSpell(game, B, c, sp, target) {
     }
   }
 }
-function onKillQuiet(B, g, u, killer) {
+function onKill(B, g, u, killer) {
   u.hp = 0;
   if (!u.summoned) B.exp += g.mon.exp;
   B.gold += Math.round(g.mon.gold * (0.5 + R.next()));
@@ -618,16 +609,18 @@ function* monsterAction(game, B, g, u) {
     if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += (R.roll(a) + (m.hitBonus || 0)) * (t.status === 'asleep' ? 2 : 1); }
   }
   const atk = `${m.name}は${t.name}を攻撃。`;
-  if (!hits) { game.log(`${atk}しかし、外れた。`, '', FX(G(g))); yield 1; return; }
-  // 急所攻撃：打撃に耐えたときに判定する。急所なら即死なので、命中回数とダメージの代わりに「急所を突いた！」を出す（味方の急所と同じ）
+  if (!hits) { game.log(`${atk}外れた。`, '', FX(G(g))); yield 1; return; }
+  // 急所攻撃：打撃に耐えたときに判定する。急所なら即死なので、命中回数とダメージは出さない
   if (t.hp > dmg && m.flags.crit && R.chance((m.lv * 2 + 1) / 100) && !R.chance(statusResist(t, m.lv))) {
-    game.log(`${atk}急所を突いた！`, 'bad', FX(G(g), [[P(t), 'dmg']]));
-    damageChar(game, t, t.hp, true);
+    game.log(atk, '', FX(G(g)));
+    yield 1;
+    game.log(`急所を突かれた！${t.name}は死んだ…`, 'bad', FX(G(g), [[P(t), 'dmg']]));
+    t.hp = 0; t.status = 'dead'; t.poison = false;
     yield 1; return;
   }
   game.log(atk, '', FX(G(g)));
   yield 1;
-  game.log(`${hits}回命中、${dmg}のダメージ。`, 'hurt', FX(G(g), [[P(t), 'dmg']]));
+  game.log(`${hits}回ヒット、${dmg}のダメージを受けた。`, 'hurt', FX(G(g), [[P(t), 'dmg']]));
   damageChar(game, t, dmg, true);
   if (isAlive(t)) {
     // 特殊攻撃：打撃が当たったら、種類ごとの発生率で判定し、さらに抵抗に失敗したらかかる

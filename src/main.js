@@ -248,9 +248,8 @@ function statLine(div, text) {
 // 最上位品の名前を金色にする（ログの文中・持ち物・装備欄）
 // ダメージの印（*軽減* *倍打*）もここで色を付ける。【】は以前の印（保存したログに残っている分）
 const TAG_CLASS = { '*軽減*': 'tagHalf', '*倍打*': 'tagDouble', '【軽減】': 'tagHalf', '【倍打】': 'tagDouble' };
-// 戦闘の数字と「急所を突いた！」：行は白のまま、ここだけ、味方が与えたダメージ・回復した量・得た経験値とお金と品物は緑、受けたダメージは赤にする
-const DMG_RE = '\\d+(?:〜\\d+)?(?=のダメージ|吸い取った|回復)|経験値\\d+(?=を得た)|\\d+G(?=を手に入れた)|^.+(?=を見つけた。$)|急所を突いた！';
-const CRIT_RE = /急所を突いた！$/;
+// 戦闘の数字：行は白のまま、ここだけ、味方が与えたダメージ・回復した量・得た経験値とお金と品物は緑、受けたダメージは赤にする
+const DMG_RE = '\\d+(?:〜\\d+)?(?=のダメージ|吸い取った|回復)|経験値\\d+(?=を得た)|\\d+G(?=を手に入れた)|^.+(?=を見つけた。$)';
 let rareKey = '', rareRe = null;
 const rareRegExp = () => {
   const names = rareNames().sort((a, b) => b.length - a.length), key = names.join('\n');
@@ -277,7 +276,7 @@ function appendLog(text, cls) {
   if (cls === 'stats') statLine(div, text);
   else if (cls === 'turn') div.textContent = text.replace(/^── | ──$/g, '');   // 両側の線は style.css で引く
   else rareLine(div, text, cls);
-  if (cls && !CRIT_RE.test(text)) div.className = cls;
+  if (cls) div.className = cls;
   logEl.appendChild(div);
   while (logEl.children.length > 150) logEl.removeChild(logEl.firstChild);
   // 新しいメッセージが来たら常に最新まで移動する（過去ログを読むために上へスクロールすると自動で一時停止する）
