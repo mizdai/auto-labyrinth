@@ -124,7 +124,14 @@ body { overscroll-behavior: none; }
 #modalBody.settings select { padding: 6px 8px; }
 /* やり直し：上の「方針の設定／探索方針／選択欄」と同じ間隔（見出し・説明・ボタン） */
 #modalBody.settings hr.sep { margin: 16px 0 12px; }
-#modalBody.settings #sNew { margin-top: 0; }
+#modalBody.settings #sNew, #modalBody.settings #sSave { margin-top: 0; }
+/* セーブの書き出し・読み込み */
+#modalBody #vCopy, #modalBody #vPaste, #modalBody #vUndo { margin-top: 8px; }
+/* 文字の大きさが16px未満だと、iPhone では入力欄に触れたとき画面が拡大される */
+#modalBody textarea { display: block; width: 100%; margin-top: 8px; padding: 8px; background: #111a24; color: #d8e0e8; border: 1px solid #456; border-radius: 6px; font-size: 16px; line-height: 1.4; resize: none; }
+#modalBody .saveMsg { color: #80e0a0; font-size: 13px; line-height: 1.5; } #modalBody .saveMsg.bad { color: #ffb060; }
+#modalBody .saveMsg:not(:empty) { margin: 8px 0; }
+#modalBody table.saveInfo td { vertical-align: top; } #modalBody table.saveInfo td:first-child { white-space: nowrap; color: #aab; width: 8em; }
 /* 記録画面の控えの冒険者：パーティ欄と同じ見た目の表 */
 /* 列の幅はパーティ欄と同じ（main.js で実際の幅を測って入れる。下の割合は測れなかったとき用）。状態のあとは空けておく */
 #modalBody table.roster { font-variant-numeric: tabular-nums; table-layout: fixed; font-size: 13px; }

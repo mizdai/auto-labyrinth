@@ -9,6 +9,7 @@ import { CLASSES, RACES, ALIGN_NAMES, STAT_NAMES, STATS, STATUS_NAMES } from './
 import { ITEMS, SLOTS, SLOT_NAMES, itemName, BAG_MAX, rareNames } from './items.js';
 import { charAC, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './character.js';
 import { diceStr } from './rng.js';
+import { exportSave, importSave, SaveFileError } from './savefile.js';
 
 const $ = (s) => document.querySelector(s);
 // 文字が変わったときだけ書き換える。要素がなくても止まらない（公開直後に古い index.html が残っていても描画を続ける）
@@ -27,11 +28,19 @@ let pendingLogs = [];
 let mapZoom = false; // 地図の拡大表示（現在地のまわり）
 let mapFloor = null;  // 地図で見ている階（null：現在地。別の階は全体表示だけ）
 
+const BACKUP_KEY = SAVE_KEY + '.backup';   // 別のセーブを読み込む前の冒険
+const BROKEN_KEY = SAVE_KEY + '.broken';   // 起動時に読めなかった保存
+let leaving = false;   // セーブを入れ替えて読み込み直すところ（今の冒険で上書きしないよう、もう保存しない）
+
 function boot() {
   const saved = localStorage.getItem(SAVE_KEY);
   if (saved) {
     try { game = Game.deserialize(saved); }
-    catch (e) { console.error(e); game = null; }
+    catch (e) {
+      console.error(e); game = null;
+      // 読めなかった保存は、新しい冒険で上書きされる前に別の名前で残しておく
+      try { localStorage.setItem(BROKEN_KEY, saved); } catch (e2) { console.warn('keep failed', e2); }
+    }
   }
   if (!game) game = Game.newGame({});
   attach();
@@ -65,7 +74,7 @@ function markHtml(c, compact) {
   return `<span class="bossMark">${t}</span>`;
 }
 function save() {
-  if (game.battle || game.chestView) return;
+  if (leaving || !game || game.battle || game.chestView) return;
   try { localStorage.setItem(SAVE_KEY, game.serialize()); } catch (e) { console.warn('save failed', e); }
 }
 
@@ -367,6 +376,10 @@ function openSettings() {
   <select id="sComp">${options(FORMATIONS, formationKey(s))}</select>
   <div class="note" id="sCompGoal"></div>
   <hr class="sep">
+  <h2>セーブデータ</h2>
+  <label>別の端末で続きを遊ぶとき、控えを残すとき。</label>
+  <button id="sSave">書き出し・読み込み</button>
+  <hr class="sep">
   <h2>やり直し</h2>
   <label>上の構成で初期化して、最初から始めます。</label>
   <button id="sNew" class="danger">新しい冒険を始める</button></div>
@@ -377,6 +390,7 @@ function openSettings() {
   showGoal();
   $('#sComp').addEventListener('change', showGoal);
   $('#sClose').onclick = closeModal;
+  $('#sSave').onclick = () => openSave();
   $('#sNew').onclick = () => {
     if (!confirm('本当に最初からやり直しますか？（今の冒険は消えます）')) return;
     const settings = { ...game.settings };
@@ -386,6 +400,96 @@ function openSettings() {
     for (const l of game.logs) appendLog(l.text, l.cls);
     attach(); save(); closeModal();
   };
+}
+
+// ---- セーブの書き出しと読み込み ----
+// 今の冒険の保存データ（文字列）。戦闘中と宝箱の途中は、ブラウザに残っている直前の保存。なければ null
+function currentSave() {
+  if (!game.battle && !game.chestView) return game.serialize();
+  try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
+}
+async function readBackup() {
+  try { const t = localStorage.getItem(BACKUP_KEY); return t ? await importSave(t) : null; } catch (e) { return null; }
+}
+async function openSave(message = '') {
+  const backup = await readBackup();
+  openModal(`<div class="sheetScroll"><h2>セーブデータ</h2>
+  <div id="vMsg" class="saveMsg" role="status"></div>
+  <h3>書き出す</h3>
+  <div class="note">今の冒険を文字にしてコピーします（過去のログは含みません）。戦闘中や宝箱を開けている途中なら、その直前の状態になります。</div>
+  <button id="vCopy">コピーする</button>
+  <h3>読み込む</h3>
+  <textarea id="vText" rows="3" placeholder="コピーした文字をここに貼り付け" aria-label="書き出した文字" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+  <button id="vPaste">読み込む</button>
+  <div class="note">内容を確かめてから切り替えます。</div>
+  ${backup ? `<h3>元に戻す</h3><div class="note">最後に読み込んだときの、切り替える前の冒険が残っています。</div>
+  <button id="vUndo">切り替える前の冒険に戻す</button>` : ''}</div>
+  <div class="navRow"><button id="vBack">設定に戻る</button><button id="vClose">閉じる</button></div>`, 'sheet settings');
+  const msg = $('#vMsg');
+  const say = (text, bad = false) => { const el = msg; el.textContent = text; el.classList.toggle('bad', bad); el.scrollIntoView({ block: 'nearest' }); };
+  if (message) say(message, true);
+  $('#vCopy').onclick = async () => {
+    const raw = currentSave();
+    if (!raw) say('戦闘中のため書き出せません。戦闘が終わってから、もう一度試してください。', true);
+    else if (await copyText(exportSave(raw))) say('コピーしました。別の端末のこの画面で貼り付けてください。');
+    else say('コピーできませんでした。', true);
+  };
+  // 検査に通れば確認の画面へ。だめなら理由を出すだけ
+  const load = async (text) => {
+    try {
+      const s = await importSave(text);
+      if ($('#vMsg') === msg && !$('#modal').classList.contains('hidden')) openSaveConfirm(s);   // 調べているあいだに画面を離れていなければ
+    }
+    catch (e) {
+      if (!(e instanceof SaveFileError)) console.error(e);
+      say(`${e instanceof SaveFileError ? e.message : '読み込めませんでした。'}今の冒険はそのままです。`, true);
+    }
+  };
+  $('#vPaste').onclick = () => load($('#vText').value);
+  if (backup) $('#vUndo').onclick = () => openSaveConfirm(backup);
+  $('#vBack').onclick = openSettings;
+  $('#vClose').onclick = closeModal;
+}
+
+// 読み込む冒険と今の冒険を並べて見せ、切り替えてよいか確かめる
+function openSaveConfirm(s) {
+  const d = s.data;
+  const place = (o) => o.location === 'town' ? '城下町' : `地下${o.floor}階`;
+  const members = (o) => o.party.map(c => `${c.name}（${CLASSES[c.cls].name}Lv${c.level}）`).join('、') || 'なし';
+  const col = (o) => [['場所', place(o)], ['到達した最深部', `地下${o.deepest || 1}階`], ['迷宮制覇', o.cleared ? '達成' : 'まだ'], ['迷宮への出発', `${(o.stats && o.stats.trips) || 0}回`],
+    ['所持金', `${o.gold.toLocaleString()}G`], ['仲間', members(o)]];
+  const table = (o) => `<table class="saveInfo">${col(o).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>`;
+  openModal(`<div class="sheetScroll"><h2>この冒険に切り替えますか？</h2>
+  <h3>読み込む冒険</h3>
+  ${s.exportedAt ? `<div class="note">${s.exportedAt.toLocaleString('ja-JP')} に書き出し</div>` : ''}${table(d)}
+  ${s.mapChanged ? '<div class="saveMsg bad">古い版のセーブです。迷宮の作りが変わったため、変わった階の地図の記録・近道・転移装置の作動は消えます。</div>' : ''}
+  <h3>今の冒険</h3>${table(game)}
+  <div class="note">今の冒険は控えに残り、設定の「セーブデータ」から戻せます。控えは1つだけで、前の控えは置き換わります。</div></div>
+  <div class="navRow"><button id="vNo">やめる</button><button id="vYes" class="danger">切り替える</button></div>`, 'sheet settings');
+  $('#vNo').onclick = () => openSave();
+  $('#vYes').onclick = () => {
+    if (!swapSave(s.raw)) { openSave('ブラウザに保存できず、切り替えられませんでした。今の冒険はそのままです。'); return; }
+    location.reload();   // 進行中の状態（乱数・開いた近道など）を残さないよう、起動し直す
+  };
+}
+
+// 今の冒険を控えに移し、raw を保存する。どこかで失敗したら元どおりにして false
+function swapSave(raw) {
+  let old = null, touched = false;
+  try {
+    const cur = currentSave();
+    if (!cur) return false;
+    old = localStorage.getItem(BACKUP_KEY);
+    touched = true;
+    localStorage.setItem(BACKUP_KEY, cur);
+    localStorage.setItem(SAVE_KEY, raw);   // 書けなければ例外になり、前の値が残る
+    leaving = true;
+    return true;
+  } catch (e) {
+    console.warn('swap failed', e);
+    if (touched) try { if (old === null) localStorage.removeItem(BACKUP_KEY); else localStorage.setItem(BACKUP_KEY, old); } catch (e2) { console.warn(e2); }
+    return false;
+  }
 }
 
 function fmtTime(ms) { const m = Math.floor(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}時間${m % 60}分` : `${m}分`; }
@@ -437,7 +541,15 @@ function logReport() {
   ];
   return [...head, '', ...game.logs.map(l => l.text)].join('\n');
 }
+// text は文字列か、文字列を作る Promise。Safari は、ボタンを押してから待ったあとではコピーを許さないので、Promise のまま渡す
 async function copyText(text) {
+  if (typeof text !== 'string') {
+    try {
+      const blob = text.then(t => new Blob([t], { type: 'text/plain' }));
+      blob.catch(() => {});
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]); return true;
+    } catch (e) { text = await text; }
+  }
   try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* 古いブラウザなど：下の方法で */ }
   const ta = document.createElement('textarea');
   ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
