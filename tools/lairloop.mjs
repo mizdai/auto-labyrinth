@@ -7,7 +7,7 @@ const g = Game.newGame({}, seed * 31 + 7);
 let inLair = false, lairFlees = 0, repeatFlees = 0, wipes = 0, wipeInReturn = 0;
 const fledAt = new Set();
 g.onLog = (t) => {
-  if (t === '玄室に入った。' || t.startsWith('避けられない玄室')) inLair = true;
+  if (t === '玄室に入った。' || t.startsWith('帰り道はここしかない。') && !t.includes('唱えた')) inLair = true;
   if (t.endsWith('と遭遇した！') && !inLair) inLair = false;
   if (t === 'パーティは逃げ出した！' && inLair) {
     lairFlees++;
