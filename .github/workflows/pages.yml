@@ -1,0 +1,59 @@
+# テストに通ったときだけ、GitHub Pages へ公開する。プルリクエストではテストだけを行う
+# 前提：Settings → Pages → Source が「GitHub Actions」（「Deploy from a branch」のままだと、テストと関係なく公開される）
+name: テストと公開
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: テスト
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm test
+
+  deploy:
+    name: 公開
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # 公開の途中では止めず、続けて来たものは最新だけを残す
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 公開元の設定を確かめる
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+          if [ "$type" != workflow ]; then
+            echo "::error::Settings → Pages → Source を「GitHub Actions」に変えてください。今は $type なので、テストに失敗しても公開されます。"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v5
