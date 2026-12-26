@@ -119,9 +119,12 @@ function chooseActionsInner(game, B) {
   if (!groups.length) return acts;
   const avgHp = party.filter(isAlive).reduce((s, c) => s + c.hp / c.maxhp, 0) / Math.max(1, party.filter(isAlive).length);
 
-  // 逃走判断
+  // 逃走判断。戦闘が始まったあとに倒れた仲間は、HP 0%として平均に入れる
+  // （生きている仲間だけの平均では、深手の仲間が倒れるほど数字が上がり、逃げにくくなる）
+  const started = party.filter(c => B.aliveAtStart.includes(c.id));
+  const runHp = started.reduce((s, c) => s + (isAlive(c) ? c.hp / c.maxhp : 0), 0) / Math.max(1, started.length);
   const tired = game.mode === 'return' ? 0.7 : 1;
-  if (!B.noRun && ((dg > P.runDanger * tired && avgHp < 0.5) || (dg > 0.8 && avgHp < 0.3))) {
+  if (!B.noRun && ((dg > P.runDanger * tired && runHp < 0.5) || (dg > 0.8 && runHp < 0.3))) {
     const runner = party.find(canAct);
     if (runner) { acts.set(runner, { type: 'run' }); return acts; }
   }
@@ -137,7 +140,6 @@ function chooseActionsInner(game, B) {
   const healTargets = new Set();
   // 呪文を使い始める危険度。この戦闘で仲間が倒れたか、平均HPが6割を切ったら半分に下げる。
   // 打撃の効きにくい（半減する）敵がいるときも、危険度の見積もりに硬さが入っていないぶん下げる
-  B.aliveAtStart ??= party.filter(isAlive).map(c => c.id);
   const crisis = avgHp < 0.6 || party.some(c => !isAlive(c) && B.aliveAtStart.includes(c.id));
   const spellBar = P.spellThreshold * useMult * (crisis ? 0.5 : 1) / (groups.some(g => g.mon.flags.physHalf) ? 1.5 : 1);
   const sdg = spellDanger(game, B, dg);

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
 import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar } from '../src/combat.js';
+import { chooseActions } from '../src/ai.js';
 import { MONSTERS } from '../src/monsters.js';
 import { MAX_FLOOR } from '../src/dungeon.js';
 import { isAlive, learnSpells, restoreMP, rollMaxHP } from '../src/character.js';
@@ -77,6 +78,23 @@ test('迷宮の主とは、逃げずに決着がつき、強い隊なら倒せ�
     }
     assert.ok(wins > 0, `${id}に一度も勝てない`);
   }
+});
+
+test('戦闘中に倒れた仲間はHP 0%と数えて、逃げるかどうかを決める', () => {
+  // 6人のうち4人が倒れ、残る2人のHPは7割。before は、戦闘の前から倒れていた人数
+  const runs = (before, opts = {}) => {
+    const g = partyAt(1, 12, 9);
+    const kill = (c) => { c.hp = 0; c.status = 'dead'; };
+    g.party.slice(6 - before).forEach(kill);
+    const B = { groups: [makeGroup(MONSTERS.lesserdemon, 3), makeGroup(MONSTERS.jonin, 3)], round: 4, partyAC: 0, baseAC: 0, ward: 0,
+      noRun: false, earlyChecked: true, aliveAtStart: g.party.filter(isAlive).map(c => c.id), ...opts };
+    g.party.slice(2).forEach(kill);
+    for (const c of g.party.slice(0, 2)) c.hp = Math.ceil(c.maxhp * 0.7);
+    return [...chooseActions(g, B).values()].some(a => a.type === 'run');
+  };
+  assert.equal(runs(0), true, '4人倒れたのに、逃げようとしない');
+  assert.equal(runs(4), false, '戦闘の前から倒れていた仲間まで、0%と数えている');
+  assert.equal(runs(0, { noRun: true }), false, '逃げられない戦闘で、逃げようとした');
 });
 
 test('HPが0になると死亡し、死んだ仲間はそれ以上傷つかない', () => {
