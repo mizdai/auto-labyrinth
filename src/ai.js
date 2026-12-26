@@ -330,8 +330,9 @@ function levelTargetFloor(game, avgOnly = false) {
 }
 function autoTargetFloor(game) {
   const f = levelTargetFloor(game);
-  // 貧乏で浅くするときも、3階より浅くはしない（1〜2階は稼ぎが少なすぎて、かえって抜け出せない）。もともと3階より浅いときはそのまま
-  return Math.max(Math.min(f, POOR_FLOOR_MIN), f - povertyMargin(game));
+  // 貧乏で浅くするときも、この階より浅くはしない。もともとこれより浅いときはそのまま
+  const min = game.stats.wipes ? POOR_FLOOR_MIN : POOR_FLOOR_MIN_UNBEATEN;
+  return Math.max(Math.min(f, min), f - povertyMargin(game));
 }
 // お金が足りないせいで、目標の階を浅くしているか（表示用：「体制を整える」）
 export function rebuilding(game) {
@@ -341,9 +342,12 @@ export function rebuilding(game) {
 export function retraining(game) {
   return levelTargetFloor(game) < levelTargetFloor(game, true);
 }
-const POOR_FLOOR_MIN = 3;
+// 貧乏でも、この階までは足止めしない（1〜2階は稼ぎが少なすぎて、かえって抜け出せない）。
+// まだ一度も全滅していないうちは5階まで進む（蘇生代が貯まるのを待って、育ちすぎたまま3階に留まらないように）。
+// 全滅したあとも5階まで許すと、立て直せずに新人を雇い続ける周が出るので、3階までに戻す
+const POOR_FLOOR_MIN = 3, POOR_FLOOR_MIN_UNBEATEN = 5;
 // 貧乏なあいだは慎重に：パーティの半分を蘇生できるだけのお金（全員分の蘇生代の半額）がなければ、目標の階を浅くする。
-// その半分もなければ2階、それ以上あれば1階浅く（ただし3階まで）。全滅しにくい階で稼ぎ、蘇生代が貯まったら元の深さに戻る
+// その半分もなければ2階、それ以上あれば1階浅く（下限は POOR_FLOOR_MIN・POOR_FLOOR_MIN_UNBEATEN）。全滅しにくい階で稼ぎ、蘇生代が貯まったら元の深さに戻る
 export function povertyMargin(game) {
   const need = game.party.reduce((s, c) => s + TEMPLE_COST.dead * c.level, 0) / 2;
   if (game.gold >= need) return 0;
