@@ -32,3 +32,4 @@ for (let seed = s0; seed < s0 + n; seed++) {
   }
 }
 console.log(`${floors}階を確認、問題のある階 ${bad}、テレポートの罠 ${teleports}個、テレポートでしか進めない階 ${gates}`);
+if (bad) process.exitCode = 1;

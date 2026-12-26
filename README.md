@@ -104,6 +104,20 @@
 - 城下町の画面: `assets/scenes/town.png`（128×128のドット絵。表示欄に収まる大きさで中央に。読み込めないあいだは線画で代用）
 - 制作指示書: `docs/monster-art.md`（追加の45体は `docs/monster-art-2.md`）
 
+## 自動テストと公開
+
+```
+npm test   # 約30秒。Node.js 22 以上。追加の部品は不要（画面のテストは Chrome を使い、見つからなければ飛ばす）
+```
+
+- `test/playthrough.test.mjs` 通しプレイ（4つのシードで制覇まで。1つは保存と再開をくり返しながら）
+- `test/combat.test.mjs` 戦闘（全部の魔物・各階の遭遇・迷宮の主）
+- `test/save.test.mjs` 保存と再開（`test/fixtures/` の実際の保存を読み込めることを含む）
+- `test/dungeon.test.mjs` 迷宮の点検（`tools/` の trapcheck・teleportcheck・lairtrap）と `data/names.json`
+- `test/browser.test.mjs` 画面（始まり・各窓・再開・名前メンテ画面）
+
+プルリクエストを出したときと `main` に入ったときに GitHub Actions（`.github/workflows/pages.yml`）で動く。`main` では、テストに通ったときだけ GitHub Pages へ公開する（Settings → Pages → Source が「GitHub Actions」であること）。難しさの良し悪しは見ないので、下のバランス検証で確かめる。
+
 ## バランス検証
 
 ```bash

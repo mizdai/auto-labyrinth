@@ -24,3 +24,4 @@ for (let seed = 1; seed <= 20; seed++) {
   if (!back) console.log('stuck seed', seed, 'floor', floor, 'at', g.x, g.y);
 }
 console.log(`returned ${ok} / ${ok + ng}, average ticks ${Math.round(total / Math.max(1, ok))}`);
+if (ng) process.exitCode = 1;
