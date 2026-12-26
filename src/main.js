@@ -408,15 +408,15 @@ function currentSave() {
   if (!game.battle && !game.chestView) return game.serialize();
   try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
 }
-function readBackup() {
-  try { const t = localStorage.getItem(BACKUP_KEY); return t ? importSave(t) : null; } catch (e) { return null; }
+async function readBackup() {
+  try { const t = localStorage.getItem(BACKUP_KEY); return t ? await importSave(t) : null; } catch (e) { return null; }
 }
-function openSave(message = '') {
-  const backup = readBackup();
+async function openSave(message = '') {
+  const backup = await readBackup();
   openModal(`<div class="sheetScroll"><h2>セーブデータ</h2>
   <div id="vMsg" class="saveMsg" role="status"></div>
   <h3>書き出す</h3>
-  <div class="note">今の冒険を文字にしてコピーします。戦闘中や宝箱を開けている途中なら、その直前の状態になります。</div>
+  <div class="note">今の冒険を文字にしてコピーします（過去のログは含みません）。戦闘中や宝箱を開けている途中なら、その直前の状態になります。</div>
   <button id="vCopy">コピーする</button>
   <h3>読み込む</h3>
   <textarea id="vText" rows="3" placeholder="コピーした文字をここに貼り付け" aria-label="書き出した文字" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
@@ -425,7 +425,8 @@ function openSave(message = '') {
   ${backup ? `<h3>元に戻す</h3><div class="note">最後に読み込んだときの、切り替える前の冒険が残っています。</div>
   <button id="vUndo">切り替える前の冒険に戻す</button>` : ''}</div>
   <div class="navRow"><button id="vBack">設定に戻る</button><button id="vClose">閉じる</button></div>`, 'sheet settings');
-  const say = (text, bad = false) => { const el = $('#vMsg'); if (!el) return; el.textContent = text; el.classList.toggle('bad', bad); el.scrollIntoView({ block: 'nearest' }); };
+  const msg = $('#vMsg');
+  const say = (text, bad = false) => { const el = msg; el.textContent = text; el.classList.toggle('bad', bad); el.scrollIntoView({ block: 'nearest' }); };
   if (message) say(message, true);
   $('#vCopy').onclick = async () => {
     const raw = currentSave();
@@ -434,8 +435,11 @@ function openSave(message = '') {
     else say('コピーできませんでした。', true);
   };
   // 検査に通れば確認の画面へ。だめなら理由を出すだけ
-  const load = (text) => {
-    try { openSaveConfirm(importSave(text)); }
+  const load = async (text) => {
+    try {
+      const s = await importSave(text);
+      if ($('#vMsg') === msg && !$('#modal').classList.contains('hidden')) openSaveConfirm(s);   // 調べているあいだに画面を離れていなければ
+    }
     catch (e) {
       if (!(e instanceof SaveFileError)) console.error(e);
       say(`${e instanceof SaveFileError ? e.message : '読み込めませんでした。'}今の冒険はそのままです。`, true);
@@ -537,7 +541,15 @@ function logReport() {
   ];
   return [...head, '', ...game.logs.map(l => l.text)].join('\n');
 }
+// text は文字列か、文字列を作る Promise。Safari は、ボタンを押してから待ったあとではコピーを許さないので、Promise のまま渡す
 async function copyText(text) {
+  if (typeof text !== 'string') {
+    try {
+      const blob = text.then(t => new Blob([t], { type: 'text/plain' }));
+      blob.catch(() => {});
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]); return true;
+    } catch (e) { text = await text; }
+  }
   try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* 古いブラウザなど：下の方法で */ }
   const ta = document.createElement('textarea');
   ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
