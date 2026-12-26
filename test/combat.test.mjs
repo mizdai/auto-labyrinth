@@ -120,3 +120,11 @@ test('レベル吸収は、迷宮の主も含めて1回に1レベルだけ', () 
   assert.ok(drainers.some(m => m.id === 'undeadking'));
   for (const m of drainers) assert.equal(m.flags.drain, 1, m.name);
 });
+
+test('魔物の打撃の加算は、Lv1と術者と迷宮の主にはなく、1回あたり10まで', () => {
+  for (const m of Object.values(MONSTERS)) {
+    assert.ok(m.hitBonus >= 0 && m.hitBonus <= 10, `${m.name}：${m.hitBonus}`);
+    if (m.lv === 1 || m.type === 'caster' || m.flags.boss) assert.equal(m.hitBonus, 0, m.name);
+  }
+  assert.equal(MONSTERS.orc.hitBonus, 8);   // (4−1)×2.5×1
+});

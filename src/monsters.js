@@ -108,16 +108,17 @@ const RAW = [
   ['undeadking', '不死王ネフェス', 20, '65d10+120', -8, '4d8,4d8', '1d1', '0-0', 'undead', 'undead drain1 priest7 mage7 resist50 physHalf noSleep boss cast75'],
 ];
 
-// 直接攻撃の重さ：命中1回ごとにダメージを足す。1ターンに全部当たったときの合計が「(Lv−2) × MELEE_K × 体の重さ」（1回あたり MELEE_CAP まで）になるよう、攻撃の回数で割る。
+// 直接攻撃の重さ：命中1回ごとにダメージを足す。1ターンに全部当たったときの合計が「(Lv−from) × k × 体の重さ」（1回あたり cap まで）になるよう、攻撃の回数で割る。
 // 体の重さは種別ごと。術者は打撃が弱いので足さず、霊体・呪文主体のアンデッドも控えめにする
-const MELEE_K = 2.0;
-const MELEE_CAP = 8;   // 1回の命中で足す上限
+const MELEE = { from: 1, k: 2.5, cap: 10 };
+// 経験値の計算に使う打撃の重さ。打撃を重くしたときに経験値まで増やすと、早く育って手ごたえが打ち消されるので、重くする前の値のままにする
+const MELEE_EXP = { from: 2, k: 2, cap: 8 };
 const BODY = { giant: 1.2, golem: 1.2, dragon: 1, demon: 1, human: 1, humanoid: 1, beast: 0.8, undead: 0.8, insect: 0.6, slime: 0.5, spirit: 0.5, caster: 0 };
 const BODY_OVERRIDE = { lich: 0.2, banshee: 0.2, wisp: 0.2, bogshade: 0.3, vampire: 0.6, harpy: 0.5, deathknight: 1 };
-function meleeBonus(m) {
+function meleeBonus(m, { from, k, cap }) {
   const body = BODY_OVERRIDE[m.id] ?? BODY[m.type] ?? 1;
   if (m.flags.boss) return 0;   // ラスボスは戦闘全体で調整済みなので足さない
-  return Math.min(MELEE_CAP, Math.round(Math.max(0, m.lv - 2) * MELEE_K * body / m.atk.length));
+  return Math.min(cap, Math.round(Math.max(0, m.lv - from) * k * body / m.atk.length));
 }
 
 // 特殊攻撃の基本の発生率（打撃が当たったとき）。重いものほど起きにくい。このあと冒険者の抵抗の判定がある
@@ -154,7 +155,8 @@ export function monsterPower(m) {
   // ② 戦闘中の被害（1行動あたり）：打撃・呪文・ブレス
   const need = 19 - m.lv * MON_HIT_LV - (3 - m.lv);   // 出会う頃のパーティのAC ≒ 3 − Lv
   const hit = Math.min(0.95, Math.max(0.05, (21 - need) / 20));
-  const melee = m.atk.reduce((s, a) => s + diceAvg(a) + (m.hitBonus || 0), 0) * hit * 2.4;
+  const add = meleeBonus(m, MELEE_EXP);
+  const melee = m.atk.reduce((s, a) => s + diceAvg(a) + add, 0) * hit * 2.4;
   const spell = (SPELL_PT.mage * Math.pow(F.mage || 0, SPELL_PT.pow) + SPELL_PT.priest * Math.pow(F.priest || 0, SPELL_PT.pow)) * castRate(m) / 0.45;
   const pb = breathRate(m), ps = castRate(m);
   const dmg = pb * hp * BREATH_K * (1 - PARTY_SAVE / 2) + (1 - pb) * ((1 - ps) * melee + spell);   // 呪文を唱えた手番は殴らない
@@ -185,7 +187,7 @@ for (const [id, name, lv, hp, ac, atk, grp, fl, type, flags] of RAW) {
     m.flags[mm[1]] = mm[2] ? parseInt(mm[2], 10) : true;
   }
   if (m.flags.resist) m.flags.resist /= 100;
-  m.hitBonus = meleeBonus(m);
+  m.hitBonus = meleeBonus(m, MELEE);
   // 経験値は強さ（monsterPower）から算出。ラスボスだけは従来どおりLvから
   if (m.flags.boss) {
     let bonus = 1;
