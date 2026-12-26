@@ -129,7 +129,11 @@ function chooseActionsInner(game, B) {
   }
 
   const healTargets = new Set();
-  const spellBar = P.spellThreshold * useMult;
+  // 呪文を使い始める危険度。この戦闘で仲間が倒れたか、平均HPが6割を切ったら半分に下げる。
+  // 打撃の効きにくい（半減する）敵がいるときも、危険度の見積もりに硬さが入っていないぶん下げる
+  B.aliveAtStart ??= party.filter(isAlive).map(c => c.id);
+  const crisis = avgHp < 0.6 || party.some(c => !isAlive(c) && B.aliveAtStart.includes(c.id));
+  const spellBar = P.spellThreshold * useMult * (crisis ? 0.5 : 1) / (groups.some(g => g.mon.flags.physHalf) ? 1.5 : 1);
   const strongest = [...groups].sort((a, b) => groupThreat(b) - groupThreat(a))[0];
   let buffed = B.partyAC > (B.baseAC || 0);
   let groupSpellsCast = new Set();
