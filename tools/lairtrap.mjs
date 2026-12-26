@@ -28,3 +28,5 @@ for (let t = 0; t < 600 && g.location === 'dungeon'; t++) {
 console.log('moves:', pos.slice(0, 40).join(' '));
 console.log('inside lair room cells visited:', pos.filter(p => { const [x, y] = p.split(',').map(Number); return g.lairIdAt(F, x, y) === lair.id; }).length, 'cleared:', g.lairsCleared.includes(lair.id));
 console.log(logs.slice(0, 6).join('\n'));
+// 部屋の中を行ったり来たりせずに戦っていれば、玄室は片付いている
+if (!g.lairsCleared.includes(lair.id)) process.exitCode = 1;

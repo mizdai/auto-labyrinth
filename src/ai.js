@@ -4,6 +4,7 @@ import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { ITEMS, BAG_MAX } from './items.js';
 import { R, diceAvg } from './rng.js';
 import { isAlive, canAct, canCast, mpRatio, maxSlots } from './character.js';
+import { enemyPressure } from './combat.js';
 
 // 方針ごとのパラメータ
 export const POLICIES = {
@@ -33,6 +34,11 @@ export function danger(game, B) {
   const power = game.party.filter(canAct).reduce((s, c) => s + c.level * (c.hp / c.maxhp), 0) + 1;
   return threat / power;
 }
+
+// 呪文の使いどころを決める危険度。Lvで見た危険度と、敵の攻撃力（1ターンに失うHPの割合の見積もり）で見た危険度の、高いほうを使う。
+// 高いほうを取るので、攻撃の弱い敵が相手のときの節約は変わらない。逃走と回復の判断は、これまでどおり danger で決める
+const PRESSURE_K = 4;   // 1ターンに残りHPの2割を失う見込みで、危険度0.8（「普通」が呪文を使い始める値）にあたる
+const spellDanger = (game, B, dg) => Math.max(dg, enemyPressure(game, B) * PRESSURE_K);
 
 const HEALS = ['iyashi', 'naoshi', 'ooiyashi', 'kaifuku'].map(id => SPELL_BY_ID[id]);
 // ---- 帰還の呪文（<帰還の祈り>・<転移の門>）の温存 ----
@@ -134,6 +140,7 @@ function chooseActionsInner(game, B) {
   B.aliveAtStart ??= party.filter(isAlive).map(c => c.id);
   const crisis = avgHp < 0.6 || party.some(c => !isAlive(c) && B.aliveAtStart.includes(c.id));
   const spellBar = P.spellThreshold * useMult * (crisis ? 0.5 : 1) / (groups.some(g => g.mon.flags.physHalf) ? 1.5 : 1);
+  const sdg = spellDanger(game, B, dg);
   const strongest = [...groups].sort((a, b) => groupThreat(b) - groupThreat(a))[0];
   let buffed = B.partyAC > (B.baseAC || 0);
   let groupSpellsCast = new Set();
@@ -158,7 +165,7 @@ function chooseActionsInner(game, B) {
     if (para && usable(c, SPELL_BY_ID.hogushi) && dg > 0.3) { acts.set(c, { type: 'spell', spell: 'hogushi', target: para }); healTargets.add(para); return; }
 
     // 2. 攻撃呪文
-    if (dg >= spellBar || B.boss || groups.reduce((s, g) => s + liveUnits(g).length, 0) >= 5 && dg >= spellBar * 0.5) {
+    if (sdg >= spellBar || B.boss || groups.reduce((s, g) => s + liveUnits(g).length, 0) >= 5 && sdg >= spellBar * 0.5) {
       // 障壁：ブレスや全体呪文を使う魔物がいれば、序盤に張る（50%に届くまで重ねる）
       const harsh = groups.some(g => g.mon.flags.breath || (g.mon.flags.mage || 0) >= 3 || (g.mon.flags.priest || 0) >= 4);
       if ((harsh || B.boss) && B.round <= 3 && (B.ward || 0) < 0.5 && !groupSpellsCast.has('ward') && usable(c, SPELL_BY_ID.kekkai)) {
@@ -184,7 +191,7 @@ function chooseActionsInner(game, B) {
       }
       // 手ごわい群れが多いときは、序盤に敵全体を乱す（ボス本体には効かないので、ボス戦では取り巻きがいるときだけ）
       const chaosTargets = groups.filter(g => !g.mon.flags.boss).reduce((t, g) => t + liveUnits(g).length, 0);
-      if (B.round <= 2 && chaosTargets >= 4 && dg > spellBar * 1.2 && !groupSpellsCast.has('chaos') && usable(c, SPELL_BY_ID.midare)) {
+      if (B.round <= 2 && chaosTargets >= 4 && sdg > spellBar * 1.2 && !groupSpellsCast.has('chaos') && usable(c, SPELL_BY_ID.midare)) {
         acts.set(c, { type: 'spell', spell: 'midare' }); groupSpellsCast.add('chaos'); return;
       }
       if (allTooWeak && groups.length >= 2 && B.round <= 2 && usable(c, SPELL_BY_ID.osore) && groups.some(g => !(g.acMod > 0))) {
@@ -193,13 +200,13 @@ function chooseActionsInner(game, B) {
       if (allSp && (groups.length >= 2 || B.boss) && !allTooWeak) { acts.set(c, { type: 'spell', spell: allSp.id }); return; }
       // 呪文封じ（強い術者がいる場合）
       const casterGs = groups.filter(g => (g.mon.flags.mage || 0) + (g.mon.flags.priest || 0) >= 3 && !groupSpellsCast.has(g) && liveUnits(g).some(u => !u.silenced) && !g.mon.flags.boss);
-      if (casterGs.length >= 2 && dg > spellBar && usable(c, SPELL_BY_ID.shizumari)) {
+      if (casterGs.length >= 2 && sdg > spellBar && usable(c, SPELL_BY_ID.shizumari)) {
         acts.set(c, { type: 'spell', spell: 'shizumari' }); for (const g of casterGs) groupSpellsCast.add(g); return;
       }
       const casterG = casterGs[0];
       if (casterG) {
         const sil = canCast(c, SPELL_BY_ID.shizuka) ? 'shizuka' : canCast(c, SPELL_BY_ID.shizume) ? 'shizume' : null;
-        if (sil && dg > spellBar * 1.2) { acts.set(c, { type: 'spell', spell: sil, target: casterG }); groupSpellsCast.add(casterG); return; }
+        if (sil && sdg > spellBar * 1.2) { acts.set(c, { type: 'spell', spell: sil, target: casterG }); groupSpellsCast.add(casterG); return; }
       }
       // 即死（グループ）
       const deathG = groups.filter(g => g.mon.lv <= 8 && liveUnits(g).length >= 3 && !groupSpellsCast.has(g)).sort((a, b) => groupThreat(b) - groupThreat(a))[0];
@@ -235,9 +242,9 @@ function chooseActionsInner(game, B) {
       if (grpSp && multiG) { acts.set(c, { type: 'spell', spell: grpSp.id, target: multiG }); groupSpellsCast.add(multiG); return; }
       // 眠り（低レベル時）
       const sleepG = groups.filter(g => !g.mon.flags.noSleep && liveUnits(g).length >= 2 && !groupSpellsCast.has(g) && liveUnits(g).some(u => !u.asleep)).sort((a, b) => groupThreat(b) - groupThreat(a))[0];
-      if (sleepG && canCast(c, SPELL_BY_ID.nemuri) && !grpSp && dg > spellBar) { acts.set(c, { type: 'spell', spell: 'nemuri', target: sleepG }); groupSpellsCast.add(sleepG); return; }
+      if (sleepG && canCast(c, SPELL_BY_ID.nemuri) && !grpSp && sdg > spellBar) { acts.set(c, { type: 'spell', spell: 'nemuri', target: sleepG }); groupSpellsCast.add(sleepG); return; }
       // 敵を弱らせる（序盤に、前列が殴りやすくなるように）
-      if (B.round <= 2 && !inFront && dg >= spellBar * 1.2) {
+      if (B.round <= 2 && !inFront && sdg >= spellBar * 1.2) {
         const unweakened = groups.filter(g => !(g.acMod > 0) && !groupSpellsCast.has(g));
         if (unweakened.length >= 2 && usable(c, SPELL_BY_ID.osore)) { acts.set(c, { type: 'spell', spell: 'osore' }); for (const g of unweakened) groupSpellsCast.add(g); return; }
         const tgt = unweakened.sort((a, b) => groupThreat(b) - groupThreat(a))[0];
@@ -251,7 +258,7 @@ function chooseActionsInner(game, B) {
       if (inFront && B.round <= 2 && !(c._acBuff > 0) && usable(c, SPELL_BY_ID.kagemi)) { acts.set(c, { type: 'spell', spell: 'kagemi' }); return; }
       // 単体攻撃（強敵に）
       const single = damageSpells(c, ['enemy', 'group']).sort((a, b) => diceAvg(b.dice) - diceAvg(a.dice))[0];
-      if (single && (strongest.mon.lv >= c.level * 0.5 || B.boss) && (!inFront || dg > spellBar * 1.5)) { acts.set(c, { type: 'spell', spell: single.id, target: strongest }); return; }
+      if (single && (strongest.mon.lv >= c.level * 0.5 || B.boss) && (!inFront || sdg > spellBar * 1.5)) { acts.set(c, { type: 'spell', spell: single.id, target: strongest }); return; }
       // 守りの呪文
       if (!buffed && B.round <= 2) {
         const buff = usable(c, SPELL_BY_ID.kasumi) ? 'kasumi' : usable(c, SPELL_BY_ID.mamori) ? 'mamori' : null;

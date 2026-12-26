@@ -1,0 +1,98 @@
+// 戦闘：どの階の魔物とも、どの主とも、例外なく決着し、結果の後始末が正しいこと
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/game.js';
+import { R } from '../src/rng.js';
+import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar } from '../src/combat.js';
+import { MONSTERS } from '../src/monsters.js';
+import { MAX_FLOOR } from '../src/dungeon.js';
+import { isAlive, learnSpells, restoreMP, rollMaxHP } from '../src/character.js';
+import { checkGame } from './lib/check.mjs';
+
+function partyAt(seed, level, floor) {
+  R.s = seed;
+  const g = Game.newGame({}, seed * 31 + 7);
+  g.location = 'dungeon'; g.floor = floor; g.deepest = floor;
+  for (const c of g.party) {
+    c.level = level;
+    for (let i = 0; i < 8; i++) learnSpells(c);
+    c.hp = c.maxhp = Math.max(c.maxhp, rollMaxHP(c));
+    restoreMP(c);
+  }
+  return g;
+}
+
+function fight(g, groups, opts = {}) {
+  const before = { gold: g.gold, battles: g.stats.battles, exp: new Map(g.party.map(c => [c.id, c.exp])), ids: g.party.map(c => c.id).sort() };
+  const it = battle(g, groups, opts);
+  let r, n = 0;
+  while (!(r = it.next()).done) {
+    checkGame(g);
+    assert.ok(++n < 20_000, '戦闘が終わらない');
+  }
+  const B = r.value;
+  checkGame(g);
+  assert.ok(['win', 'fled', 'wipe', 'peace'].includes(B.result), `結果がおかしい ${B.result}`);
+  assert.equal(g.battle, null, '戦闘が終わったのに、戦闘中のまま');
+  assert.deepEqual(g.party.map(c => c.id).sort(), before.ids, '戦闘の前後で仲間の顔ぶれが変わった');
+  assert.ok(g.party.every(c => c.status !== 'asleep'), '戦闘のあとも眠っている');
+  if (B.result === 'win') {
+    assert.ok(B.groups.every(x => x.units.every(u => u.hp <= 0)), '勝ったのに魔物が残っている');
+    assert.equal(g.stats.battles, before.battles + 1, '勝利の回数が増えていない');
+    assert.equal(g.gold, before.gold + B.gold, '所持金の増え方がおかしい');
+    const alive = g.party.filter(isAlive), each = Math.floor(B.exp / alive.length);
+    for (const c of alive) assert.equal(c.exp, before.exp.get(c.id) + each, `${c.name}の経験値の増え方がおかしい`);
+  } else {
+    assert.equal(g.stats.battles, before.battles, '勝っていないのに勝利の回数が増えた');
+    assert.equal(g.gold, before.gold, '勝っていないのに所持金が変わった');
+  }
+  if (B.result === 'wipe') assert.ok(!g.party.some(c => c.status === 'ok'), '全滅なのに動ける仲間がいる');
+  return B;
+}
+
+test('各階の遭遇は、弱い隊でも強い隊でも決着する', () => {
+  const seen = {};
+  for (let floor = 1; floor <= MAX_FLOOR; floor++) for (let s = 1; s <= 30; s++) {
+    const g = partyAt(floor * 1000 + s, s % 2 ? floor * 2 : Math.max(1, floor - 2), floor);
+    const B = fight(g, makeEncounter(floor, { seed: g.seed, lair: s % 3 === 0 }), { lair: s % 3 === 0 });
+    seen[B.result] = (seen[B.result] || 0) + 1;
+  }
+  for (const k of ['win', 'fled', 'wipe', 'peace']) assert.ok(seen[k], `「${k}」の結果が一度も出ていない：${JSON.stringify(seen)}`);
+});
+
+test('すべての魔物と戦える', () => {
+  let s = 0;
+  for (const m of Object.values(MONSTERS)) {
+    if (m.flags.boss) continue;
+    for (const n of [1, 4]) fight(partyAt(++s, Math.max(3, m.lv), Math.min(9, m.floors[0])), [makeGroup(m, n)]);
+  }
+});
+
+test('迷宮の主とは、逃げずに決着がつき、強い隊なら倒せる', () => {
+  for (const id of BOSS_IDS) {
+    let wins = 0;
+    for (let s = 1; s <= 10; s++) {
+      const B = fight(partyAt(s, 40, 10), bossEncounter(id), { boss: true });
+      if (B.result === 'win') { wins++; assert.ok(B.bossKilled, '主を倒した印が付いていない'); }
+    }
+    assert.ok(wins > 0, `${id}に一度も勝てない`);
+  }
+});
+
+test('HPが0になると死亡し、死んだ仲間はそれ以上傷つかない', () => {
+  const g = partyAt(1, 5, 1), c = g.party[0];
+  c.poison = true;
+  damageChar(g, c, c.hp - 1);
+  assert.deepEqual([c.hp, c.status], [1, 'ok']);
+  damageChar(g, c, 999);
+  assert.deepEqual([c.hp, c.status, c.poison], [0, 'dead', false]);
+  const lines = g.logs.length;
+  damageChar(g, c, 10);
+  assert.equal(g.logs.length, lines);
+});
+
+test('状態異常の成功率は5〜95%に収まり、術者が強いほど上がる', () => {
+  assert.equal(statusChance('nemuri', 1, 99), 0.05);
+  assert.equal(statusChance('nemuri', 99, 1), 0.95);
+  assert.ok(statusChance('nemuri', 10, 5) > statusChance('nemuri', 5, 10));
+});
