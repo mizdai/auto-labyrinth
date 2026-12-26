@@ -550,7 +550,7 @@ export class Game {
 
   goldReserve() { return Math.round(TEMPLE_COST.dead * partyLevel(this) * 1.2); }
 
-  // 鑑定：司教がいれば司教が（3回まで試す）、だめなら商店で（鑑定料は品の値段の1/4）。
+  // 鑑定：司教がいれば司教が（1回の帰還で1品につき1回）、だめなら商店で（鑑定料は品の値段の1/4）。
   // 鑑定していらない品だとわかったら、その場で売る（売値は値段の半分なので、鑑定料は戻ってきて、さらに残る）。
   // こうすると、次の品の鑑定料にそのお金を回せる
   *identify() {
@@ -558,15 +558,13 @@ export class Game {
     const bishops = this.party.filter(c => c.cls === 'bishop' && canAct(c));
     let sold = 0, income = 0, fees = 0, paid = 0, gaveUp = 0;
     const fresh = [];   // この鑑定でわかった品（いらなければ商店で売る）
-    // まず司教が全部を鑑定する。1回の成功率は 10%＋レベル×3%（上限95%）で、1人3回まで試す。
+    // まず司教が全部を鑑定する。1回の成功率は 10%＋レベル×3%（上限95%）で、試すのは1品につき1人1回だけ。
     // 司教が何人いても、並び順に一通り鑑定し、残った品を次の司教が引き継ぐ
     for (const bishop of bishops) {
       for (const e of this.bag) {
         if (e.identified) continue;
         const it = ITEMS[e.id];
-        for (let t = 0; t < 3 && !e.identified; t++) {
-          if (R.chance(Math.min(0.95, 0.10 + bishop.level * 0.03))) e.identified = true;
-        }
+        if (R.chance(Math.min(0.95, 0.10 + bishop.level * 0.03))) e.identified = true;
         if (e.identified) { fresh.push(e); this.log(`${bishop.name}は${it.unknown}を鑑定した。…${it.name}だ。`); }
         else this.log(`${bishop.name}は${it.unknown}の鑑定に失敗した。`);
         yield 1;
@@ -1707,7 +1705,7 @@ export class Game {
 
   dropItem(floor) {
     const cands = Object.values(ITEMS).filter(it => (it.floor === 0 && floor <= 3 && it.price >= 20) || (it.floor > 0 && it.floor <= floor && it.floor >= floor - 4));
-    return R.weighted(cands, it => (it.floor === 0 ? 1 : 1 + (it.floor >= floor - 1 ? 1 : 0) - (it.floor >= floor && it.price > 20000 ? 0.7 : 0)) * (it.rare ? RARE_WEIGHT[it.rare] : 1));
+    return R.weighted(cands, it => (it.floor === 0 ? 1 : 1 + (it.floor >= floor - 1 ? 1 : 0) - (it.floor >= floor && (it.scarce || it.price > 20000) ? 0.7 : 0)) * (it.rare ? RARE_WEIGHT[it.rare] : 1));
   }
 
   *wipe(bossName = null) {
