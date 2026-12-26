@@ -110,10 +110,10 @@ const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}とし�
 
 export const RESERVE_MAX = 6;   // 控えの冒険者の上限（町に戻ったとき、超えた分は有用さの低い者から引退・埋葬）
 
-// 逃げた玄室に入り直してからも、逃げてよい回数
+// 帰り道で、逃げた玄室に入り直してからも、逃げてよい回数
 const LAIR_RETRY = 2;
-// 逃げた玄室に入り直すのに要る、呪文の残り（回復・攻撃それぞれの割合。下回れば帰還する）
-const LAIR_RETRY_MP = 0.3;
+// 逃げた玄室に入り直すのに要る、HPの合計の割合と、呪文の残り（回復・攻撃それぞれの割合）
+const LAIR_RETRY_HP = 0.8, LAIR_RETRY_MP = 0.3;
 // 迷宮の主に挑むのに要る、HPの合計の割合（これを超える）と、呪文の残り（回復・攻撃それぞれの割合）
 const BOSS_HP = 0.9, BOSS_MP = 0.3;
 
@@ -838,13 +838,13 @@ export class Game {
       if (label === 'down' && here.type === 'down') { yield* this.climb(1); continue; }
 
       // 避けたいマス（他に道がなければ通る）。
-      // 帰還中・弱っているとき・一度逃げ出した玄室は、未制圧なら避ける
+      // 帰還中・弱っているときは、未制圧の玄室を避ける
       const weak = this.mode === 'return' || cond.hp < 0.7;
       const avoid = (x, y) => {
         const c = F.cell(x, y);
         if (!known[y * W + x] && !this.sensedBossAt(F, x, y)) return false;
         const lid = this.lairIdAt(F, x, y);
-        if (lid !== null && !this.lairsCleared.includes(lid) && (weak || this.lairsFled.includes(lid))) return true;
+        if (lid !== null && !this.lairsCleared.includes(lid) && weak) return true;
         // テレポートの罠は踏むと飛ばされるので、通り抜ける道にはならない
         if (c.type === 'teleport') return 'block';
         return (c.type === 'pit' && !this.dungeonFloat) || c.type === 'alarm' || (avoidBoss && c.type === 'boss' && !this.bossBeaten);
@@ -876,7 +876,7 @@ export class Game {
         const unexplored = (x, y) => !known[y * W + x];
         path = findPath(F, known, this.x, this.y, unexplored, avoid, this.dir);
       }
-      // 一度逃げた玄室に入る道しか見つからないとき：その玄室も罠も通らずに行ける未踏の区画があれば、先に探す（迂回路が見つかるかもしれない）。
+      // 帰り道で、一度逃げた玄室に入る道しか見つからないとき：その玄室も罠も通らずに行ける未踏の区画があれば、先に探す（迂回路が見つかるかもしれない）。
       // それもなければ、本当に避けられない玄室（mustLair）として踏み込む
       let mustLair = null;
       if (path && path.length) {
@@ -920,19 +920,19 @@ export class Game {
         const nc = F.cell(this.x + DX[d], this.y + DY[d]);
         const nlid = this.lairIdAt(F, this.x + DX[d], this.y + DY[d]);
         const entering = nlid !== null && nlid !== this.lairIdAt(F, this.x, this.y) && !this.lairsCleared.includes(nlid) && label !== 'lair';
-        // 一度逃げた玄室（ほかに道がなく、避けられない玄室）の手前：
+        // 帰り道で、一度逃げた玄室（ほかに道がなく、避けられない玄室）の手前：
         // 元気なら全員を手当てして、もう一度挑む。次のときは、帰還の呪文があれば地上へ帰る（なければ手当てして入る）：
         // 倒れた仲間がいる・呪文の残りが少ない・手当てをしても傷が残る・次に入ったらもう逃げられない
         if (entering && nlid === mustLair) {
           const pc = partyCondition(this), last = this.lairsFled.filter(l => l === nlid).length > LAIR_RETRY;
           const spent = last || pc.bad || pc.able < this.party.length || (pc.hasHealer && pc.healMP < LAIR_RETRY_MP) || pc.mageMP < LAIR_RETRY_MP;
-          if (spent && (yield* this.castReturn('避けられない玄室の手前で、'))) return;
+          if (spent && (yield* this.castReturn('帰り道はここしかない。'))) return;
           if (sinceCamp > 0 && this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp)) {
             const did = yield* this.camp(1.0);
             sinceCamp = 0;
             if (did) continue;
           }
-          if (pc.hp < 0.8 && (yield* this.castReturn('避けられない玄室の手前で、'))) return;
+          if (pc.hp < LAIR_RETRY_HP && (yield* this.castReturn('帰り道はここしかない。'))) return;
         } else if (entering && partyCondition(this).hp < 0.8 && sinceCamp > 0) {
           const did = yield* this.camp();
           sinceCamp = 0;
@@ -1005,6 +1005,7 @@ export class Game {
       const fromOutside = lairHere !== null && lairHere !== this.lairIdAt(F, px, py);
       const enteredLair = lairHere !== null && (fromOutside || !this.lairsFled.includes(lairHere)) ? lairHere : null;
       let res = null;
+      let fledExploring = false;   // 探索中に玄室から逃げたか
       if (cell.type === 'pit' && this.dungeonFloat) {
         this.log('落とし穴の上を、ふわりと浮いて通り過ぎた。');
         yield 1;
@@ -1025,20 +1026,25 @@ export class Game {
         yield 1;
         res = yield* battle(this, makeEncounter(this.floor, { seed: this.seed }));
       } else if (enteredLair !== null && !this.lairsCleared.includes(enteredLair)) {
-        // 一度逃げた玄室に、ほかに道がないと確かめたうえで入るとき：
+        // 帰り道で、一度逃げた玄室に、ほかに道がないと確かめたうえで入るとき：
         // 入り直してからも LAIR_RETRY 回までは逃げてよい。それを超えたら、退かずに全力で戦う（いつまでも出入りを繰り返さないため）
         const must = fromOutside && enteredLair === mustLair;
         const fledN = this.lairsFled.filter(l => l === enteredLair).length;   // この玄室から逃げた回数（最初の1回を含む）
         const forced = must && fledN > LAIR_RETRY;
-        this.log(forced ? '避けられない玄室だ。もう退かないと覚悟を決め、全力で踏み込んだ。'
-          : must ? '避けられない玄室だ。危なければ退くつもりで踏み込んだ。' : '玄室に入った。', 'sys');
+        this.log(forced ? '帰り道はここしかない。もう退かないと覚悟を決め、全力で踏み込んだ。'
+          : must ? '帰り道はここしかない。危なければ退くつもりで踏み込んだ。' : '玄室に入った。', 'sys');
         yield 1;
         res = yield* battle(this, makeEncounter(this.floor, { lair: true, seed: this.seed }), { lair: true, noRun: forced });
         if (res.result === 'win' || res.result === 'peace') this.lairsCleared.push(enteredLair);
         if (res.result === 'fled') {
-          this.lairsFled.push(enteredLair);   // 逃げた回数だけ同じ玄室を並べて記録する
-          if (!fledN) this.log('この玄室は避けて進もう。', 'sys');
-          else if (must) this.log(fledN < LAIR_RETRY ? '態勢を立て直して、もう一度挑もう。' : '次に踏み込むときは、もう退けない。', 'sys');
+          // 帰り道では、逃げた回数だけ同じ玄室を並べて記録する。探索中は何度逃げても1回と数え、帰り道で逃げられる回数を減らさない
+          fledExploring = this.mode !== 'return';
+          if (!fledExploring || !fledN) this.lairsFled.push(enteredLair);
+          // 探索中にどうするかは、1歩下がって手当てをしてから決める（下を参照）
+          if (!fledExploring) {
+            if (!fledN) this.log('この玄室は避けて進もう。', 'sys');
+            else if (must) this.log(fledN < LAIR_RETRY ? '態勢を立て直して、もう一度挑もう。' : '次に踏み込むときは、もう退けない。', 'sys');
+          }
         }
       } else if (cell.type === 'boss' && !this.bossBeaten) {
         const bossId = this.currentBoss();
@@ -1059,6 +1065,21 @@ export class Game {
         }
         // 逃げたら1歩前のマスに戻る（向きはそのまま）。前の野営から間がなくても、すぐに手当てが要るかを判断する
         if (res.result === 'fled') { this.x = px; this.y = py; sinceCamp = Math.max(sinceCamp, 3); yield 1; }
+        // 探索中に玄室から逃げたら、まず手当てをする。態勢が整う限り何度でも再挑戦し、整わなければ町へ帰る
+        if (fledExploring) {
+          yield* this.camp(1.0);
+          sinceCamp = 0;
+          const why = this.lairUnready();
+          if (why) {
+            this.mode = 'return'; this.returnWhy = why;
+            this.log(`${why}。いったん町へ戻ろう。`, 'sys');
+            yield 1;
+            if (this.floor >= 3 && (yield* this.castReturn())) return;
+          } else {
+            this.log('態勢を立て直して、もう一度挑もう。', 'sys');
+            yield 1;
+          }
+        }
         if (res.result === 'win') {
           this.sortParty();
           if (res.lair || res.boss || R.chance(0.3)) yield* this.chest(!!res.lair || !!res.boss);
@@ -1076,8 +1097,18 @@ export class Game {
     return F._lairSet.has(room) ? room : null;
   }
 
-  // 一度逃げ出して、まだ倒していない玄室か
-  fledLair(id) { return this.lairsFled.includes(id) && !this.lairsCleared.includes(id); }
+  // 帰り道で避ける玄室：一度逃げて、まだ倒していないもの（探索中は避けず、態勢が整えば再挑戦する）
+  fledLair(id) { return this.mode === 'return' && this.lairsFled.includes(id) && !this.lairsCleared.includes(id); }
+
+  // 逃げた玄室に再挑戦できる態勢か。整っていなければその理由、整っていれば null
+  lairUnready() {
+    const c = partyCondition(this);
+    if (this.party.some(x => !isAlive(x))) return '倒れた仲間がいる';
+    if (c.bad || c.able < this.party.length) return '動けない仲間がいる';
+    if (c.hp < LAIR_RETRY_HP) return '傷が癒えきらない';
+    if ((c.hasHealer && c.healMP < LAIR_RETRY_MP) || c.mageMP < LAIR_RETRY_MP) return '呪文が残り少ない';
+    return null;
+  }
 
   // うろつく行き先にしてよい区画：逃げ出した玄室に入らずに、知っている道だけで行けるところ
   wanderable(F, known) {
@@ -1213,7 +1244,7 @@ export class Game {
     // 行き先が「開始の階を指定」のときは、開始の階から下の各階で、玄室も回ってから下りる
     const startFloor = /^\d+$/.test(this.settings.dest || '') ? +this.settings.dest : 0;
     const lairsLeft = startFloor && this.floor >= startFloor
-      && F.lairs.some(l => !this.lairsCleared.includes(l.id) && !this.lairsFled.includes(l.id) && isKnown(l.x, l.y));
+      && F.lairs.some(l => !this.lairsCleared.includes(l.id) && isKnown(l.x, l.y));
     // 歩いて行ける所を探索し尽くしても、まだ見つけていないものがある（テレポートでしか行けない区画がある階）：
     // 見つけてあるテレポートの罠のうち、まだ踏んでいないものを踏んでみる。奥へ通じる罠（門）を踏めば、以後は道として使う。
     // 目標の階より浅い階では下り階段、目標の階でも玄室・転移装置・ボスの部屋が見つかっていなければ試す
@@ -1267,7 +1298,7 @@ export class Game {
       return { goal: unexplored, label: 'explore', avoidBoss: !bossReady };
     }
     // 探索済み：玄室を回る or うろつく
-    const lair = F.lairs.filter(l => !this.lairsCleared.includes(l.id) && !this.lairsFled.includes(l.id) && isKnown(l.x, l.y));
+    const lair = F.lairs.filter(l => !this.lairsCleared.includes(l.id) && isKnown(l.x, l.y));
     // 経験を積む階の玄室を全部倒したら、いったんひとつ上の階へ上がって、すぐに戻る（知っている玄室がひとつもなければ往復しない）。
     // 階を移ると玄室の魔物は復活するので、戻ってからまた玄室を回る（倒した途端にその場で復活はしない）
     if (!lair.length && this.floor === tf && this.floor >= 2 && F.lairs.some(l => isKnown(l.x, l.y))) {
