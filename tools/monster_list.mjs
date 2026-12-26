@@ -39,10 +39,10 @@ const key = (m) => m.flags.boss ? 99 : m.floors[0];
 const list = [...all].sort((a, b) => key(a) - key(b) || a.lv - b.lv);
 const row = (m) => {
   const [a, b] = m.floors;
-  const melee = m.atk.reduce((s, d) => s + diceAvg(d) + (m.hitBonus || 0), 0);
-  return `| ${[m.id, m.name, TYPE[m.type], m.flags.boss ? '最深部' : a === b ? a : `${a}〜${b}`, m.lv, `${dice(m.hp)}（${diceAvg(m.hp)}）`, m.ac, m.atk.map(dice).join('、'), `+${m.hitBonus || 0}`, melee, dice(m.group), traits(m), m.exp.toLocaleString('en-US')].join(' | ')} |`;
+  const melee = m.atk.reduce((s, d) => s + diceAvg(d), 0);
+  return `| ${[m.id, m.name, TYPE[m.type], m.flags.boss ? '最深部' : a === b ? a : `${a}〜${b}`, m.lv, `${dice(m.hp)}（${diceAvg(m.hp)}）`, m.ac, m.atk.map(dice).join('、'), melee, dice(m.group), traits(m), m.exp.toLocaleString('en-US')].join(' | ')} |`;
 };
-const table = ['| ID | 今の名前 | 種別 | 出現階 | Lv | HP（平均） | AC | 攻撃（1回ごと） | 加算 | 打撃の合計（平均） | 出現数 | 特徴 | 経験値 |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|', ...list.map(row)].join('\n');
+const table = ['| ID | 今の名前 | 種別 | 出現階 | Lv | HP（平均） | AC | 攻撃（1回ごと） | 打撃の合計（平均） | 出現数 | 特徴 | 経験値 |', '|---|---|---|---|---|---|---|---|---|---|---|---|', ...list.map(row)].join('\n');
 const count = {};
 for (const m of all) count[TYPE[m.type]] = (count[TYPE[m.type]] || 0) + 1;
 let s = fs.readFileSync(file, 'utf8');

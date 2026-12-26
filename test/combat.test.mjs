@@ -121,10 +121,21 @@ test('レベル吸収は、迷宮の主も含めて1回に1レベルだけ', () 
   for (const m of drainers) assert.equal(m.flags.drain, 1, m.name);
 });
 
-test('魔物の打撃の加算は、Lv1と術者と迷宮の主にはなく、1回あたり10まで', () => {
-  for (const m of Object.values(MONSTERS)) {
-    assert.ok(m.hitBonus >= 0 && m.hitBonus <= 10, `${m.name}：${m.hitBonus}`);
-    if (m.lv === 1 || m.type === 'caster' || m.flags.boss) assert.equal(m.hitBonus, 0, m.name);
+test('魔物の打撃は、書いてあるサイコロの範囲のダメージになる', () => {
+  R.s = 1;
+  const g = Game.newGame({}, 38);
+  const orc = MONSTERS.orc, [n, d] = orc.atk[0];
+  const seen = new Set();
+  let byOrc = false;   // 直前の「〜を攻撃。」がオークのものか（味方の打撃の行と見分ける）
+  g.onLog = (x) => {
+    const m = /^1回ヒット、(\d+)のダメージ/.exec(x);
+    if (m && byOrc) seen.add(+m[1]);
+    byOrc = x.startsWith(`${orc.name}は`) && x.includes('を攻撃。');
+  };
+  for (let i = 0; i < 300; i++) {
+    for (const c of g.party) { c.status = 'ok'; c.hp = c.maxhp = 500; c.spells = []; }
+    for (const _ of battle(g, [makeGroup(orc, 4)]));
   }
-  assert.equal(MONSTERS.orc.hitBonus, 8);   // (4−1)×2.5×1
+  assert.ok(seen.size > 10, `ダメージの種類が少ない：${[...seen]}`);
+  for (const x of seen) assert.ok(x >= n && x <= n * d, `範囲の外：${x}`);
 });
