@@ -572,6 +572,47 @@ const MON_PRIEST = [
   [{ id: 'tenbatsu', all: DC('tenbatsu') }, { id: 'mimegumi', heal: DC('mimegumi'), group: true }],
 ];
 
+// 敵の攻撃の見積もり：いまの敵が1ターンに与えるダメージの期待値を、味方の残りHPに対する割合で返す（AIが呪文の使いどころを決めるのに使う）。
+// 息と呪文は全員の残りHPと、打撃は狙われる前列の残りHPと比べる。眠り・麻痺で動けない敵は数えない。
+// 下の monsterAction の決まりに合わせているので、敵の攻撃の計算を変えたらここも直す
+const avgOf = (xs, f) => xs.reduce((s, x) => s + f(x), 0) / Math.max(1, xs.length);
+export function enemyPressure(game, B) {
+  const alive = game.party.filter(isAlive);
+  if (!alive.length) return 0;
+  const inFront = front(game.party).filter(isAlive);
+  const targets = inFront.length ? inFront : alive;
+  const cut = 1 - (B.ward || 0);
+  let wide = 0, melee = 0;
+  B.groups.forEach((g, idx) => {
+    const m = g.mon, pb = breathRate(m), ps = castRate(m);
+    // 打撃1回分（前の2グループだけが届く）
+    const hit = idx > 1 ? 0 : avgOf(targets, t => {
+      const need = 19 - m.lv * MON_HIT_LV - charAC(t, B.partyAC + (t._acBuff || 0));
+      const p = Math.min(0.95, Math.max(0.05, (21 - need) / 20));
+      return p * m.atk.reduce((s, a) => s + diceAvg(a) + (m.hitBonus || 0), 0);
+    });
+    const spell = ps ? avgOf(monsterSpells(m), sp => (sp.single ? diceAvg(sp.single) : sp.all ? diceAvg(sp.all) * alive.length : 0)) * cut : 0;
+    for (const u of g.units) {
+      if (u.hp <= 0 || u.asleep > 0 || u.paralyzed) continue;
+      const act = u.afraid > 0 ? 0.5 : 1;
+      const breath = pb ? alive.reduce((s, c) => s + u.hp / (m.flags.boss ? 4 : 2) * (1 - statusResist(c, m.lv) / 2), 0) * cut : 0;
+      const cast = u.silenced ? 0 : ps;
+      wide += act * (pb * breath + (1 - pb) * cast * spell);
+      melee += act * (1 - pb) * (1 - cast) * hit;
+    }
+  });
+  const hpOf = (cs) => Math.max(1, cs.reduce((s, c) => s + c.hp, 0));
+  return wide / hpOf(alive) + melee / hpOf(targets);
+}
+
+// 魔物が使う呪文の候補（使えるいちばん上のレベルから3段階）
+function monsterSpells(m) {
+  const mlv = m.flags.mage || 0, plv = m.flags.priest || 0, pool = [];
+  for (let l = Math.max(1, mlv - 2); l <= mlv; l++) if (MON_MAGE[l]) pool.push(...MON_MAGE[l]);
+  for (let l = Math.max(1, plv - 2); l <= plv; l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);
+  return pool;
+}
+
 function* monsterAction(game, B, g, u) {
   const m = g.mon;
   const party = game.party;
@@ -600,9 +641,7 @@ function* monsterAction(game, B, g, u) {
   // 呪文
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0;
   if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(castRate(m))) {
-    const pool = [];
-    for (let l = Math.max(1, mlv - 2); l <= mlv; l++) if (MON_MAGE[l]) pool.push(...MON_MAGE[l]);
-    for (let l = Math.max(1, plv - 2); l <= plv; l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);
+    const pool = monsterSpells(m);
     let sp = R.pick(pool);
     if (sp.heal && !g.units.some(x => x.hp > 0 && x.hp < x.max * 0.6)) sp = pool.find(s => !s.heal) || sp;
     game.log(`${m.name}は<${SPELL_BY_ID[sp.id].name}>を唱えた。`, 'bad', FX(G(g)));
