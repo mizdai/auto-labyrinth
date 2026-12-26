@@ -56,7 +56,7 @@ test('壊れたデータや新しい版のデータは断る', async () => {
   const reject = {
     '空': ' ', 'ただの文章': 'こんにちは', '別の JSON': '{"a":1}', '配列': '[]', 'null': 'null',
     '1文字違う': text.slice(0, i) + (text[i] === 'A' ? 'B' : 'A') + text.slice(i + 1), '新しい書き出し方': text.replace('AL1:', 'AL2:'), '圧縮なしで切れた': plain.slice(0, -100),
-    '途中で切れた': text.slice(0, text.length / 2), '末尾が欠けた': text.slice(0, -1),
+    '途中で切れた': text.slice(0, text.length / 2), '末尾が欠けた': text.slice(0, -4),
     '中身が書き換わった': wrap(w => { w.save.gold++; }), '検査値がない': wrap(w => { delete w.check; }), '中身がない': wrap(w => { delete w.save; }),
     '新しい包み': wrap(w => { w.format = 99; }), '新しい保存形式': edit(d => { d.v = 2; }), '新しい迷宮': edit(d => { d.mapVersion = 999; }), '新しいテーマ': edit(d => { d.themeVersion.A = 99; }),
     '仲間が配列でない': edit(d => { d.party = {}; }), '仲間の職業': edit(d => { d.party[0].cls = 'constructor'; }), '仲間の能力値': edit(d => { delete d.party[0].stats.str; }),
@@ -64,6 +64,8 @@ test('壊れたデータや新しい版のデータは断る', async () => {
     '地図の長さ': edit(d => { d.known[1] = '01'; }), '所持金': edit(d => { d.gold = null; }), '設定': edit(d => { d.settings.policy = 'x'; }),
     '名前にタグ': edit(d => { d.party[0].name = '<img src=x onerror=alert(1)>'; }), '記録にタグ': edit(d => { d.stats.trips = '<b>'; }), '経歴にタグ': edit(d => { d.party[0].bio[0].text = '<b>'; }),
   };
+  // 最後の1文字は、base64 の詰め物（=）のことがある。それだけが欠けても中身はそろっているので、断るか、同じ中身を返すかのどちらか
+  await importSave(text.slice(0, -1)).then(r => assert.equal(noLogs(r.raw), noLogs(last)), e => assert.ok(e instanceof SaveFileError));
   for (const [name, t] of Object.entries(reject)) await assert.rejects(importSave(t), SaveFileError, `断るはず：${name}`);
 });
 test('ブラウザに保存されている形や、古い版のセーブも読み込める', async () => {
