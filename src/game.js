@@ -128,6 +128,8 @@ function firstBeatenBoss(d) {
   return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || BOSS_IDS.find(k => MONSTERS[k].name === d.lastBossName) || null;
 }
 // 迷宮の主は、倒してもいずれよみがえる
+// 全滅したとき、1人の亡骸が見つからない確率（階の深さ1つあたり）
+const BODY_LOSS_PER_FLOOR = 0.005;
 const EMBERS = 'しかし、迷宮の奥では、まだ瘴気がくすぶっているようだ……。';
 
 export class Game {
@@ -1731,6 +1733,12 @@ export class Game {
     this.gold -= lost;
     this.log(`救助隊が亡骸を城下町へ運んだ。（謝礼として ${lost}G を支払った）`, 'sys');
     for (const c of this.party) if (c.status === 'asleep' || c.status === 'ok') c.status = 'dead';
+    // 深い階ほど、救助隊が亡骸を見つけられないことがある（装備ごと失う）
+    for (const c of this.party) if (R.chance(this.floor * BODY_LOSS_PER_FLOOR)) {
+      yield 2;
+      c.status = 'lost'; this.stats.deaths++;
+      this.log(`${c.name}の亡骸は、ついに見つからなかった…`, 'bad');
+    }
     this.location = 'town';
     yield 2;
   }
