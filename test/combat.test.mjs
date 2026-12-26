@@ -114,3 +114,9 @@ test('状態異常の成功率は5〜95%に収まり、術者が強いほど上�
   assert.equal(statusChance('nemuri', 99, 1), 0.95);
   assert.ok(statusChance('nemuri', 10, 5) > statusChance('nemuri', 5, 10));
 });
+
+test('レベル吸収は、迷宮の主も含めて1回に1レベルだけ', () => {
+  const drainers = Object.values(MONSTERS).filter(m => m.flags.drain);
+  assert.ok(drainers.some(m => m.id === 'undeadking'));
+  for (const m of drainers) assert.equal(m.flags.drain, 1, m.name);
+});

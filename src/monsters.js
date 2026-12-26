@@ -1,6 +1,7 @@
 // モンスター定義（オリジナル）
 // [id, 名前, Lv, HP, AC, 攻撃, 出現数, 出現階, 種別, 特殊能力]
 // 特殊能力: poison paralyze stone sleep drainN crit breath regen mageN priestN resistN noSleep flee call undead boss castN（呪文を唱える確率％。指定がなければ45）
+//   drainN（レベル吸収。何レベルも一度に失うのは理不尽なので、主も含めてどの魔物も1にそろえる）
 //   breathRateN（息を吐く確率％。指定がなければ30）
 //   physHalf（武器のダメージ半減：硬い体・不定形・霊体）spellHalf（攻撃呪文のダメージ半減：竜の鱗）
 //   noStone（石化の呪文が効かない：石や金属の体・石像・自分が石化させる魔物）
@@ -43,14 +44,14 @@ const RAW = [
   ['archmage',   'アーチメイジ',       8, '6d8',  4, '1d6',           '1d3', '6-8', 'caster', 'mage5 resist20 cast65'],
   ['golem',      'ストーンゴーレム',       8, '10d8', 1, '3d6',           '1d1', '6-8', 'golem', 'noSleep resist50 physHalf noStone slow'],
   ['youngdragon','レッサードラゴン',         9, '9d8',  0, '1d10,1d10,2d8', '1d2', '7-9', 'dragon', 'breath breathRate45 spellHalf resist10'],
-  ['vampire',    'ヴァンパイア',        10, '10d8', 0, '1d10',          '1d2', '7-9', 'undead', 'undead drain2 regen mage3 noSleep resist30 swift'],
+  ['vampire',    'ヴァンパイア',        10, '10d8', 0, '1d10',          '1d2', '7-9', 'undead', 'undead drain1 regen mage3 noSleep resist30 swift'],
   ['gargoyle',   'ガーゴイル',         8, '8d8',  0, '1d6,1d6,1d8',   '1d4', '7-9', 'demon', 'noSleep physHalf noStone resist40'],
   ['frostgiant', 'フロストジャイアント',      11, '16d8', 2, '3d8,3d8',       '1d2', '8-10', 'giant', 'breath slow'],
   ['lesserdemon','レッサーデーモン',      11, '11d8',-1, '2d6,2d6',       '1d3', '8-10', 'demon', 'mage5 resist40 call cast50'],
   ['necromancer','ネクロマンサー',      12, '9d8',  2, '1d8',           '1d2', '8-10', 'caster', 'mage6 priest4 resist30 cast75'],
   ['poisondragon','ヴェノムドラゴン',         12, '12d8',-1, '2d8,2d8,3d6',   '1d2', '8-10', 'dragon', 'breath breathRate45 poison spellHalf resist35'],
   ['elderdragon','エルダードラゴン',        15, '15d10',-3, '3d8,3d8,4d6',  '1d2', '10-10', 'dragon', 'breath breathRate50 resist45 spellHalf'],
-  ['lich',       'リッチ',      15, '12d10',-2, '1d10',         '1d1', '10-10', 'undead', 'undead drain2 paralyze mage7 resist50 noSleep cast65'],
+  ['lich',       'リッチ',      15, '12d10',-2, '1d10',         '1d1', '10-10', 'undead', 'undead drain1 paralyze mage7 resist50 noSleep cast65'],
   ['greaterdemon','グレーターデーモン',     16, '14d10',-4, '3d6,3d6',      '1d2', '10-10', 'demon', 'mage6 resist80 call noSleep cast55'],
   ['shadowmaster','忍びの頭領', 14, '12d8',-4, '2d8,2d8',       '1d3', '9-10', 'human', 'crit resist50 swift'],
   // ---- 追加の45種（ゲームごとに各階の約6割が選ばれる） ----
@@ -98,13 +99,13 @@ const RAW = [
   ['nightmaiden', 'サキュバス', 11, '9d8', -1, '1d8,1d8', '1d2', '8-10', 'demon', 'drain1 priest4 mage5 resist40 cast60'],
   ['titan', 'タイタン', 14, '26d8', 0, '6d10,6d10', '1d1', '9-10', 'giant', 'resist30 physHalf slow'],
   ['colossus', 'アイアンコロッサス', 13, '16d8', -2, '4d8', '1d1', '9-10', 'golem', 'noSleep resist50 breath physHalf noStone slow'],
-  ['deathknight', 'デスナイト', 13, '12d8', -3, '2d8,2d8', '1d2', '9-10', 'undead', 'undead drain2 noSleep mage5 resist30'],
+  ['deathknight', 'デスナイト', 13, '12d8', -3, '2d8,2d8', '1d2', '9-10', 'undead', 'undead drain1 noSleep mage5 resist30'],
   ['firedrake', 'ファイアドラゴン', 14, '15d8', -2, '2d8,2d8,3d6', '1d2', '9-10', 'dragon', 'breath breathRate45 resist45 spellHalf'],
   ['phantom',    'ファントム',    12, '10d8',-3, '2d8,2d8',       '1d3', '9-10', 'spirit', 'crit noSleep resist40 physHalf'],
   // 迷宮の主（ゲームごとに1体。src/combat.js の BOSSES）
   ['abysslord',  '魔神ザルガドーラ', 20, '45d10+80', -6, '4d8,4d8', '1d1', '0-0', 'demon', 'mage7 priest5 resist60 noSleep boss breath'],
   ['ancientdragon', '古の龍オルン', 20, '65d10+120', -9, '5d10,5d10,4d10', '1d1', '0-0', 'dragon', 'breath regen spellHalf resist40 noSleep boss'],
-  ['undeadking', '不死王ネフェス', 20, '65d10+120', -8, '4d8,4d8', '1d1', '0-0', 'undead', 'undead drain3 priest7 mage7 resist50 physHalf noSleep boss cast75'],
+  ['undeadking', '不死王ネフェス', 20, '65d10+120', -8, '4d8,4d8', '1d1', '0-0', 'undead', 'undead drain1 priest7 mage7 resist50 physHalf noSleep boss cast75'],
 ];
 
 // 直接攻撃の重さ：命中1回ごとにダメージを足す。1ターンに全部当たったときの合計が「(Lv−2) × MELEE_K × 体の重さ」（1回あたり MELEE_CAP まで）になるよう、攻撃の回数で割る。
