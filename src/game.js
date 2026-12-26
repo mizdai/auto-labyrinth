@@ -21,6 +21,8 @@ import {
 
 export const SAVE_KEY = 'autoLabyrinth.save.v1';
 // ログに添える強調表示（combat.js と同じ形）：cs の仲間を kind で光らせ、actor がいれば行動した者として印す
+// 1人だけを癒やす呪文か（回復・全回復・解毒や解縛）
+const HEAL_ONE = (sp) => (sp.effect === 'heal' && sp.target !== 'party') || sp.effect === 'fullheal' || sp.effect === 'cure';
 const FXP = (cs, kind, actor = null) => ({ a: actor ? { p: actor.id } : null, t: cs.filter(Boolean).map(c => [{ p: c.id }, kind]) });
 
 // 編成方針：系統ごとに何人ほしいか（戦士系 W・僧侶系 P・魔術師系 M・盗賊系 T。司教は僧侶系と魔術師系に0.5ずつ）。
@@ -1430,6 +1432,7 @@ export class Game {
       if (!plan) break;
       if (!did) { this.log('パーティは野営して傷を手当てした。'); did = true; }
       const [caster, sp, t] = plan;
+      if (HEAL_ONE(sp)) { k += (yield* this.castHeals(caster, sp, t, 10 - k, hurtBelow, enough)) - 1; continue; }
       yield* this.applyCampSpell(caster, sp, t);
       yield 1;
     }
@@ -1454,6 +1457,43 @@ export class Game {
     return did;
   }
 
+  // 1人を癒やす呪文の効果。結果の文を返す
+  healOne(sp, t) {
+    if (sp.effect === 'heal') { const h = R.roll(sp.dice); t.hp = Math.min(t.maxhp, t.hp + h); return `${t.name}のHPが${h}回復。`; }
+    if (sp.effect === 'fullheal') t.hp = t.maxhp;
+    t.poison = false;
+    if (t.status === 'paralyzed') t.status = 'ok';
+    return sp.effect === 'fullheal' ? `${t.name}は完全に回復した。` : `${t.name}の体が楽になった。`;
+  }
+
+  // 野営で、同じ仲間が同じ癒やしの呪文を続けて唱えるときは「〇〇は<△△>を5回唱えた。」にまとめ、結果を1行ずつ出す。
+  // だれに唱えるかは1回ごとに、その前の回復を見て決める。そこで、続く回数を先に試してから元に戻し、結果の行と一緒に反映していく
+  // 唱えた回数を返す（max：この野営であと何回まで唱えてよいか）
+  *castHeals(caster, sp, t, max, hurtBelow, enough) {
+    const state = (c) => ({ hp: c.hp, poison: c.poison, status: c.status });
+    const before = this.party.map(c => [c, state(c)]), slots = caster.mp[sp.school], mp = slots[sp.lv - 1];
+    const casts = [];
+    while (t) {
+      slots[sp.lv - 1]--;
+      const msg = this.healOne(sp, t);
+      casts.push({ t, msg, after: state(t) });
+      if (casts.length >= max || (enough && enough())) break;
+      const next = campPlan(this, hurtBelow);
+      t = next && next[0] === caster && next[1] === sp ? next[2] : null;
+    }
+    for (const [c, s] of before) Object.assign(c, s);
+    slots[sp.lv - 1] = mp;
+    this.log(`${caster.name}は<${sp.name}>を${casts.length > 1 ? `${casts.length}回` : ''}唱えた。`, 'spell', FXP([], '', caster));
+    yield 1;
+    for (const { t: c, msg, after } of casts) {
+      slots[sp.lv - 1]--;
+      Object.assign(c, after);
+      this.log(msg, '', FXP([c], 'heal'));
+      yield 1;
+    }
+    return casts.length;
+  }
+
   // 唱えた行を出して一度区切り、そのあとで効果を反映して結果の行を出す（区切らないと、唱えた行と同時にHPが増えて見える）
   *applyCampSpell(caster, sp, t, quiet = false) {
     if (!quiet) { this.log(`${caster.name}は<${sp.name}>を唱えた。`, 'spell', FXP([], '', caster)); yield 1; }
@@ -1471,9 +1511,8 @@ export class Game {
       this.dungeonWard = Math.min(0.5, 0.3 + caster.level * 0.01);
       msg += `パーティは加護に包まれた（呪文・ブレスを${Math.round(this.dungeonWard * 100)}%軽減）。`;
     }
-    if (sp.effect === 'heal') { const h = R.roll(sp.dice); if (sp.target === 'party') { for (const p of this.party) if (isAlive(p)) p.hp = Math.min(p.maxhp, p.hp + R.roll(sp.dice)); msg += 'パーティの傷が癒えた。'; } else { t.hp = Math.min(t.maxhp, t.hp + h); msg += `${t.name}のHPが${h}回復。`; } }
-    else if (sp.effect === 'fullheal') { t.hp = t.maxhp; t.poison = false; if (t.status === 'paralyzed') t.status = 'ok'; msg += `${t.name}は完全に回復した。`; }
-    else if (sp.effect === 'cure') { t.poison = false; if (t.status === 'paralyzed') t.status = 'ok'; msg += `${t.name}の体が楽になった。`; }
+    if (sp.effect === 'heal' && sp.target === 'party') { for (const p of this.party) if (isAlive(p)) p.hp = Math.min(p.maxhp, p.hp + R.roll(sp.dice)); msg += 'パーティの傷が癒えた。'; }
+    else if (HEAL_ONE(sp)) msg += this.healOne(sp, t);
     let ageLine = '';
     if (sp.effect === 'revive') {
       const p = sp.full ? 0.9 : Math.min(0.9, 0.4 + t.stats.vit * 0.025 + caster.level * 0.01);

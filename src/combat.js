@@ -485,7 +485,7 @@ function* castSpell(game, B, c, sp, target) {
         game.log('パーティの傷が癒えた。', '', FX(null, party.filter(isAlive).map(x => [P(x), 'heal'])));
       } else {
         const t = target && isAlive(target) ? target : null;
-        if (t) { const h = R.roll(sp.dice); t.hp = Math.min(t.maxhp, t.hp + h); game.log(`${t.name}のHPが${h}回復した。`, '', FX(null, [[P(t), 'heal']])); }
+        if (t) { const h = R.roll(sp.dice); t.hp = Math.min(t.maxhp, t.hp + h); game.log(`${t.name}のHPが${h}回復。`, '', FX(null, [[P(t), 'heal']])); }
       }
       yield 1; return;
     }

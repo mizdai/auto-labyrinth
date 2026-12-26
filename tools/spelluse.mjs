@@ -11,8 +11,8 @@ for (let seed = s0; seed < s0 + n; seed++) {
   const g = Game.newGame({}, seed * 31 + 7);
   const names = () => new Set([...g.party, ...g.reserve].map(c => c.name));
   g.onLog = (t) => {
-    const m = /^(.+?)は(.+?)を唱えた/.exec(t);
-    if (m && names().has(m[1]) && m[2] in count) count[m[2]]++;
+    const m = /^(.+?)は<(.+?)>を(?:(\d+)回)?唱えた/.exec(t);
+    if (m && names().has(m[1]) && m[2] in count) count[m[2]] += +(m[3] || 1);
   };
   const it = g.run();
   for (let t = 0; t < maxTicks && !g.cleared; t++) it.next();
