@@ -9,7 +9,7 @@ import { CLASSES, RACES, ALIGN_NAMES, STAT_NAMES, STATS, STATUS_NAMES } from './
 import { ITEMS, SLOTS, SLOT_NAMES, itemName, BAG_MAX, rareNames } from './items.js';
 import { charAC, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './character.js';
 import { diceStr } from './rng.js';
-import { exportSave, exportFileName, importSave, SaveFileError, MAX_SIZE } from './savefile.js';
+import { exportSave, importSave, SaveFileError } from './savefile.js';
 
 const $ = (s) => document.querySelector(s);
 // 文字が変わったときだけ書き換える。要素がなくても止まらない（公開直後に古い index.html が残っていても描画を続ける）
@@ -413,49 +413,25 @@ function readBackup() {
 }
 function openSave(message = '') {
   const backup = readBackup();
-  let file = null;
-  const canShare = () => {
-    try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['{}'], 'a.txt', { type: 'text/plain' })] })); } catch (e) { return false; }
-  };
   openModal(`<div class="sheetScroll"><h2>セーブデータ</h2>
   <div id="vMsg" class="saveMsg" role="status"></div>
   <h3>書き出す</h3>
-  <div class="note">今の冒険を書き出します。戦闘中や宝箱を開けている途中なら、その直前の状態になります。</div>
-  <div class="btnRow"><button id="vFile">ファイルに保存</button>${canShare() ? '<button id="vShare">共有</button>' : ''}<button id="vCopy">文字でコピー</button></div>
+  <div class="note">今の冒険を文字にしてコピーします。戦闘中や宝箱を開けている途中なら、その直前の状態になります。</div>
+  <button id="vCopy">コピーする</button>
   <h3>読み込む</h3>
-  <div class="note">内容を確かめてから切り替えます。選んだだけでは、今の冒険は変わりません。</div>
-  <button id="vPick">ファイルを選ぶ</button>
-  <input id="vInput" type="file" accept=".txt,.json,text/plain,application/json" hidden>
-  <textarea id="vText" rows="3" placeholder="または、コピーした文字をここに貼り付け" aria-label="書き出した文字" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-  <button id="vPaste">貼り付けた文字を読み込む</button>
+  <textarea id="vText" rows="3" placeholder="コピーした文字をここに貼り付け" aria-label="書き出した文字" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+  <button id="vPaste">読み込む</button>
+  <div class="note">内容を確かめてから切り替えます。</div>
   ${backup ? `<h3>元に戻す</h3><div class="note">最後に読み込んだときの、切り替える前の冒険が残っています。</div>
   <button id="vUndo">切り替える前の冒険に戻す</button>` : ''}</div>
   <div class="navRow"><button id="vBack">設定に戻る</button><button id="vClose">閉じる</button></div>`, 'sheet settings');
   const say = (text, bad = false) => { const el = $('#vMsg'); if (!el) return; el.textContent = text; el.classList.toggle('bad', bad); el.scrollIntoView({ block: 'nearest' }); };
   if (message) say(message, true);
-  const make = () => {
-    const raw = currentSave();
-    if (!raw) { say('戦闘中のため書き出せません。戦闘が終わってから、もう一度試してください。', true); return null; }
-    return exportSave(raw);
-  };
-  $('#vFile').onclick = () => {
-    const text = make(); if (!text) return;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    a.download = exportFileName();
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    say(`「${a.download}」を書き出しました。`);
-  };
-  if ($('#vShare')) $('#vShare').onclick = async () => {
-    const text = make(); if (!text) return;
-    try { await navigator.share({ files: [new File([text], exportFileName(), { type: 'text/plain' })] }); }
-    catch (e) { if (e.name !== 'AbortError') say('共有できませんでした。「ファイルに保存」か「文字でコピー」を使ってください。', true); }
-  };
   $('#vCopy').onclick = async () => {
-    const text = make(); if (!text) return;
-    if (await copyText(text)) say('コピーしました。別の端末のこの画面で貼り付けてください。');
-    else say('コピーできませんでした。「ファイルに保存」を使ってください。', true);
+    const raw = currentSave();
+    if (!raw) say('戦闘中のため書き出せません。戦闘が終わってから、もう一度試してください。', true);
+    else if (await copyText(exportSave(raw))) say('コピーしました。別の端末のこの画面で貼り付けてください。');
+    else say('コピーできませんでした。', true);
   };
   // 検査に通れば確認の画面へ。だめなら理由を出すだけ
   const load = (text) => {
@@ -464,18 +440,6 @@ function openSave(message = '') {
       if (!(e instanceof SaveFileError)) console.error(e);
       say(`${e instanceof SaveFileError ? e.message : '読み込めませんでした。'}今の冒険はそのままです。`, true);
     }
-  };
-  $('#vPick').onclick = () => $('#vInput').click();
-  $('#vInput').onchange = async (e) => {
-    file = e.target.files[0]; e.target.value = '';   // 同じファイルをもう一度選べるように
-    if (!file) return;
-    const input = $('#vInput'), picked = file;
-    let text = null;
-    if (picked.size > MAX_SIZE * 3) { say('大きすぎます。セーブデータではないようです。今の冒険はそのままです。', true); return; }
-    try { text = await picked.text(); } catch (err) { console.error(err); }
-    if (file !== picked || $('#vInput') !== input || $('#modal').classList.contains('hidden')) return;   // 読んでいるあいだに画面を離れた
-    if (text === null) say('ファイルを開けませんでした。今の冒険はそのままです。', true);
-    else load(text);
   };
   $('#vPaste').onclick = () => load($('#vText').value);
   if (backup) $('#vUndo').onclick = () => openSaveConfirm(backup);

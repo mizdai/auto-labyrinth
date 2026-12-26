@@ -1,4 +1,4 @@
-// セーブデータの書き出しと読み込み（ファイル・文字列）。画面は main.js、ここは中身の検査と変換だけ
+// セーブデータの書き出しと読み込み（コピーと貼り付けで受け渡す文字列）。画面は main.js、ここは中身の検査と変換だけ
 //
 // 書き出す形：{ app, format, exportedAt, check, save }。save は Game.serialize() の中身そのまま、check はその検査値（途中で欠けた・書き換わったのを見つける）。
 // 包みのない、ブラウザに保存されている形（Game.serialize() の文字列）も読み込める。
@@ -14,7 +14,7 @@ import { W, H, MAX_FLOOR, MAP_VERSION, THEME_VERSION } from './dungeon.js';
 export const APP_ID = 'auto-labyrinth';
 export const FORMAT = 1;        // 包みの形を変えたら上げる
 const SAVE_VERSION = 1;         // Game.serialize() の v
-export const MAX_SIZE = 5_000_000;   // ふつうのセーブは3〜5万字
+const MAX_SIZE = 5_000_000;   // ふつうは4千〜3万5千字
 
 // 読み込めない理由（message はそのまま画面に出す）
 export class SaveFileError extends Error {}
@@ -32,11 +32,6 @@ export function exportSave(raw, now = new Date()) {
   const save = JSON.parse(raw);
   return JSON.stringify({ app: APP_ID, format: FORMAT, exportedAt: now.toISOString(), check: checksum(JSON.stringify(save)), save });
 }
-export function exportFileName(now = new Date()) {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${APP_ID}-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.txt`;
-}
-
 // 書き出した文字列を検査する。戻り値：{ raw（そのまま保存できる文字列）, data, exportedAt, mapChanged }。だめなら SaveFileError
 export function importSave(text) {
   const src = String(text).replace(/^\uFEFF/, '').trim();

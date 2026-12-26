@@ -9,7 +9,8 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SAVE_KEY } from '../src/game.js';
+import { Game, SAVE_KEY } from '../src/game.js';
+import { exportSave } from '../src/savefile.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
@@ -113,6 +114,34 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
     await page.until(`${logText}.includes('（前回の続きから再開）')`, '保存から再開しない');
     const names = await page.evaluate("[...document.querySelectorAll('#party tbody tr[data-i] td:first-child')].map(e => e.textContent.replace('✦', ''))");
     assert.deepEqual(names.sort(), d.party.map(c => c.name).sort());
+    assert.deepEqual(page.errors, []);
+  });
+
+  await t.test('セーブをコピーし、貼り付けて切り替え、元に戻せる', async () => {
+    const seed = (key = SAVE_KEY) => page.evaluate(`JSON.parse(localStorage.getItem('${key}') || '{}').seed`);
+    const click = (s) => page.evaluate(`document.querySelector('${s}').click()`);
+    const open = async () => { await click('#btnSettings'); await click('#sSave'); };
+    const paste = async (text) => { await page.evaluate(`document.querySelector('#vText').value = ${JSON.stringify(text)}`); await click('#vPaste'); };
+    const swap = async () => {
+      await page.evaluate('window.before = true'); await click('#vYes');
+      await page.until(`!window.before && ${logText}.includes('（前回の続きから再開）')`, '切り替えて再開しない');
+    };
+    const now = await seed();
+    await open();
+    await page.evaluate("Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } }, configurable: true })");
+    await click('#vCopy');
+    await page.until('window.copied', 'コピーされない');
+    assert.equal(JSON.parse(await page.evaluate('window.copied')).save.seed, now);
+
+    const text = exportSave(Game.newGame({}, 12345).serialize());
+    await paste(text.slice(0, -100));
+    assert.match(await page.evaluate("document.querySelector('#vMsg').textContent"), /壊れています.*今の冒険はそのままです/);
+    await paste(text);
+    assert.equal(await seed(), now, '確かめる前に切り替わった');
+    await swap();
+    assert.deepEqual([await seed(), await seed(`${SAVE_KEY}.backup`)], [12345, now]);
+    await open(); await click('#vUndo'); await swap();
+    assert.deepEqual([await seed(), await seed(`${SAVE_KEY}.backup`)], [now, 12345]);
     assert.deepEqual(page.errors, []);
   });
 

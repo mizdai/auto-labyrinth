@@ -28,8 +28,8 @@
 
 ### セーブデータの書き出し・読み込み
 
-- 書き出し：ファイルに保存（`.txt`）・共有（対応した端末だけ）・文字でコピー。戦闘中と宝箱の途中は、直前の保存を書き出す
-- 読み込み：ファイルを選ぶか、コピーした文字を貼り付ける。中身を検査し、今の冒険と並べて確かめてから切り替える。壊れたデータや、新しい版で作られたデータは受け付けず、今の冒険はそのまま残る
+- 書き出し：今の冒険を文字にしてコピーする（始めた直後で約4千字、制覇後で3万字ほど）。戦闘中と宝箱の途中は、直前の保存を書き出す
+- 読み込み：コピーした文字を貼り付ける。中身を検査し、今の冒険と並べて確かめてから切り替える。壊れたデータや、新しい版で作られたデータは受け付けず、今の冒険はそのまま残る
 - 切り替える前の冒険は1つだけブラウザに残り（`autoLabyrinth.save.v1.backup`）、同じ画面から戻せる
 - 起動時に保存が読めなかったときは、新しい冒険で上書きする前に `autoLabyrinth.save.v1.broken` へ残す
 - 形式と検査は `src/savefile.js`。`Game.serialize()` に項目を足したら、必要に応じて検査も足す
@@ -123,8 +123,9 @@ npm test   # 約30秒。Node.js 22 以上。追加の部品は不要（画面の
 - `test/playthrough.test.mjs` 通しプレイ（4つのシードで制覇まで。1つは保存と再開をくり返しながら）
 - `test/combat.test.mjs` 戦闘（全部の魔物・各階の遭遇・迷宮の主）
 - `test/save.test.mjs` 保存と再開（`test/fixtures/` の実際の保存を読み込めることを含む）
+- `test/savefile.test.mjs` セーブの書き出しと読み込み（別プロセスで同じ続きになるか、壊れたデータを断るか）
 - `test/dungeon.test.mjs` 迷宮の点検（`tools/` の trapcheck・teleportcheck・lairtrap）と `data/names.json`
-- `test/browser.test.mjs` 画面（始まり・各窓・再開・名前メンテ画面）
+- `test/browser.test.mjs` 画面（始まり・各窓・再開・セーブのコピーと貼り付け・名前メンテ画面）
 
 プルリクエストを出したときと `main` に入ったときに GitHub Actions（`.github/workflows/pages.yml`）で動く。`main` では、テストに通ったときだけ GitHub Pages へ公開する（Settings → Pages → Source が「GitHub Actions」であること）。難しさの良し悪しは見ないので、下のバランス検証で確かめる。
 
@@ -145,5 +146,4 @@ node tools/spelluse.mjs <開始seed> <seed数> <最大手数>  # 仲間が唱え
 node tools/aoedeaths.mjs <開始seed> <seed数> <最大手数>  # ブレス・魔物の呪文で倒れた仲間の数（戦闘100回あたり）
 node tools/classchange.mjs <開始seed> <seed数> <最大手数> [パーティ構成]  # 転職の時期と、最後のパーティの職業
 node tools/alignment.mjs <開始seed> <seed数> <最大手数> [パーティ構成]  # 友好的な魔物への対応、性格の変化、新人の性格
-node tools/savecheck.mjs [開始seed] [seed数] [手数]  # 書き出したセーブが別プロセスで同じ続きになるか、壊れたデータを断るか
 ```
