@@ -7,7 +7,7 @@ import {
   isAlive, canAct, charAC, hitBonus, numAttacks, weaponDice, strBonus, initBonus,
   statusResist, drainLevel, maxSlots, shiftAlignment,
 } from './character.js';
-import { chooseActions, friendlyChoice } from './ai.js';
+import { chooseActions, friendlyChoice, affects } from './ai.js';
 import { MAX_FLOOR } from './dungeon.js';
 // ログに添える「誰が行動し、誰が影響を受けたか」（画面で行を光らせるのに使う）。
 // a：行動した者、t：[[影響を受けた者, 種類]]。者は仲間 {p: id} か魔物のグループ {g}。種類は dmg・heal・st（状態異常）・buff
@@ -268,13 +268,13 @@ function* partyAction(game, B, c, act) {
     case 'spell': yield* castSpell(game, B, c, SPELL_BY_ID[act.spell], act.target); return;
     case 'parry': return; // 防御は表示を省略
     case 'item': {
-      const e = game.bag[act.bagIndex];
-      if (!e) return;
-      const it = ITEMS[e.id];
-      const t = act.target;
+      const it = ITEMS[act.item];
+      const at = game.bag.findIndex(e => e.identified && e.id === act.item);   // 位置は、同じターンにほかの仲間が薬を使うとずれるので、品で探し直す
+      const t = at >= 0 && aimAlly(party, it.use, act.target, ['poison']);
+      if (!t) { game.log(`${c.name}は身構えている。`); yield 1; return; }
       if (it.use === 'heal') { const h = R.roll(it.dice); t.hp = Math.min(t.maxhp, t.hp + h); game.log(`${c.name}は${it.name}を使った。${t.name}のHPが${h}回復。`, '', FX(P(c), [[P(t), 'heal']])); }
       else if (it.use === 'cure') { t.poison = false; game.log(`${c.name}は${it.name}を使った。${t.name}の毒が消えた。`, '', FX(P(c), [[P(t), 'heal']])); }
-      game.bag.splice(act.bagIndex, 1);
+      game.bag.splice(at, 1);
       yield 1; return;
     }
     case 'run': {
@@ -297,12 +297,34 @@ export function critChance(c, w) {
 // ダメージの行の最後に付ける印：耐性でダメージが半分になったら*軽減*、特攻の武器で2倍になったら*倍打*
 const TAG_HALF = '*軽減*', TAG_DOUBLE = '*倍打*';
 
+// 選んだ相手が、唱える前に倒れていたら、代わりの相手を選ぶ（いなければ null）。1人・1グループを狙わない呪文は true
+function aimSpell(B, party, sp, target) {
+  if (sp.target === 'enemy' || sp.target === 'group') {
+    if (B.groups.includes(target) && liveUnits(target).length) return target;
+    const works = (g) => sp.effect === 'dispel' ? !!g.mon.flags.undead && !g.mon.flags.boss : sp.effect === 'debuff' || affects(sp, g);
+    return liveGroups(B).find(works) || null;
+  }
+  if (sp.target === 'ally') return aimAlly(party, sp.effect, target, sp.cures);
+  return true;
+}
+// 味方1人への呪文・薬の相手。癒やすなら次に傷の深い仲間（HP75%未満）、治すなら同じ異常の仲間、守るなら前列の仲間に替える
+function aimAlly(party, effect, target, cures = ['poison', 'paralyzed']) {
+  const sick = (t) => (cures.includes('poison') && t.poison) || (cures.includes('paralyzed') && t.status === 'paralyzed');
+  if (target && isAlive(target) && (effect !== 'cure' || sick(target))) return target;
+  const alive = party.filter(isAlive);
+  if (effect === 'cure') return alive.find(sick) || null;
+  if (effect === 'ac') return front(party).find(isAlive) || null;
+  return alive.filter(t => t.hp < t.maxhp * 0.75).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0] || null;
+}
+
 function* castSpell(game, B, c, sp, target) {
   if (c._silenced) { game.log(`${c.name}は呪文を唱えられない！`, '', FX(P(c))); yield 1; return; }
+  const party = game.party;
+  target = aimSpell(B, party, sp, target);
+  if (!target) { game.log(`${c.name}は身構えている。`); yield 1; return; }   // 相手がいなくなり、代わりもいない：唱えずに回数を残す
   c.mp[sp.school][sp.lv - 1]--;
   game.log(`${c.name}は<${sp.name}>を唱えた。`, 'spell', FX(P(c)));
   yield 1;
-  const party = game.party;
   switch (sp.effect) {
     case 'damage': {
       let targets = [];

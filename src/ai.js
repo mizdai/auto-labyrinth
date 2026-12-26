@@ -73,7 +73,7 @@ export function bestHeal(c, need) {
 }
 
 // 無効率の判定を受ける呪文（攻撃・即死・石化・行動阻害）で、その敵に効く見込みがあるか
-function affects(s, g) {
+export function affects(s, g) {
   if (!s.combat) return false;
   const f = g.mon.flags;
   switch (s.effect) {
@@ -269,7 +269,7 @@ function chooseActionsInner(game, B) {
       // 後列：回復役がおらず瀕死の味方がいれば傷薬
       const dying = party.find(t => isAlive(t) && t.hp < t.maxhp * 0.3);
       const pi = game.bag.findIndex(e => e.identified && ITEMS[e.id].use === 'heal');
-      if (dying && pi >= 0 && !healTargets.has(dying)) { acts.set(c, { type: 'item', bagIndex: pi, target: dying }); healTargets.add(dying); return; }
+      if (dying && pi >= 0 && !healTargets.has(dying)) { acts.set(c, { type: 'item', item: game.bag[pi].id, target: dying }); healTargets.add(dying); return; }
       acts.set(c, { type: 'parry' });
     }
   });
