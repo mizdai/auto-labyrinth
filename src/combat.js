@@ -99,6 +99,7 @@ export function* battle(game, groups, opts = {}) {
   const party = game.party;
   const B = { groups, round: 0, partyAC: game.dungeonAC || 0, baseAC: game.dungeonAC || 0, result: null, exp: 0, gold: 0, boss: !!opts.boss, lair: !!opts.lair, noRun: !!opts.noRun || !!opts.boss, ward: game.dungeonWard || 0 };
   game.battle = B;
+  B.aliveAtStart = party.filter(isAlive).map(c => c.id);   // 戦闘が始まったときに生きていた仲間（この戦闘で倒れたかを見分ける）
   B.order = game.party.map(c => c.id);   // 戦闘開始時の隊列（倒れた仲間が回復したら、この位置に戻す）
   for (const c of party) { c._silenced = false; c._acBuff = 0; }
   game.log(groups.map(groupLabel).join('\n') + (B.boss ? ' と対峙した！' : ' と遭遇した！'), 'enc');   // グループごとに改行し、1つの行としてまとめて出す
