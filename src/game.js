@@ -110,8 +110,6 @@ const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}とし�
 
 export const RESERVE_MAX = 6;   // 控えの冒険者の上限（町に戻ったとき、超えた分は有用さの低い者から引退・埋葬）
 
-// 探索中に玄室から逃げたあと、手当てをして再挑戦する回数（これを超えて逃げたら町へ帰る）
-const LAIR_REMATCH = 1;
 // 帰り道で、逃げた玄室に入り直してからも、逃げてよい回数
 const LAIR_RETRY = 2;
 // 逃げた玄室に入り直すのに要る、HPの合計の割合と、呪文の残り（回復・攻撃それぞれの割合）
@@ -1007,7 +1005,7 @@ export class Game {
       const fromOutside = lairHere !== null && lairHere !== this.lairIdAt(F, px, py);
       const enteredLair = lairHere !== null && (fromOutside || !this.lairsFled.includes(lairHere)) ? lairHere : null;
       let res = null;
-      let rematch = null;   // 探索中に玄室から逃げたとき、まだ再挑戦してよいか（逃げていなければ null）
+      let fledExploring = false;   // 探索中に玄室から逃げたか
       if (cell.type === 'pit' && this.dungeonFloat) {
         this.log('落とし穴の上を、ふわりと浮いて通り過ぎた。');
         yield 1;
@@ -1039,10 +1037,14 @@ export class Game {
         res = yield* battle(this, makeEncounter(this.floor, { lair: true, seed: this.seed }), { lair: true, noRun: forced });
         if (res.result === 'win' || res.result === 'peace') this.lairsCleared.push(enteredLair);
         if (res.result === 'fled') {
-          this.lairsFled.push(enteredLair);   // 逃げた回数だけ同じ玄室を並べて記録する
-          if (this.mode !== 'return') rematch = fledN < LAIR_REMATCH;
-          else if (!fledN) this.log('この玄室は避けて進もう。', 'sys');
-          else if (must) this.log(fledN < LAIR_RETRY ? '態勢を立て直して、もう一度挑もう。' : '次に踏み込むときは、もう退けない。', 'sys');
+          // 帰り道では、逃げた回数だけ同じ玄室を並べて記録する。探索中は何度逃げても1回と数え、帰り道で逃げられる回数を減らさない
+          fledExploring = this.mode !== 'return';
+          if (!fledExploring || !fledN) this.lairsFled.push(enteredLair);
+          // 探索中にどうするかは、1歩下がって手当てをしてから決める（下を参照）
+          if (!fledExploring) {
+            if (!fledN) this.log('この玄室は避けて進もう。', 'sys');
+            else if (must) this.log(fledN < LAIR_RETRY ? '態勢を立て直して、もう一度挑もう。' : '次に踏み込むときは、もう退けない。', 'sys');
+          }
         }
       } else if (cell.type === 'boss' && !this.bossBeaten) {
         const bossId = this.currentBoss();
@@ -1063,11 +1065,11 @@ export class Game {
         }
         // 逃げたら1歩前のマスに戻る（向きはそのまま）。前の野営から間がなくても、すぐに手当てが要るかを判断する
         if (res.result === 'fled') { this.x = px; this.y = py; sinceCamp = Math.max(sinceCamp, 3); yield 1; }
-        // 探索中に玄室から逃げたら、まず手当てをする。態勢が整えば再挑戦し、整わないか、再挑戦でも逃げたら町へ帰る
-        if (rematch !== null) {
+        // 探索中に玄室から逃げたら、まず手当てをする。態勢が整う限り何度でも再挑戦し、整わなければ町へ帰る
+        if (fledExploring) {
           yield* this.camp(1.0);
           sinceCamp = 0;
-          const why = this.lairUnready() || (rematch ? null : '玄室の魔物が手ごわい');
+          const why = this.lairUnready();
           if (why) {
             this.mode = 'return'; this.returnWhy = why;
             this.log(`${why}。いったん町へ戻ろう。`, 'sys');
