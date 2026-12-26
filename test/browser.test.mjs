@@ -62,7 +62,14 @@ async function launch(profile) {
     for (const end = Date.now() + 20_000; Date.now() < end; await sleep(100)) if (await evaluate(expression).catch(() => false)) return;
     assert.fail(`${what}（20秒待った）\nエラー：${errors.join('\n') || 'なし'}\nログ：${await evaluate("document.querySelector('#log')?.textContent.slice(-300)").catch(() => '')}`);
   };
-  const close = async () => { const gone = new Promise(r => proc.once('exit', r)); ws.close(); proc.kill(); await gone; };
+  // 強制終了だと、残った子プロセスが一時フォルダに書き続けることがあるので、Chrome 自身に終わらせる
+  const close = async () => {
+    const gone = new Promise(r => proc.once('exit', r));
+    ws.send(JSON.stringify({ id: ++id, method: 'Browser.close' }));
+    waiting.set(id, { resolve() {}, reject() {} });
+    const timer = setTimeout(() => proc.kill('SIGKILL'), 10_000);
+    await gone; clearTimeout(timer);
+  };
   return { send, evaluate, until, errors, close };
 }
 
@@ -72,7 +79,11 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
   const server = await serve();
   const base = `http://127.0.0.1:${server.address().port}`;
   const page = await launch(profile);
-  t.after(async () => { await page.close(); server.close(); rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); });
+  t.after(async () => {
+    await page.close(); server.close();
+    // 一時フォルダが消しきれなくても、ゲームの良し悪しとは関係ないので失敗にしない
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch (e) { t.diagnostic(`一時フォルダが残った：${e.message}`); }
+  });
   const logText = "document.querySelector('#log').textContent";
 
   await t.test('新しい冒険が始まり、自動で迷宮へ進む', async () => {
