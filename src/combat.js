@@ -257,8 +257,8 @@ function* partyAction(game, B, c, act) {
       else {
         game.log(atk, '', FX(P(c)));
         yield 1;
-        if (killed) game.log('急所を突いて、一撃で仕留めた！', 'good', FX(P(c), [[G(g), 'dmg']]));
-        else game.log(`${hits}回ヒット、${dmg}のダメージを${hp <= 0 ? '与えて、倒した。' : '与えた。'}`, dmgCls(slay, g.mon.flags.physHalf), FX(P(c), [[G(g), 'dmg']]));
+        if (killed) game.log('急所を突いて、仕留めた！', 'good', FX(P(c), [[G(g), 'dmg']]));
+        else game.log(`${hits}回ヒット、${dmg}のダメージ。${hp <= 0 ? '倒した！' : ''}${slay ? TAG_DOUBLE : ''}${g.mon.flags.physHalf ? TAG_HALF : ''}`, '', FX(P(c), [[G(g), 'dmg']]));
       }
       tgt.hp = hp;
       if (tgt.hp <= 0) onKill(B, g, tgt, c);
@@ -294,13 +294,13 @@ export function critChance(c, w) {
   return Math.max(wc, w ? Math.min(0.10, c.level * 0.005) : Math.min(0.40, c.level * 0.02));
 }
 
-// ダメージの数字の色：特攻の武器で2倍なら金色（dbl）、耐性で半分なら灰色（half）。両方かかれば元の量なので、ふつうの緑
-const dmgCls = (dbl, half) => (!dbl === !half ? '' : dbl ? 'dbl' : 'half');
+// ダメージの行の最後に付ける印：耐性でダメージが半分になったら*軽減*、特攻の武器で2倍になったら*倍打*
+const TAG_HALF = '*軽減*', TAG_DOUBLE = '*倍打*';
 
 function* castSpell(game, B, c, sp, target) {
   if (c._silenced) { game.log(`${c.name}は呪文を唱えられない！`, '', FX(P(c))); yield 1; return; }
   c.mp[sp.school][sp.lv - 1]--;
-  game.log(`${c.name}は<${sp.name}>を唱えた！`, 'spell', FX(P(c)));
+  game.log(`${c.name}は<${sp.name}>を唱えた。`, 'spell', FX(P(c)));
   yield 1;
   const party = game.party;
   switch (sp.effect) {
@@ -312,7 +312,7 @@ function* castSpell(game, B, c, sp, target) {
       if (sp.only === 'undead' && targets.length && !targets[0][0].mon.flags.undead) {
         game.log(`${targets[0][0].mon.name}には効かない。`); yield 1; return;
       }
-      // グループごとに「〇〇3体に6〜35のダメージ。2体を倒した。」の1行にまとめる
+      // グループごとに「〇〇3体に6〜35のダメージ。2体を倒した！」の1行にまとめる
       const byGroup = new Map();
       for (const [g, u] of targets) {
         const r = byGroup.get(g) || { ds: [], kills: 0, resisted: 0, n: 0 };
@@ -327,9 +327,10 @@ function* castSpell(game, B, c, sp, target) {
         const name = g.mon.name;
         if (!r.ds.length) { game.log(`${name}には呪文が効かなかった。`); continue; }
         let msg = `${name}${r.n > 1 ? r.n + '体' : ''}に${rangeStr(r.ds)}のダメージ。`;
-        if (r.kills) msg += r.n > 1 ? `${r.kills}体を倒した。` : '倒した。';
+        if (r.kills) msg += r.n > 1 ? `${r.kills}体を倒した！` : '倒した！';
         if (r.resisted) msg += `${r.resisted}体には効かなかった。`;
-        game.log(msg, dmgCls(false, g.mon.flags.spellHalf), FX(null, [[G(g), 'dmg']]));
+        if (g.mon.flags.spellHalf) msg += TAG_HALF;
+        game.log(msg, '', FX(null, [[G(g), 'dmg']]));
       }
       yield 1; return;
     }
@@ -582,7 +583,7 @@ function* monsterAction(game, B, g, u) {
     for (let l = Math.max(1, plv - 2); l <= plv; l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);
     let sp = R.pick(pool);
     if (sp.heal && !g.units.some(x => x.hp > 0 && x.hp < x.max * 0.6)) sp = pool.find(s => !s.heal) || sp;
-    game.log(`${m.name}は<${SPELL_BY_ID[sp.id].name}>を唱えた！`, 'bad', FX(G(g)));
+    game.log(`${m.name}は<${SPELL_BY_ID[sp.id].name}>を唱えた。`, 'bad', FX(G(g)));
     yield 1;
     const alive = party.filter(isAlive);
     if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, wardCut(B, R.roll(sp.single))); }
@@ -619,7 +620,7 @@ function* monsterAction(game, B, g, u) {
   }
   game.log(atk, '', FX(G(g)));
   yield 1;
-  game.log(`${hits}回ヒット、${dmg}のダメージを受けた。`, 'hurt', FX(G(g), [[P(t), 'dmg']]));
+  game.log(`${hits}回ヒット、${dmg}のダメージ。`, 'hurt', FX(G(g), [[P(t), 'dmg']]));
   damageChar(game, t, dmg, true);
   if (isAlive(t)) {
     // 特殊攻撃：打撃が当たったら、種類ごとの発生率で判定し、さらに抵抗に失敗したらかかる

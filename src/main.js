@@ -246,10 +246,9 @@ function statLine(div, text) {
   div.append(text.slice(last));
 }
 // 最上位品の名前を金色にする（ログの文中・持ち物・装備欄）
-// 以前のログに付いていたダメージの印にも色を付ける（保存したログに残っている分。いまは数字の色で示す）
+// ダメージの印（*軽減* *倍打*）もここで色を付ける。【】は以前の印（保存したログに残っている分）
 const TAG_CLASS = { '*軽減*': 'tagHalf', '*倍打*': 'tagDouble', '【軽減】': 'tagHalf', '【倍打】': 'tagDouble' };
-// 戦闘の数字：行は白のまま、ここだけ、味方が与えたダメージ・回復した量・得た経験値とお金と品物は緑、受けたダメージは赤にする。
-// 与えたダメージのうち、特攻で2倍は金色、耐性で半減は灰色
+// 戦闘の数字：行は白のまま、ここだけ、味方が与えたダメージ・回復した量・得た経験値とお金と品物は緑、受けたダメージは赤にする
 const DMG_RE = '\\d+(?:〜\\d+)?(?=のダメージ|吸い取った|回復)|経験値\\d+(?=を得た)|\\d+G(?=を手に入れた)|^.+(?=を見つけた。$)';
 let rareKey = '', rareRe = null;
 const rareRegExp = () => {
@@ -258,7 +257,7 @@ const rareRegExp = () => {
   return rareRe;
 };
 function rareLine(div, text, cls) {
-  const dmg = { hurt: 'dmgIn', bad: 'dmgIn', dbl: 'dmgDouble', half: 'dmgHalf' }[cls] || 'dmgOut';
+  const dmg = cls === 'hurt' || cls === 'bad' ? 'dmgIn' : 'dmgOut';
   let last = 0;
   for (const m of text.matchAll(rareRegExp())) {
     div.append(text.slice(last, m.index));

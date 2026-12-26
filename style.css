@@ -40,12 +40,12 @@ body { overscroll-behavior: none; }
 /* 最上位品の名前（ログ・持ち物・装備欄） */
 .rare { color: #ffc63a; font-weight: bold; text-shadow: 0 0 4px rgba(255, 190, 40, 0.45); }
 /* ダメージの印：耐性で半減は控えめな灰色、特攻で2倍は明るい橙 */
+#log .tagHalf, #log .tagDouble { white-space: nowrap; display: inline-block; }   /* 印の途中で折り返さない */
 #log .tagHalf { color: #8a96a3; font-weight: bold; }
 #log .tagDouble { color: #ffa860; font-weight: bold; }
 .rare1 { color: #6fd6ff; font-weight: bold; text-shadow: 0 0 4px rgba(90, 200, 255, 0.4); }
 /* ダメージの数字と急所：味方が与えたら緑、受けたら赤 */
 #log .dmgOut { color: #80e0a0; } #log .dmgIn { color: #ff7070; }
-#log .dmgDouble { color: #ffc63a; } #log .dmgHalf { color: #8a96a3; }   /* 与えたダメージ：特攻で2倍、耐性で半減 */
 #log .stats .up { color: #80e0a0; } #log .stats .down { color: #ff7070; }
 #party { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; flex: none; table-layout: fixed; font-variant-numeric: tabular-nums; }
 /* 列幅を固定して、数値や状態が変わっても表が動かないようにする */

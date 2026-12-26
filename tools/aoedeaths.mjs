@@ -11,7 +11,7 @@ for (let seed = s0; seed < s0 + n; seed++) {
   let last = '';
   g.onLog = (t) => {
     if (/息を吐きかけた/.test(t)) last = 'breath';
-    else if (/を唱えた！$/.test(t) && g.battle && ![...g.party].some(c => t.startsWith(c.name + 'は'))) last = 'spell';
+    else if (/を唱えた。$/.test(t) && g.battle && ![...g.party].some(c => t.startsWith(c.name + 'は'))) last = 'spell';
     else if (/を攻撃|回ヒット/.test(t)) last = 'melee';
     if (t.endsWith('は死んだ…')) { if (last === 'breath') byBreath++; else if (last === 'spell') bySpell++; else other++; }
     if (/障壁に包まれた/.test(t)) wards++;
