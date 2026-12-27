@@ -626,6 +626,19 @@ function monsterSpells(m) {
   return pool;
 }
 
+// 魔物の治療：僧侶の呪文レベル3以上なら〈解縛の祈り〉で麻痺を、6以上なら〈生命の恩寵〉で石化も治す（HPも全快する）。
+// 治せる相手のうち、いちばんLvの高い魔物を選ぶ（同じなら、残りの回数が多いほう）。眠りは治さない
+const MON_CURE_RATE = 0.5;
+function monsterCure(B, plv) {
+  let best = null;
+  for (const g of B.groups) for (const u of liveUnits(g)) {
+    const kind = u.stoned > 0 && plv >= 6 ? 'stoned' : u.paralyzed > 0 && !u.stoned && plv >= 3 ? 'paralyzed' : null;
+    if (!kind) continue;
+    if (!best || g.mon.lv > best.g.mon.lv || (g.mon.lv === best.g.mon.lv && u[kind] > best.u[best.kind])) best = { g, u, kind, id: kind === 'stoned' ? 'kaifuku' : 'hogushi' };
+  }
+  return best;
+}
+
 function* monsterAction(game, B, g, u) {
   const m = g.mon;
   const party = game.party;
@@ -654,6 +667,17 @@ function* monsterAction(game, B, g, u) {
   // 呪文
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0;
   if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(castRate(m))) {
+    // 動けない仲間がいれば、別の群れでも、半分の確率で治療を優先する
+    const cure = monsterCure(B, plv);
+    if (cure && R.chance(MON_CURE_RATE)) {
+      const { u: t, g: tg, kind, id } = cure;
+      game.log(`${m.name}は〈${SPELL_BY_ID[id].name}〉を唱えた。`, 'bad', FX(G(g)));
+      yield 1;
+      t[kind] = 0;
+      if (id === 'kaifuku') { t.hp = t.max; t.paralyzed = 0; }
+      game.log(`${tg.mon.name}の${kind === 'stoned' ? '石化' : '麻痺'}が解けた。`, 'bad', FX(null, [[G(tg), 'heal']]));
+      yield 1; return;
+    }
     const pool = monsterSpells(m);
     let sp = R.pick(pool);
     if (sp.heal && !g.units.some(x => x.hp > 0 && x.hp < x.max * 0.6)) sp = pool.find(s => !s.heal) || sp;

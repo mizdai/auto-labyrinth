@@ -265,3 +265,24 @@ test('〈石化の瘴気〉は敵を倒さず、動けなくする。石化し�
   }
   assert.ok(stoned >= 10, `石化がほとんど起きていない ${stoned}`);
 });
+
+test('魔物の僧侶は、別の群れの麻痺・石化も治す。石化を治せるのは、僧侶の呪文レベル6以上だけ', () => {
+  // 動けないタイタンを、後ろの群れの僧侶が治すか（自然に解けないよう、回数は大きくしておく）
+  const cured = (priest, kind) => {
+    let n = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = partyAt(seed, 20, 9);
+      for (const c of g.party) { c.spells = []; c.stats.str = 1; c.equip.weapon = null; c.hp = c.maxhp = 99999; }
+      const front = makeGroup(MONSTERS.titan, 1), back = makeGroup(priest, 2), t = front.units[0];
+      for (const u of [t, ...back.units]) u.hp = u.max = 99999;
+      t[kind] = 1000;
+      const it = battle(g, [front, back], { noRun: true });
+      for (let i = 0; i < 150 && !it.next().done; i++) if (!t[kind]) { n++; break; }
+    }
+    return n;
+  };
+  assert.ok(cured(MONSTERS.necromancer, 'paralyzed') >= 10);   // 僧侶の呪文レベル4
+  assert.equal(cured(MONSTERS.necromancer, 'stoned'), 0);
+  assert.ok(cured(MONSTERS.highpriest, 'stoned') >= 10);       // 7
+  assert.equal(cured(MONSTERS.acolyte, 'paralyzed'), 0);       // 1
+});
