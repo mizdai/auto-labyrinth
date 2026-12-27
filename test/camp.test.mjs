@@ -108,3 +108,33 @@ test('術者ごとに並べ直しても、HPは行に出た数だけ、その行
     }
   }
 });
+
+// 迷宮に入った直後（前の野営から間がない）に、仲間が1人倒れている・動けない場面から数手進める
+function fallenRun(status, priestMp) {
+  const { g, back, hurt } = campParty();
+  back.level = 13; back.mp.priest = priestMp;
+  Object.assign(g, { location: 'dungeon', floor: 1, mode: 'explore', lairsCleared: [], lairsFled: [], lairBreak: null, dir: 0 });
+  g.x = g.F.up.x; g.y = g.F.up.y;
+  hurt.status = status;
+  if (status === 'dead') hurt.hp = 0;
+  const lines = [];
+  g.onLog = (t) => lines.push(t);
+  const it = g.dungeon();
+  for (let i = 0; i < 40 && g.location === 'dungeon' && !g.battle && g.stats.steps < 1; i++) it.next();
+  return { g, hurt, lines };
+}
+
+for (const [status, name] of [['dead', '倒れた'], ['stoned', '石化した'], ['paralyzed', '麻痺した']]) {
+  test(`${name}仲間を野営で治せるなら、帰還を決める前に治し、寺院へは帰らない`, () => {
+    const { g, hurt, lines } = fallenRun(status, [9, 9, 9, 9, 9, 9, 9]);
+    assert.equal(hurt.status, 'ok', lines.join('\n'));
+    assert.ok(!lines.some(t => t.includes('寺院へ運ぶため')), lines.join('\n'));
+    assert.notEqual(g.mode, 'return');
+  });
+}
+
+test('倒れた仲間を治す呪文がなければ、寺院へ運ぶために引き返す', () => {
+  const { g, lines } = fallenRun('dead', [9, 9, 9, 9, 0, 0, 0]);
+  assert.ok(lines.includes('倒れた仲間を寺院へ運ぶため、地上へ引き返す。'), lines.join('\n'));
+  assert.equal(g.mode, 'return');
+});
