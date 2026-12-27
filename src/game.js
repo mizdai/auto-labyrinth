@@ -1453,15 +1453,16 @@ export class Game {
     yield 2;
   }
 
+  // 手当ての要る仲間がいて、唱えられる呪文が残っている限り続ける（1回ごとに呪文の残りが減るので、必ず終わる）
   *camp(hurtBelow = 0.8, enough = null) {
     let did = false;
-    for (let k = 0; k < 10; k++) {
+    for (;;) {
       if (enough && enough()) break;
       const plan = campPlan(this, hurtBelow);
       if (!plan) break;
       if (!did) { this.log('パーティは野営して傷を手当てした。'); did = true; }
       const [caster, sp, t] = plan;
-      if (HEAL_ONE(sp)) { k += (yield* this.castHeals(caster, sp, t, 10 - k, hurtBelow, enough)) - 1; continue; }
+      if (HEAL_ONE(sp)) { yield* this.castHeals(caster, sp, t, hurtBelow, enough); continue; }
       yield* this.applyCampSpell(caster, sp, t);
       yield 1;
     }
@@ -1497,8 +1498,7 @@ export class Game {
 
   // 野営で、同じ仲間が同じ癒やしの呪文を続けて唱えるときは「〇〇は<△△>を5回唱えた。」にまとめ、結果を1行ずつ出す。
   // だれに唱えるかは1回ごとに、その前の回復を見て決める。そこで、続く回数を先に試してから元に戻し、結果の行と一緒に反映していく
-  // 唱えた回数を返す（max：この野営であと何回まで唱えてよいか）
-  *castHeals(caster, sp, t, max, hurtBelow, enough) {
+  *castHeals(caster, sp, t, hurtBelow, enough) {
     const state = (c) => ({ hp: c.hp, poison: c.poison, status: c.status });
     const before = this.party.map(c => [c, state(c)]), slots = caster.mp[sp.school], mp = slots[sp.lv - 1];
     const casts = [];
@@ -1506,7 +1506,7 @@ export class Game {
       slots[sp.lv - 1]--;
       const msg = this.healOne(sp, t);
       casts.push({ t, msg, after: state(t) });
-      if (casts.length >= max || (enough && enough())) break;
+      if (enough && enough()) break;
       const next = campPlan(this, hurtBelow);
       t = next && next[0] === caster && next[1] === sp ? next[2] : null;
     }
@@ -1520,7 +1520,6 @@ export class Game {
       this.log(msg, '', FXP([c], 'heal'));
       yield 1;
     }
-    return casts.length;
   }
 
   // 唱えた行を出して一度区切り、そのあとで効果を反映して結果の行を出す（区切らないと、唱えた行と同時にHPが増えて見える）
