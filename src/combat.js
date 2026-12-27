@@ -518,7 +518,7 @@ function* castSpell(game, B, c, sp, target) {
     }
     case 'fullheal': {
       const t = target;
-      if (t && isAlive(t)) { t.hp = t.maxhp; t.poison = false; if (t.status === 'paralyzed') t.status = 'ok'; game.log(`${t.name}は完全に回復した。`, '', FX(null, [[P(t), 'heal']])); }
+      if (t && isAlive(t)) { t.hp = t.maxhp; t.poison = false; if (t.status === 'paralyzed' || t.status === 'stoned') t.status = 'ok'; game.log(`${t.name}は完全に回復した。`, '', FX(null, [[P(t), 'heal']])); }
       yield 1; return;
     }
     case 'cure': {
@@ -578,10 +578,10 @@ const MON_PRIEST = [
   null,
   [{ id: 'tsubute', single: DC('tsubute') }, { id: 'iyashi', heal: DC('iyashi') }],
   [{ id: 'shizume', silence: true }],
-  [{ id: 'naoshi', heal: DC('naoshi') }],
+  [{ id: 'naoshi', heal: DC('naoshi') }, { id: 'hogushi', cures: ['paralyzed'] }],
   [{ id: 'seijin', all: DC('seijin') }, { id: 'ooiyashi', heal: DC('ooiyashi') }],
   [{ id: 'ikazuchi', single: DC('ikazuchi') }, { id: 'shibire', paralyze: true }],
-  [{ id: 'suitori', drain: true }, { id: 'kaifuku', heal: 'full' }],
+  [{ id: 'suitori', drain: true }, { id: 'kaifuku', heal: 'full', cures: ['stoned', 'paralyzed'] }],
   [{ id: 'tenbatsu', all: DC('tenbatsu') }, { id: 'mimegumi', heal: DC('mimegumi'), group: true }],
 ];
 
@@ -604,7 +604,7 @@ export function enemyPressure(game, B) {
       const p = Math.min(0.95, Math.max(0.05, (21 - need) / 20));
       return p * m.atk.reduce((s, a) => s + diceAvg(a), 0);
     });
-    const spell = ps ? avgOf(monsterSpells(m), sp => (sp.single ? diceAvg(sp.single) : sp.all ? diceAvg(sp.all) * alive.length : 0)) * cut : 0;
+    const spell = ps ? avgOf(monsterSpells(m, B), sp => (sp.single ? diceAvg(sp.single) : sp.all ? diceAvg(sp.all) * alive.length : 0)) * cut : 0;
     for (const u of g.units) {
       if (u.hp <= 0 || isBound(u)) continue;
       const act = u.afraid > 0 ? 0.5 : 1;
@@ -618,25 +618,24 @@ export function enemyPressure(game, B) {
   return wide / hpOf(alive) + melee / hpOf(targets);
 }
 
-// 魔物が使う呪文の候補（使えるいちばん上のレベルから3段階）
-function monsterSpells(m) {
+// 魔物が使う呪文の候補（使えるいちばん上のレベルから3段階）。治療だけの呪文は、治す相手がいるときだけ候補に入る
+function monsterSpells(m, B) {
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0, pool = [];
   for (let l = Math.max(1, mlv - 2); l <= mlv; l++) if (MON_MAGE[l]) pool.push(...MON_MAGE[l]);
   for (let l = Math.max(1, plv - 2); l <= plv; l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);
-  return pool;
+  return pool.filter(sp => sp.heal || !sp.cures || monsterHealTarget(B, sp));
 }
 
-// 魔物の治療：僧侶の呪文レベル3以上なら〈解縛の祈り〉で麻痺を、6以上なら〈生命の恩寵〉で石化も治す（HPも全快する）。
-// 治せる相手のうち、いちばんLvの高い魔物を選ぶ（同じなら、残りの回数が多いほう）。眠りは治さない
-const MON_CURE_RATE = 0.5;
-function monsterCure(B, plv) {
-  let best = null;
-  for (const g of B.groups) for (const u of liveUnits(g)) {
-    const kind = u.stoned > 0 && plv >= 6 ? 'stoned' : u.paralyzed > 0 && !u.stoned && plv >= 3 ? 'paralyzed' : null;
-    if (!kind) continue;
-    if (!best || g.mon.lv > best.g.mon.lv || (g.mon.lv === best.g.mon.lv && u[kind] > best.u[best.kind])) best = { g, u, kind, id: kind === 'stoned' ? 'kaifuku' : 'hogushi' };
+// 魔物の1体用の回復・治療の呪文をかける相手：別の群れも含めた仲間から選ぶ。いなければ null。
+// 治せる状態異常の仲間（Lvの高いほう、同じなら残りの回数が多いほう）→ HPが6割を切った仲間（割合の低いほう）の順
+function monsterHealTarget(B, sp) {
+  const all = B.groups.flatMap(g => liveUnits(g).map(u => ({ g, u })));
+  for (const kind of sp.cures || []) {
+    const sick = all.filter(x => x.u[kind] > 0).sort((a, b) => b.g.mon.lv - a.g.mon.lv || b.u[kind] - a.u[kind])[0];
+    if (sick) return { ...sick, kind };
   }
-  return best;
+  if (!sp.heal) return null;
+  return all.filter(x => x.u.hp < x.u.max * 0.6).sort((a, b) => a.u.hp / a.u.max - b.u.hp / b.u.max)[0] || null;
 }
 
 function* monsterAction(game, B, g, u) {
@@ -667,20 +666,10 @@ function* monsterAction(game, B, g, u) {
   // 呪文
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0;
   if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(castRate(m))) {
-    // 動けない仲間がいれば、別の群れでも、半分の確率で治療を優先する
-    const cure = monsterCure(B, plv);
-    if (cure && R.chance(MON_CURE_RATE)) {
-      const { u: t, g: tg, kind, id } = cure;
-      game.log(`${m.name}は〈${SPELL_BY_ID[id].name}〉を唱えた。`, 'bad', FX(G(g)));
-      yield 1;
-      t[kind] = 0;
-      if (id === 'kaifuku') { t.hp = t.max; t.paralyzed = 0; }
-      game.log(`${tg.mon.name}の${kind === 'stoned' ? '石化' : '麻痺'}が解けた。`, 'bad', FX(null, [[G(tg), 'heal']]));
-      yield 1; return;
-    }
-    const pool = monsterSpells(m);
+    const pool = monsterSpells(m, B);
     let sp = R.pick(pool);
-    if (sp.heal && !g.units.some(x => x.hp > 0 && x.hp < x.max * 0.6)) sp = pool.find(s => !s.heal) || sp;
+    const inNeed = sp.group ? g.units.some(x => x.hp > 0 && x.hp < x.max * 0.6) : monsterHealTarget(B, sp);
+    if (sp.heal && !inNeed) sp = pool.find(s => !s.heal && !s.cures) || sp;
     game.log(`${m.name}は〈${SPELL_BY_ID[sp.id].name}〉を唱えた。`, 'bad', FX(G(g)));
     yield 1;
     const alive = party.filter(isAlive);
@@ -693,7 +682,12 @@ function* monsterAction(game, B, g, u) {
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }
     else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, t.hp - Math.min(t.hp, R.d(8))); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }   // 味方の〈生命の収奪〉と同じく、相手のHPを1d8まで吸い取る
     else if (sp.heal && sp.group) { for (const x of g.units) if (x.hp > 0) x.hp = Math.min(x.max, x.hp + R.roll(sp.heal)); game.log(`${m.name}${liveUnits(g).length > 1 ? "たち" : ""}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
-    else if (sp.heal) { const t = g.units.filter(x => x.hp > 0).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (t) t.hp = sp.heal === 'full' ? t.max : Math.min(t.max, t.hp + R.roll(sp.heal)); game.log(`${m.name}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
+    else if (sp.heal || sp.cures) {
+      const { g: tg, u: t, kind } = monsterHealTarget(B, sp) || { g, u };
+      if (sp.heal) t.hp = sp.heal === 'full' ? t.max : Math.min(t.max, t.hp + R.roll(sp.heal));
+      for (const k of sp.cures || []) t[k] = 0;
+      game.log(`${tg.mon.name}の${kind ? (kind === 'stoned' ? '石化' : '麻痺') + 'が解けた' : '傷が癒えた'}。`, kind ? 'bad' : '', FX(null, [[G(tg), 'heal']]));
+    }
     yield 1; return;
   }
   // 打撃：前列にいる（グループ番号0,1）魔物のみ
