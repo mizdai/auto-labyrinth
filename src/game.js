@@ -1516,29 +1516,36 @@ export class Game {
     return sp.effect === 'fullheal' ? `${t.name}は完全に回復した。` : `${t.name}の体が楽になった。`;
   }
 
-  // 野営で、同じ仲間が同じ癒やしの呪文を続けて唱えるときは「〇〇は<△△>を5回唱えた。」にまとめ、結果を1行ずつ出す。
-  // だれに唱えるかは1回ごとに、その前の回復を見て決める。そこで、続く回数を先に試してから元に戻し、結果の行と一緒に反映していく
+  // 野営で、同じ癒やしの呪文が続くあいだは、術者ごとに「〇〇は<△△>を5回唱えた。」にまとめ、結果を1行ずつ出す。
+  // だれがだれに唱えるかは1回ごとに、その前の回復を見て決める（術者は1回ごとに入れ替わることがある）。
+  // そこで、続く分を先に試してから元に戻し、術者ごとに並べ直して、結果の行と一緒に反映していく。
+  // 並べ直しても、だれが何回唱え、だれがどれだけ癒えるかは変わらない
   *castHeals(caster, sp, t, hurtBelow, enough) {
     const state = (c) => ({ hp: c.hp, poison: c.poison, status: c.status });
-    const before = this.party.map(c => [c, state(c)]), slots = caster.mp[sp.school], mp = slots[sp.lv - 1];
-    const casts = [];
+    const before = this.party.map(c => [c, state(c)]);
+    const pay = (c, n) => { c.mp[sp.school][sp.lv - 1] -= n; };
+    const byCaster = new Map();
     while (t) {
-      slots[sp.lv - 1]--;
-      const msg = this.healOne(sp, t);
-      casts.push({ t, msg, after: state(t) });
+      pay(caster, 1);
+      const hp = t.hp, msg = this.healOne(sp, t);
+      if (!byCaster.has(caster)) byCaster.set(caster, []);
+      byCaster.get(caster).push({ t, msg, gain: t.hp - hp, poison: t.poison, status: t.status });
       if (enough && enough()) break;
       const next = campPlan(this, hurtBelow);
-      t = next && next[0] === caster && next[1] === sp ? next[2] : null;
+      if (!next || next[1] !== sp) break;
+      [caster, , t] = next;
     }
     for (const [c, s] of before) Object.assign(c, s);
-    slots[sp.lv - 1] = mp;
-    this.log(`${caster.name}は<${sp.name}>を${casts.length > 1 ? `${casts.length}回` : ''}唱えた。`, 'spell', FXP([], '', caster));
-    yield 1;
-    for (const { t: c, msg, after } of casts) {
-      slots[sp.lv - 1]--;
-      Object.assign(c, after);
-      this.log(msg, '', FXP([c], 'heal'));
+    for (const [c, casts] of byCaster) pay(c, -casts.length);
+    for (const [c, casts] of byCaster) {
+      this.log(`${c.name}は<${sp.name}>を${casts.length > 1 ? `${casts.length}回` : ''}唱えた。`, 'spell', FXP([], '', c));
       yield 1;
+      for (const { t: to, msg, gain, poison, status } of casts) {
+        pay(c, 1);
+        Object.assign(to, { hp: to.hp + gain, poison, status });
+        this.log(msg, '', FXP([to], 'heal'));
+        yield 1;
+      }
     }
   }
 
