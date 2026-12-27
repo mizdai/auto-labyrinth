@@ -403,7 +403,7 @@ import { CLASSES } from './data.js';
 // 野営での回復計画：[caster, spell, target] を返す
 // hurtBelow: この割合未満のHPの仲間を回復対象にする
 // 順番：蘇生 → 麻痺 → HP → 毒。毒はHPのあとに治す（<生命の恩寵>で癒やせば毒も消えるので、先に治すと<解毒の祈り>が無駄になる）
-function campPlanInner(game, hurtBelow = 0.8) {
+function campPlanInner(game, hurtBelow, atInn) {
   const party = game.party;
   // 蘇生
   for (const t of party) {
@@ -421,7 +421,7 @@ function campPlanInner(game, hurtBelow = 0.8) {
   const poisoned = party.filter(t => t.poison && isAlive(t));
   const hurt = party.filter(t => isAlive(t) && t.status !== 'stoned' && t.hp < t.maxhp * hurtBelow).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
   if (hurt) {
-    const heal = campHeal(party, poisoned.length);
+    const heal = atInn ? innHeal(party, hurt.maxhp - hurt.hp) : campHeal(party, poisoned.length);
     if (heal) return [...heal, hurt];
   }
   if (poisoned.length) {
@@ -451,6 +451,19 @@ function campHeal(party, poisoned) {
     if (casters.length) spare = [mostSlots(casters, sp), sp];
   }
   return spare;
+}
+
+// 宿屋で唱える回復の呪文：休めば回数が戻るので温存せず、傷に見合う大きさのものを使う。
+// 小さい呪文から使うと、8割までしか癒えない仲間が増えて、休む週が延びる
+function innHeal(party, need) {
+  let best = null, bestScore = 0;
+  for (const c of party) {
+    const sp = bestHeal(c, need);
+    if (!sp) continue;
+    const score = 10 - sp.lv + c.mp.priest[sp.lv - 1] * 0.1;
+    if (score > bestScore) { best = [c, sp]; bestScore = score; }
+  }
+  return best;
 }
 
 // 戦闘の行動選択（帰還の呪文の温存つき）。全滅しそうなとき・ボス戦では温存しない
@@ -490,11 +503,11 @@ export function chooseActions(game, B) {
 }
 
 // 野営・宿屋での回復計画（帰還の呪文の温存つき）。パーティが瀕死のときは温存しない
-export function campPlan(game, hurtBelow = 0.8) {
+export function campPlan(game, hurtBelow = 0.8, atInn = false) {
   const alive = game.party.filter(isAlive);
   const avgHp = alive.reduce((t, c) => t + c.hp / c.maxhp, 0) / Math.max(1, alive.length);
   reserveCtx = { game, emergency: avgHp < 0.3 };
-  try { return campPlanInner(game, hurtBelow); } finally { reserveCtx = null; }
+  try { return campPlanInner(game, hurtBelow, atInn); } finally { reserveCtx = null; }
 }
 
 // ================= 転職 =================

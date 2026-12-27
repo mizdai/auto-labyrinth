@@ -472,8 +472,8 @@ export class Game {
       yield* this.levelUps();
       let casts = 0;
       const hpBefore = new Map(this.party.map(c => [c, c.hp]));
-      for (;;) {   // 1回ごとに呪文の残りが減るので、必ず終わる
-        const plan = campPlan(this);
+      for (let k = 0; k < 30; k++) {
+        const plan = campPlan(this, 0.8, true);
         if (!plan) break;
         const [caster, sp, t] = plan;
         if (sp.effect === 'revive') break;
