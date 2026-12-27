@@ -557,7 +557,8 @@ export class Game {
   *identify() {
     this.leave();
     const bishops = this.party.filter(c => c.cls === 'bishop' && canAct(c));
-    let sold = 0, income = 0, fees = 0, paid = 0, gaveUp = 0;
+    let fees = 0, paid = 0, gaveUp = 0;
+    const sales = [];
     const fresh = [];   // この鑑定でわかった品（いらなければ商店で売る）
     // まず司教が全部を鑑定する。1回の成功率は 10%＋レベル×3%（上限95%）で、試すのは1品につき1人1回だけ。
     // 司教が何人いても、並び順に一通り鑑定し、残った品を次の司教が引き継ぐ
@@ -574,12 +575,7 @@ export class Game {
     }
     // いらない品なら売る（売値は値段の半分なので、鑑定料は戻ってきて、さらに残る）
     const sellIfJunk = (e) => {
-      const it = ITEMS[e.id];
-      if (!this.isJunk(it) || this.isSpare(e)) return;
-      const price = it.cursed ? 1 : Math.floor(it.price / 2);
-      this.gold += price; income += price; sold++;
-      if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
-      this.bag.splice(this.bag.indexOf(e), 1);
+      if (this.isJunk(ITEMS[e.id]) && !this.isSpare(e)) sales.push(this.sell(e));
     };
     // 次に商店へ：司教がわかった品のうちいらないものを売り、残りの未鑑定品をまとめて鑑定してもらう（1/4の鑑定料）。
     // 鑑定していらないとわかった品は、その場で売って次の鑑定料に回す
@@ -597,10 +593,26 @@ export class Game {
         sellIfJunk(e);
       }
     }
-    // お金の出入りがわかるよう、鑑定料の合計と売った額を1行ずつ示す
     if (paid > 1) { this.log(`鑑定料は${paid}個で合計${fees}Gだった。`); yield 1; }
-    if (sold) { this.log(`不要な品を${sold}個売り、${income}Gを得た。`); yield 1; }
     if (gaveUp) { this.log(`所持金が少ないので、${gaveUp}個は鑑定をあきらめた。`); yield 1; }
+    yield* this.logSales('不要な品を売った。', sales);
+  }
+  // 袋の品を商店に売る（売値は値段の半分、呪いの品は1G）。売った品は店に並ぶ
+  sell(e) {
+    const it = ITEMS[e.id], price = it.cursed ? 1 : Math.floor(it.price / 2);
+    this.gold += price;
+    if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
+    this.bag.splice(this.bag.indexOf(e), 1);
+    return { id: e.id, price };
+  }
+  // 売った品を、同じ品はまとめて、高い品から1行ずつ示す。合計は、鑑定料と同じく2個以上のときだけ出す
+  *logSales(head, sales) {
+    if (!sales.length) return;
+    this.log(head);
+    const count = new Map();
+    for (const s of [...sales].sort((a, b) => b.price - a.price)) count.set(s.id, { n: (count.get(s.id)?.n || 0) + 1, price: s.price });
+    for (const [id, { n, price }] of count) { this.log(`${ITEMS[id].name}${n > 1 ? `×${n}` : ''}（${price * n}G）`); yield 1; }
+    if (sales.length > 1) { this.log(`売値は${sales.length}個で合計${sales.reduce((a, s) => a + s.price, 0)}Gだった。`); yield 1; }
   }
   // 売ってよい品か（消耗品は売らない。誰かの今の装備より良いものは残す）
   isJunk(it) {
@@ -636,7 +648,7 @@ export class Game {
     this.equipFromBag();
     this.enter('shop');
     // 不要品を売る
-    let sold = 0, income = 0;
+    const sales = [];
     for (let i = this.bag.length - 1; i >= 0; i--) {
       const e = this.bag[i];
       if (!e.identified) continue;
@@ -644,12 +656,9 @@ export class Game {
       if (it.type === 'item') continue;
       const useful = this.party.some(c => itemScore(c, it) > this.bestScoreFor(c, it.type)) && !it.cursed;
       if (useful || this.isSpare(e)) continue;
-      const price = it.cursed ? 1 : Math.floor(it.price / 2);
-      this.gold += price; income += price; sold++;
-      if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
-      this.bag.splice(i, 1);
+      sales.push(this.sell(e));
     }
-    if (sold) { this.log(`不要な品を${sold}個売り、${income}Gを得た。`); yield 1; }
+    yield* this.logSales('不要な品を売った。', sales);
     // 買い物（前列から順に）
     const reserveGold = this.goldReserve();
     const buyable = () => [...SHOP_BASE, ...Object.keys(this.stock).filter(k => this.stock[k] > 0)].map(id => ITEMS[id]);
@@ -706,16 +715,13 @@ export class Game {
     const bought = [np && `${ITEMS.potion.name}${np}個`, na && `${ITEMS.antidote.name}${na}個`].filter(Boolean);
     if (bought.length) { this.log(`${bought.join('と')}を買い足した。（${np * ITEMS.potion.price + na * ITEMS.antidote.price}G）`); yield 1; }
     // 古い装備を売る
-    let oldN = 0, oldG = 0;
+    const olds = [];
     for (let i = this.bag.length - 1; i >= 0; i--) {
-      const e = this.bag[i]; const it = ITEMS[e.id];
-      if (!e.identified || !this.isJunk(it) || this.isSpare(e)) continue;
-      const price = it.cursed ? 1 : Math.floor(it.price / 2);
-      this.gold += price; oldG += price; oldN++;
-      if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
-      this.bag.splice(i, 1);
+      const e = this.bag[i];
+      if (!e.identified || !this.isJunk(ITEMS[e.id]) || this.isSpare(e)) continue;
+      olds.push(this.sell(e));
     }
-    if (oldN) this.log(`買い替えた古い装備を${oldN}個売り、${oldG}Gを得た。`);
+    yield* this.logSales('買い替えた古い装備を売った。', olds);
     yield* this.trimBag();
   }
   // 持ち物整理：迷宮に入る前に、持ち物を BAG_READY 個以下にする。
