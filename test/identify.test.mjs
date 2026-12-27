@@ -23,7 +23,7 @@ function identifyLog({ bishops, items, rolls = [], gold = 1e6 }) {
 }
 const [A, B] = ['potion', 'antidote'].map(id => ITEMS[id]);   // 消耗品は売らないので、売却の行が混ざらない
 const found = (it) => `${it.unknown}は、${it.name}だった。`;
-const failed = (it) => `${it.unknown}は、鑑定できなかった。`;
+const failed = (it) => `${it.unknown}は、鑑定に失敗した…`;
 const paid = (it) => `${found(it)}（${identifyFee(it)}G）`;
 
 test('司教が失敗した品は、店主が鑑定する', () => {
@@ -40,7 +40,7 @@ test('司教が2人いれば、残った品だけを次の司教が鑑定し、�
 
 test('司教がいなければ、店主への依頼から始まる', () => {
   const { lines, shop } = identifyLog({ bishops: 0, items: [A.id, B.id] });
-  assert.deepEqual(lines, [shop, '店主に鑑定を依頼した。', paid(A), paid(B), `鑑定料は2個で計${identifyFee(A) + identifyFee(B)}G。`]);
+  assert.deepEqual(lines, [shop, '店主に鑑定を依頼した。', paid(A), paid(B), `鑑定料は2個で合計${identifyFee(A) + identifyFee(B)}Gだった。`]);
 });
 
 test('お金が足りず1個も頼めなければ、依頼の行は出ない', () => {
@@ -50,4 +50,10 @@ test('お金が足りず1個も頼めなければ、依頼の行は出ない', (
 
 test('未鑑定の品がなければ、何も出ない', () => {
   assert.deepEqual(identifyLog({ bishops: 1, items: [] }).lines, []);
+});
+
+test('鑑定料の合計と、不要な品の売却は、1行ずつ出る', () => {
+  const junk = Object.values(ITEMS).find(it => it.cursed);   // 呪いの品は必ず不要で、1Gで売れる
+  const { lines } = identifyLog({ bishops: 0, items: [junk.id, junk.id] });
+  assert.deepEqual(lines.slice(-2), [`鑑定料は2個で合計${identifyFee(junk) * 2}Gだった。`, '不要な品を2個売り、2Gを得た。']);
 });
