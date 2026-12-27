@@ -120,3 +120,23 @@ test('レベル吸収は、迷宮の主も含めて1回に1レベルだけ', () 
   assert.ok(drainers.some(m => m.id === 'undeadking'));
   for (const m of drainers) assert.equal(m.flags.drain, 1, m.name);
 });
+
+test('魔物の打撃は、書いてある式（サイコロ＋固定値）の範囲のダメージになる', () => {
+  R.s = 1;
+  const g = Game.newGame({}, 38);
+  const orc = MONSTERS.orc, [n, d, b] = orc.atk[0];
+  assert.ok(b > 0, '固定値のある魔物で確かめる');
+  const seen = new Set();
+  let byOrc = false;   // 直前の「〜を攻撃。」がオークのものか（味方の打撃の行と見分ける）
+  g.onLog = (x) => {
+    const m = /^1回ヒット、(\d+)のダメージ/.exec(x);
+    if (m && byOrc) seen.add(+m[1]);
+    byOrc = x.startsWith(`${orc.name}は`) && x.includes('を攻撃。');
+  };
+  for (let i = 0; i < 300; i++) {
+    for (const c of g.party) { c.status = 'ok'; c.hp = c.maxhp = 500; c.spells = []; }
+    for (const _ of battle(g, [makeGroup(orc, 4)]));
+  }
+  assert.equal(Math.min(...seen), n + b);
+  assert.equal(Math.max(...seen), n * d + b);
+});

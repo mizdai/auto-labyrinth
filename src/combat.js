@@ -590,7 +590,7 @@ export function enemyPressure(game, B) {
     const hit = idx > 1 ? 0 : avgOf(targets, t => {
       const need = 19 - m.lv * MON_HIT_LV - charAC(t, B.partyAC + (t._acBuff || 0));
       const p = Math.min(0.95, Math.max(0.05, (21 - need) / 20));
-      return p * m.atk.reduce((s, a) => s + diceAvg(a) + (m.hitBonus || 0), 0);
+      return p * m.atk.reduce((s, a) => s + diceAvg(a), 0);
     });
     const spell = ps ? avgOf(monsterSpells(m), sp => (sp.single ? diceAvg(sp.single) : sp.all ? diceAvg(sp.all) * alive.length : 0)) * cut : 0;
     for (const u of g.units) {
@@ -668,7 +668,7 @@ function* monsterAction(game, B, g, u) {
   for (const a of m.atk) {
     const roll = R.d(20);
     const need = 19 - m.lv * MON_HIT_LV - charAC(t, B.partyAC + (t._acBuff || 0)) + (t.status === 'asleep' || t.status === 'paralyzed' ? -5 : 0);
-    if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += (R.roll(a) + (m.hitBonus || 0)) * (t.status === 'asleep' ? 2 : 1); }
+    if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += R.roll(a) * (t.status === 'asleep' ? 2 : 1); }
   }
   const atk = `${m.name}は${t.name}を攻撃。`;
   if (!hits) { game.log(`${atk}外れた。`, '', FX(G(g))); yield 1; return; }
