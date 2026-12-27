@@ -30,15 +30,16 @@ test('全滅したあとは、お金がなければ地下3階まで下げて立�
   assert.equal(targetFloor(gameAt(8, 4, 1e6, 1)), 5, 'お金があれば下げない');
 });
 
-test('目標の階を決める平均レベルは、転職1回につき1レベル高く見る', () => {
+test('目標の階を決める平均レベルは、転職1回につき2レベル高く見る', () => {
   const g = gameAt(14, 9, 1e6, 0);
   assert.equal(targetFloor(g), 9, '転職していなければ、平均14では地下10階（推奨15）に届かない');
-  for (const c of g.party) c.history = ['fighter'];
-  assert.equal(targetFloor(g), 10);
-  g.party[0].history = [];
-  assert.equal(targetFloor(g), 9, '5人だけの転職では、平均は15に届かない');
-  g.party[1].history = ['fighter', 'priest'];
-  assert.equal(targetFloor(g), 10, '2回転職した仲間は2レベル高く見る');
+  for (const c of g.party.slice(0, 2)) c.history = ['fighter'];
+  assert.equal(targetFloor(g), 9, '2人の転職では、平均は14.7');
+  g.party[2].history = ['fighter'];
+  assert.equal(targetFloor(g), 10, '3人の転職で、平均が15に届く');
+  g.party[1].history = [];
+  g.party[2].history = ['fighter', 'priest'];
+  assert.equal(targetFloor(g), 10, '2回転職した仲間は4レベル高く見る');
 });
 
 test('転職直後の仲間のレベルが低すぎれば、平均が足りていても浅い階で鍛え直す', () => {
