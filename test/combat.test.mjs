@@ -458,9 +458,50 @@ test('ゾンビ・ワーウルフ・ヴァンパイア・グレーターデー�
   }
 });
 
+// 魔物1体と戦わせ、「何かをした直後の行」に石化の知らせが出た戦闘の数を数える
+function stonedAfter(m, trigger, setup = () => {}) {
+  let n = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const g = partyAt(seed, 8, 9);
+    for (const c of g.party) { c.spells = []; c.stats.str = 1; c.equip.weapon = null; c.hp = c.maxhp = 99999; }
+    setup(g);
+    const group = makeGroup(m, 1);
+    group.units[0].hp = group.units[0].max = 9999;
+    const lines = [], log = g.log.bind(g);
+    g.log = (t, ...a) => { lines.push(t); log(t, ...a); };
+    const it = battle(g, [group], { noRun: true });
+    for (let i = 0; i < 300 && !it.next().done; i++) if (g.party.every(c => c.status === 'stoned')) break;
+    let from = '';
+    for (const t of lines) {
+      if (t.startsWith(m.name)) from = t;
+      if (t.endsWith('は石になった！') && from.includes(trigger)) { n++; break; }
+    }
+  }
+  return n;
+}
+
+test('息で石化させる魔物は、息を浴びた冒険者を石化させ、自分には石化の呪文が効かない', () => {
+  const list = Object.values(MONSTERS).filter(m => m.flags.breathStone);
+  assert.deepEqual(list.map(m => m.name).sort(), ['カオスビースト', 'コカトリス', 'バジリスク'].sort());
+  for (const m of list) {
+    assert.ok(m.flags.noStone, m.name);
+    const n = stonedAfter(m, '息を吐きかけた');
+    assert.ok(n >= 5, `${m.name} ${n}`);
+  }
+  // 石化の性質を持たない息では石化しない
+  assert.equal(stonedAfter(MONSTERS.colossus, '息を吐きかけた'), 0);
+});
+
+test('メデューサは〈石化の瘴気〉を唱え、冒険者を石化させる', () => {
+  const n = stonedAfter(MONSTERS.gorgon, '〈石化の瘴気〉を唱えた');
+  assert.ok(n >= 3, String(n));
+  // ほかの魔物は、使えるレベルが足りていても〈石化の瘴気〉を唱えない
+  assert.deepEqual(Object.values(MONSTERS).filter(m => m.flags.miasma).map(m => m.id), ['gorgon']);
+});
+
 test('打撃で石化させる魔物は、どれも冒険者を石化させ、自分には石化の呪文が効かない', () => {
   const list = Object.values(MONSTERS).filter(m => m.flags.stone);
-  assert.deepEqual(list.map(m => m.name).sort(), ['アイアンコロッサス', 'カオスビースト', 'ガーゴイル', 'コカトリス', 'バジリスク', 'メデューサ'].sort());
+  assert.deepEqual(list.map(m => m.name).sort(), ['ガーゴイル', 'コカトリス', 'バジリスク', 'メデューサ'].sort());
   for (const m of list) {
     assert.ok(m.flags.noStone, m.name);
     let stoned = 0;

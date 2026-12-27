@@ -5,6 +5,8 @@
 // 特殊能力: poison paralyze stone sleep drainN crit breath regen mageN priestN resistN noSleep flee call undead boss castN（呪文を唱える確率％。指定がなければ45）
 //   drainN（レベル吸収。何レベルも一度に失うのは理不尽なので、主も含めてどの魔物も1にそろえる）
 //   breathRateN（息を吐く確率％。指定がなければ30）
+//   breathStoneN（息を浴びた冒険者を1人ずつN%で石化させる。さらに抵抗できる）
+//   miasma（mageN の呪文に加えて〈石化の瘴気〉も唱える）
 //   physHalf（武器のダメージ半減：硬い体・不定形・霊体）spellHalf（攻撃呪文のダメージ半減：竜の鱗）
 //   noStone（石化の呪文が効かない：石や金属の体・石像・自分が石化させる魔物）
 //   swift（素早い：行動順の値に+3。combat.js の SWIFT_INIT）
@@ -36,7 +38,7 @@ const RAW = [
   ['magician',   'アデプトメイジ',         5, '4d6',  8, '1d4',           '1d4', '4-6', 'caster', 'mage3 cast70'],
   ['werewolf',   'ワーウルフ',           5, '5d8',  5, '1d8+1,1d8+1,1d10+1', '1d3', '4-6', 'beast', 'swift paralyze'],
   ['bladehare',  '首狩りウサギ',       5, '3d8',  3, '1d4+5',         '2d3', '4-6', 'beast', 'crit swift'],
-  ['basilisk',   'バジリスク',     7, '7d8',  3, '1d8+4,1d6+4',   '1d2', '6-8', 'beast', 'stone noStone'],
+  ['basilisk',   'バジリスク',     7, '7d8',  3, '1d8+4,1d6+4',   '1d2', '6-8', 'beast', 'stone noStone breath breathStone50'],
   ['troll',      'トロール',     6, '6d8',  4, '1d8+3,1d8+3,3d8', '1d3', '5-7', 'giant', 'regen slow'],
   ['darkpriest', '黒衣の司祭',     6, '5d8',  5, '1d6',           '1d4', '5-7', 'caster', 'priest5 cast70'],
   ['minotaur',   'ミノタウロス',         7, '11d8',  4, '3d10,1d20+3',   '1d2', '5-7', 'giant', ''],
@@ -85,9 +87,9 @@ const RAW = [
   ['ghostwolf', 'ゴーストウルフ', 6, '6d8', 3, '1d8+2,1d8+2', '2d3', '5-7', 'spirit', 'noSleep resist10 physHalf swift'],
   ['mercenary', 'ソードマン', 6, '6d8', 2, '2d6+4,2d6+4', '1d4', '5-7', 'human', 'flee'],
   ['witchdoctor','呪医',           6, '5d8',  6, '1d6',           '1d3', '5-7', 'caster', 'priest4 mage2 cast70'],
-  ['gorgon',     'メデューサ',     7, '6d8',  4, '1d6',           '1d2', '6-8', 'caster', 'stone mage3 noStone resist20'],
+  ['gorgon',     'メデューサ',     7, '6d8',  4, '1d6',           '1d2', '6-8', 'caster', 'stone mage3 miasma noStone resist20 cast70'],
   ['manticore',  'マンティコア',         7, '9d8',  3, '1d8+3,1d8+3,1d6+3', '1d3', '6-8', 'beast', 'poison'],
-  ['cockatrice', 'コカトリス',     5, '3d8',  4, '1d4+5',         '2d2', '5-7', 'beast', 'stone noStone'],
+  ['cockatrice', 'コカトリス',     5, '3d8',  4, '1d4+5',         '2d2', '5-7', 'beast', 'stone noStone breath breathStone50'],
   ['icesprite',  '氷の精霊',         7, '7d8',  2, '1d8+5',         '1d3', '6-8', 'spirit', 'breath breathRate40 noSleep resist30'],
   ['bonegiant',  'スカルジャイアント',       8, '18d8',  3, '5d10+4',        '1d1', '6-8', 'undead', 'undead noSleep slow'],
   ['hydra',      'ヒドラ',     9, '20d8', 3, '2d8+1,2d8+1,2d8+1,2d8+1', '1d1','7-8', 'dragon', 'regen'],
@@ -97,10 +99,10 @@ const RAW = [
   ['nightmare', 'ナイトメア', 10, '9d8', 0, '2d6+8,2d6+8', '1d2', '8-10', 'demon', 'breath noSleep mage4 resist30 swift'],
   ['warlock', 'ウォーロック', 11, '8d8', 2, '1d8', '1d2', '8-10', 'caster', 'mage7 resist40 cast75'],
   ['highpriest', '邪教の大神官', 12, '9d8', 1, '1d8', '1d2', '8-10', 'caster', 'priest7 resist30 call cast75'],
-  ['chaosbeast', 'カオスビースト', 12, '12d8', -1, '2d8+5,2d8+5,1d10+5', '1d2', '8-10', 'beast', 'paralyze stone stoneRate50 noStone regen breath'],
+  ['chaosbeast', 'カオスビースト', 12, '12d8', -1, '2d8+5,2d8+5,1d10+5', '1d2', '8-10', 'beast', 'paralyze noStone regen breath breathStone25'],
   ['nightmaiden', 'サキュバス', 11, '9d8', -1, '1d8+8,1d8+8', '1d2', '8-10', 'demon', 'drain1 priest4 mage5 resist40 cast60 flee'],
   ['titan', 'タイタン', 14, '26d8', 0, '6d10+8,6d10+8', '1d1', '9-10', 'giant', 'resist30 physHalf slow'],
-  ['colossus', 'アイアンコロッサス', 13, '16d8', -2, '5d12', '1d1', '9-10', 'golem', 'noSleep resist50 breath physHalf stone noStone slow'],
+  ['colossus', 'アイアンコロッサス', 13, '16d8', -2, '5d12', '1d1', '9-10', 'golem', 'noSleep resist50 breath physHalf noStone slow'],
   ['deathknight', 'デスナイト', 13, '12d8', -3, '3d8+7,3d8+7', '1d2', '9-10', 'undead', 'undead drain1 noSleep mage5 resist30'],
   ['firedrake', 'ファイアドラゴン', 14, '15d8', -2, '2d8+8,2d8+8,3d6+8', '1d2', '9-10', 'dragon', 'breath breathRate45 resist45 spellHalf'],
   ['phantom',    'ファントム',    12, '10d8',-3, '2d8+5,2d8+5',   '1d3', '9-10', 'spirit', 'crit noSleep resist40 physHalf'],

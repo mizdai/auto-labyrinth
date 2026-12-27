@@ -624,6 +624,7 @@ export function enemyPressure(game, B) {
 function monsterSpells(m, B) {
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0, pool = [];
   for (let l = Math.max(1, mlv - 2); l <= mlv; l++) if (MON_MAGE[l]) pool.push(...MON_MAGE[l]);
+  if (m.flags.miasma) pool.push({ id: 'ishikure', stone: true });
   for (let l = Math.max(1, plv - 2); l <= plv; l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);
   return pool.filter(sp => sp.heal || !sp.cures || monsterHealTarget(B, sp));
 }
@@ -660,7 +661,7 @@ function* monsterAction(game, B, g, u) {
     game.log(`${m.name}は息を吐きかけた！`, 'bad', FX(G(g)));
     yield 1;
     const base = Math.max(2, Math.floor(u.hp / (m.flags.boss ? 4 : 2)));
-    const hits = [], poisoned = [];
+    const hits = [], poisoned = [], stoned = [];
     for (const c of party) {
       if (!isAlive(c)) continue;
       hits.push([c, wardCut(B, R.chance(statusResist(c, m.lv)) ? Math.floor(base / 2) : base)]);
@@ -668,6 +669,8 @@ function* monsterAction(game, B, g, u) {
     }
     damageParty(game, hits);
     logEach(game, poisoned.filter(isAlive), 'は毒に冒された。', 'bad');
+    if (m.flags.breathStone) for (const c of party) if (isAlive(c) && c.status !== 'stoned' && R.chance(m.flags.breathStone / 100) && !R.chance(statusResist(c, m.lv))) { c.status = 'stoned'; stoned.push(c); }
+    logEach(game, stoned, 'は石になった！', 'bad');
     yield 1; return;
   }
   // 呪文
@@ -686,6 +689,7 @@ function* monsterAction(game, B, g, u) {
     else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } if (hit.length) logEach(game, hit, 'は眠ってしまった。', 'bad'); else game.log('誰も眠らなかった。'); }
     else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad'); else game.log('呪文封じは効かなかった。'); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }
+    else if (sp.stone) { const hit = []; for (const t of alive) if (t.status !== 'stoned' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'stoned'; hit.push(t); } if (hit.length) logEach(game, hit, 'は石になった！', 'bad'); else game.log('誰も石にならなかった。'); }
     else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, drainAmount(t.hp)); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }
     else if (sp.heal && sp.group) {
       const { g: tg } = monsterHealTarget(B, sp) || { g };
