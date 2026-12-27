@@ -568,7 +568,7 @@ export class Game {
         const it = ITEMS[e.id];
         if (R.chance(Math.min(0.95, 0.10 + bishop.level * 0.03))) e.identified = true;
         if (e.identified) { fresh.push(e); this.log(`${it.unknown}は、${it.name}だった。`); }
-        else this.log(`${it.unknown}は、鑑定に失敗した…`);
+        else this.log(`${it.unknown}は、わからなかった…`);
         yield 1;
       }
     }
