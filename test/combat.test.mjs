@@ -121,10 +121,11 @@ test('レベル吸収は、迷宮の主も含めて1回に1レベルだけ', () 
   for (const m of drainers) assert.equal(m.flags.drain, 1, m.name);
 });
 
-test('魔物の打撃は、書いてあるサイコロの範囲のダメージになる', () => {
+test('魔物の打撃は、書いてある式（サイコロ＋固定値）の範囲のダメージになる', () => {
   R.s = 1;
   const g = Game.newGame({}, 38);
-  const orc = MONSTERS.orc, [n, d] = orc.atk[0];
+  const orc = MONSTERS.orc, [n, d, b] = orc.atk[0];
+  assert.ok(b > 0, '固定値のある魔物で確かめる');
   const seen = new Set();
   let byOrc = false;   // 直前の「〜を攻撃。」がオークのものか（味方の打撃の行と見分ける）
   g.onLog = (x) => {
@@ -136,6 +137,6 @@ test('魔物の打撃は、書いてあるサイコロの範囲のダメージ�
     for (const c of g.party) { c.status = 'ok'; c.hp = c.maxhp = 500; c.spells = []; }
     for (const _ of battle(g, [makeGroup(orc, 4)]));
   }
-  assert.ok(seen.size > 10, `ダメージの種類が少ない：${[...seen]}`);
-  for (const x of seen) assert.ok(x >= n && x <= n * d, `範囲の外：${x}`);
+  assert.equal(Math.min(...seen), n + b);
+  assert.equal(Math.max(...seen), n * d + b);
 });
