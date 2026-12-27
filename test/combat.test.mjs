@@ -8,7 +8,7 @@ import { chooseActions, campPlan, RUN } from '../src/ai.js';
 import { SPELL_BY_ID } from '../src/data.js';
 import { MONSTERS } from '../src/monsters.js';
 import { MAX_FLOOR } from '../src/dungeon.js';
-import { isAlive, learnSpells, restoreMP, rollMaxHP } from '../src/character.js';
+import { isAlive, learnSpells, maxSlots, restoreMP, rollMaxHP } from '../src/character.js';
 import { checkGame } from './lib/check.mjs';
 
 function partyAt(seed, level, floor) {
@@ -218,6 +218,36 @@ test('<亡者祓い>は、不死の魔物の呪文無効を受け、基本成功
   assert.ok(half.rate < 0.65 && half.rate > 0.3, `無効率が効いていない ${half.rate}`);
 });
 
+test('逃げる特性の魔物は、格差があると、無傷でも自分の番に1体ずつ逃げ出す', () => {
+  // 4体と60回戦い、最初のターンに無傷のまま動いた魔物の数と、そのうち逃げ出した数を数える
+  const many = (level, id, opts) => {
+    const out = { turns: 0, fled: 0 };
+    for (let seed = 1; seed <= 60; seed++) {
+      const g = partyAt(seed, level, 1);
+      const G = makeGroup(MONSTERS[id], 4);
+      let round = 0;
+      g.onLog = (x, cls, fx) => {
+        if (cls === 'turn') round++;
+        if (round !== 1) return;
+        const away = x === `${G.mon.name}は逃げ出した。`;
+        if (away) out.fled++;
+        if (away || (fx?.a?.g === G && /を攻撃/.test(x))) out.turns++;
+      };
+      // 打撃で傷つくと負傷の判定と区別できないので、一撃で倒れるか無傷かのどちらかになるようにする
+      for (const u of G.units) u.hp = u.max = 1;
+      fight(g, [G], opts);
+    }
+    return out;
+  };
+  const lv = MONSTERS.imp.lv;
+  for (const opts of [undefined, { lair: true }]) {
+    const { turns, fled } = many(lv + 6, 'imp', opts);
+    assert.ok(turns > 40 && fled / turns > 0.15 && fled / turns < 0.45, `逃げた割合が偏っている：${fled}/${turns}`);
+  }
+  assert.equal(many(lv + 5, 'imp').fled, 0, '格差が足りないのに、無傷で逃げた');
+  assert.equal(many(lv + 6, 'slime').fled, 0, '逃げる特性のない魔物が逃げた');
+});
+
 // 敵を動けない状態にして1戦し、その敵が最初に動くまでに飛ばした行動の数を返す
 function skipped(state, turns) {
   const g = partyAt(3, 20, 5);
@@ -320,4 +350,49 @@ test('冒険者の〈生命の恩寵〉は、野営で石化も治す。〈解�
   assert.equal(t.status, 'stoned');
   g.healOne(sp, t);
   assert.equal(t.status, 'ok');
+});
+
+test('カオスビーストの打撃は冒険者を石化させ、石化した仲間を続けて麻痺させない', () => {
+  let stoned = 0, paralyzed = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const g = partyAt(seed, 12, 9);
+    for (const c of g.party) { c.spells = []; c.stats.str = 1; c.equip.weapon = null; c.hp = c.maxhp = 99999; }
+    const beast = makeGroup(MONSTERS.chaosbeast, 2);
+    for (const u of beast.units) u.hp = u.max = 99999;
+    const it = battle(g, [beast], { noRun: true });
+    for (let i = 0; i < 150; i++) {
+      const before = new Map(g.party.map(c => [c, c.status]));
+      if (it.next().done) break;
+      for (const c of g.party) {
+        if (c.status === 'stoned' && before.get(c) !== 'stoned') stoned++;
+        if (c.status === 'paralyzed' && before.get(c) !== 'paralyzed') { paralyzed++; assert.notEqual(before.get(c), 'stoned'); }
+      }
+    }
+  }
+  assert.ok(stoned >= 10 && paralyzed >= 5, `石化${stoned} 麻痺${paralyzed}`);
+});
+
+test('罠〈術者殺し〉は、呪文を使う仲間だけを麻痺か石化させる。石化した仲間は石化のまま', () => {
+  let stoned = 0, paralyzed = 0, sprung = 0;
+  for (let seed = 1; seed <= 1500; seed++) {
+    const g = partyAt(seed, 8, 6);
+    g.settings.chest = 'always';
+    for (const c of g.party) { c.hp = c.maxhp = 9999; c.stats.luk = 3; }
+    const caster = (c) => maxSlots(c).mage[0] || maxSlots(c).priest[0];
+    const already = g.party.filter(caster)[0];
+    already.status = 'stoned';
+    const logged = [], log = g.log.bind(g);
+    g.log = (t, ...a) => { logged.push(t); return log(t, ...a); };
+    for (const _ of g.chest(true)) if (logged.some(t => t.includes('罠「警報」'))) break;
+    if (!logged.some(t => t.includes('罠「術者殺し」が作動した'))) continue;
+    sprung++;
+    assert.equal(already.status, 'stoned');
+    for (const c of g.party) {
+      if (c === already) continue;
+      if (c.status === 'stoned') stoned++;
+      if (c.status === 'paralyzed') paralyzed++;
+      if (!caster(c)) assert.equal(c.status, 'ok');
+    }
+  }
+  assert.ok(stoned >= 5 && paralyzed >= 5, `作動${sprung} 石化${stoned} 麻痺${paralyzed}`);
 });

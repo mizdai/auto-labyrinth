@@ -7,7 +7,7 @@ import {
   isAlive, canAct, charAC, hitBonus, numAttacks, weaponDice, strBonus, initBonus,
   statusResist, drainLevel, maxSlots, shiftAlignment,
 } from './character.js';
-import { chooseActions, RUN, friendlyChoice, affects } from './ai.js';
+import { chooseActions, RUN, friendlyChoice, affects, partyLevel } from './ai.js';
 import { MAX_FLOOR } from './dungeon.js';
 // ログに添える「誰が行動し、誰が影響を受けたか」（画面で行を光らせるのに使う）。
 // a：行動した者、t：[[影響を受けた者, 種類]]。者は仲間 {p: id} か魔物のグループ {g}。種類は dmg・heal・st（状態異常）・buff
@@ -638,6 +638,11 @@ function monsterHealTarget(B, sp) {
   return all.filter(x => x.u.hp < x.u.max * 0.6).sort((a, b) => a.u.hp / a.u.max - b.u.hp / b.u.max)[0] || null;
 }
 
+// 逃げる特性（flee）の魔物は、深手を負う（残りHPが半分未満）か、パーティの平均レベルが自分のレベルより
+// FLEE_GAP 以上高いと、自分の番に1体ずつ、この確率で逃げ出す（両方に当てはまっても、判定は1回）
+const FLEE_GAP = 6, FLEE_CHANCE = 0.3;
+const wantsToFlee = (game, m, u) => !!m.flags.flee && (u.hp < u.max / 2 || partyLevel(game) >= m.lv + FLEE_GAP);
+
 function* monsterAction(game, B, g, u) {
   const m = g.mon;
   const party = game.party;
@@ -645,7 +650,7 @@ function* monsterAction(game, B, g, u) {
   if (u.afraid > 0 && R.chance(0.5)) { game.log(`${m.name}は怯えて動けない。`, '', FX(G(g))); yield 1; return; }
   const idx = B.groups.indexOf(g);
   // 逃走
-  if (m.flags.flee && u.hp < u.max / 2 && R.chance(0.3)) { u.hp = 0; game.log(`${m.name}は逃げ出した。`, '', FX(G(g))); yield 1; return; }
+  if (wantsToFlee(game, m, u) && R.chance(FLEE_CHANCE)) { u.hp = 0; game.log(`${m.name}は逃げ出した。`, '', FX(G(g))); yield 1; return; }
   // 仲間を呼ぶ
   if (m.flags.call && g.units.length < 6 && R.chance(0.12)) { { const nu = makeGroup(m, 1).units[0]; nu.summoned = true; g.units.push(nu); } game.log(`${m.name}は仲間を呼んだ！`, 'bad', FX(G(g))); yield 1; return; }
   // ブレス
@@ -723,8 +728,8 @@ function* monsterAction(game, B, g, u) {
     // 特殊攻撃：打撃が当たったら、種類ごとの発生率で判定し、さらに抵抗に失敗したらかかる
     const fires = (k) => R.chance(specialRate(m, k)) && !R.chance(statusResist(t, m.lv));
     if (m.flags.poison && !t.poison && fires('poison')) { t.poison = true; game.log(`${t.name}は毒に冒された。`, 'bad', FX(null, [[P(t), 'st']])); }
-    if (m.flags.paralyze && t.status === 'ok' && fires('paralyze')) { t.status = 'paralyzed'; game.log(`${t.name}は麻痺した！`, 'bad', FX(null, [[P(t), 'st']])); }
     if (m.flags.stone && t.status !== 'stoned' && fires('stone')) { t.status = 'stoned'; game.log(`${t.name}は石になった！`, 'bad', FX(null, [[P(t), 'st']])); }
+    if (m.flags.paralyze && t.status === 'ok' && fires('paralyze')) { t.status = 'paralyzed'; game.log(`${t.name}は麻痺した！`, 'bad', FX(null, [[P(t), 'st']])); }
     if (m.flags.drain && fires('drain')) { drainLevel(t, m.flags.drain); game.log(`${t.name}はレベルを吸い取られた！（Lv${t.level}）`, 'bad', FX(null, [[P(t), 'st']])); }
   }
   yield 1;

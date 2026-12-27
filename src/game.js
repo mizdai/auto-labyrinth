@@ -1693,7 +1693,11 @@ export class Game {
         case '爆弾': damageParty(this, all.map(c => [c, R.chance(c.stats.luk * 0.03) ? R.dice(floor, 3) : R.dice(floor, 6)])); break;
         case 'しびれ針': opener.status = 'paralyzed'; this.log(`${opener.name}は麻痺した。`, 'bad'); break;
         case 'テレポーター': { const p = R.pick(this.F.warpCells()); this.x = p.x; this.y = p.y; } this.knownMap()[this.y * W + this.x] = 1; this.log('どこかへ飛ばされた！', 'bad'); yield 1; return;
-        case '術者殺し': for (const c of all) if ((maxSlots(c).mage[0] || maxSlots(c).priest[0]) && !R.chance(c.stats.luk * 0.03)) { c.status = 'paralyzed'; this.log(`${c.name}は麻痺した。`, 'bad'); } break;
+        // 呪文を使う仲間を、半々で麻痺か石化させる（運で避ける。もう石化している仲間はそのまま）
+        case '術者殺し': for (const c of all) if ((maxSlots(c).mage[0] || maxSlots(c).priest[0]) && c.status !== 'stoned' && !R.chance(c.stats.luk * 0.03)) {
+          c.status = R.chance(0.5) ? 'stoned' : 'paralyzed';
+          this.log(`${c.name}は${c.status === 'stoned' ? '石になった' : '麻痺した'}。`, 'bad');
+        } break;
         case '警報': { yield 1; const res = yield* battle(this, makeEncounter(floor, { seed: this.seed })); if (res.result === 'wipe') { yield* this.wipe(); return; } break; }
       }
       yield 1;
