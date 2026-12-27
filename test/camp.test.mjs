@@ -92,3 +92,19 @@ test('術者が1回ごとに入れ替わっても、ログは術者ごとに「�
   const healed = lines.map(t => /のHPが(\d+)回復/.exec(t)).filter(Boolean).reduce((n, m) => n + +m[1], 0);
   assert.equal(hurt.hp, 10 + healed);
 });
+
+test('術者ごとに並べ直しても、HPは行に出た数だけ、その行と同時に増える', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { g, front, back, hurt } = campParty();
+    R.s = seed;
+    hurt.hp = 75;
+    front.mp.priest[0] = 9; back.mp.priest[0] = 8;
+    let hp = hurt.hp, line = '';
+    g.onLog = (t) => { line = t; };
+    for (const _ of g.camp(1.0)) {
+      const m = /のHPが(\d+)回復/.exec(line);
+      assert.equal(hurt.hp, m ? Math.min(100, hp + +m[1]) : hp, `シード${seed}：${line}`);
+      hp = hurt.hp; line = '';
+    }
+  }
+});

@@ -1508,8 +1508,8 @@ export class Game {
   }
 
   // 1人を癒やす呪文の効果。結果の文を返す
-  healOne(sp, t) {
-    if (sp.effect === 'heal') { const h = R.roll(sp.dice); t.hp = Math.min(t.maxhp, t.hp + h); return `${t.name}のHPが${h}回復。`; }
+  healOne(sp, t, h = sp.effect === 'heal' ? R.roll(sp.dice) : 0) {
+    if (sp.effect === 'heal') { t.hp = Math.min(t.maxhp, t.hp + h); return `${t.name}のHPが${h}回復。`; }
     if (sp.effect === 'fullheal') t.hp = t.maxhp;
     t.poison = false;
     if (t.status === 'paralyzed') t.status = 'ok';
@@ -1527,9 +1527,10 @@ export class Game {
     const byCaster = new Map();
     while (t) {
       pay(caster, 1);
-      const hp = t.hp, msg = this.healOne(sp, t);
+      const h = sp.effect === 'heal' ? R.roll(sp.dice) : 0;
+      this.healOne(sp, t, h);
       if (!byCaster.has(caster)) byCaster.set(caster, []);
-      byCaster.get(caster).push({ t, msg, gain: t.hp - hp, poison: t.poison, status: t.status });
+      byCaster.get(caster).push([t, h]);
       if (enough && enough()) break;
       const next = campPlan(this, hurtBelow);
       if (!next || next[1] !== sp) break;
@@ -1540,10 +1541,9 @@ export class Game {
     for (const [c, casts] of byCaster) {
       this.log(`${c.name}は<${sp.name}>を${casts.length > 1 ? `${casts.length}回` : ''}唱えた。`, 'spell', FXP([], '', c));
       yield 1;
-      for (const { t: to, msg, gain, poison, status } of casts) {
+      for (const [to, h] of casts) {   // 同じ出目でもう一度癒やす。HPは行に出た数だけ増える（上限で止まるのは、その仲間の最後の1回）
         pay(c, 1);
-        Object.assign(to, { hp: to.hp + gain, poison, status });
-        this.log(msg, '', FXP([to], 'heal'));
+        this.log(this.healOne(sp, to, h), '', FXP([to], 'heal'));
         yield 1;
       }
     }
