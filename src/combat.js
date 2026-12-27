@@ -7,7 +7,7 @@ import {
   isAlive, canAct, charAC, hitBonus, numAttacks, weaponDice, strBonus, initBonus,
   statusResist, drainLevel, maxSlots, shiftAlignment,
 } from './character.js';
-import { chooseActions, friendlyChoice, affects } from './ai.js';
+import { chooseActions, RUN, friendlyChoice, affects } from './ai.js';
 import { MAX_FLOOR } from './dungeon.js';
 // ログに添える「誰が行動し、誰が影響を受けたか」（画面で行を光らせるのに使う）。
 // a：行動した者、t：[[影響を受けた者, 種類]]。者は仲間 {p: id} か魔物のグループ {g}。種類は dmg・heal・st（状態異常）・buff
@@ -139,7 +139,9 @@ export function* battle(game, groups, opts = {}) {
     B.surprise = surprise;   // 不意打ちのターンは、先手を取った側も呪文を唱えられない（ブレスは吐ける）
     if (surprise !== 'monster') {
       const choices = chooseActions(game, B);
-      for (const c of party) if (canAct(c) && choices.has(c)) acts.push({ who: c, side: 'p', act: choices.get(c), init: R.d(10) + initBonus(c) });
+      // 逃走は行動順に入れず、パーティ全体の行動として、敵味方の誰よりも先に決める。失敗したら、このターンは敵だけが動く
+      if (choices === RUN) { yield* tryRun(game, B); if (B.result) break; }
+      else for (const c of party) if (canAct(c) && choices.has(c)) acts.push({ who: c, side: 'p', act: choices.get(c), init: R.d(10) + initBonus(c) });
     }
     if (surprise !== 'party') {
       for (const g of B.groups) for (const u of g.units) if (u.hp > 0) acts.push({ who: u, g, side: 'm', init: R.d(10) + Math.floor(g.mon.lv / 4) + (g.mon.flags.swift ? SWIFT_INIT : 0) - (g.mon.flags.slow ? SLOW_INIT : 0), tie: R.next() });
@@ -216,12 +218,19 @@ function pickMeleeTarget(B, pref) {
   return g || null;
 }
 
-// 逃走の成功率：基本75%。少人数なら上乗せし（倒れた仲間も数える）、動ける仲間の合計Lvが動ける魔物の合計Lv以上なら＋20%
+// 逃走の成功率：基本55%。少人数なら上乗せし（倒れた仲間も数える）、動ける仲間の合計Lvが動ける魔物の合計Lv以上なら＋20%。
+// 敵より先に判定するぶん、古典的作品の75%より低くして、全滅の平均を目安（10〜12回）に合わせている
 function escapeChance(party, B) {
   const small = { 1: 0.15, 2: 0.10, 3: 0.05 }[party.length] || 0;
   const ours = partyAble(party).reduce((s, c) => s + c.level, 0);
   const theirs = B.groups.reduce((s, g) => s + g.mon.lv * liveUnits(g).filter(u => !(u.asleep > 0) && !u.paralyzed).length, 0);
-  return Math.min(1, 0.75 + small + (ours >= theirs ? 0.20 : 0));
+  return Math.min(1, 0.55 + small + (ours >= theirs ? 0.20 : 0));
+}
+
+function* tryRun(game, B) {
+  if (R.chance(escapeChance(game.party, B))) { game.log('パーティは逃げ出した！', '', END); B.result = 'fled'; }
+  else game.log('逃げ出そうとしたが、回り込まれた！');
+  yield 1;
 }
 
 function* partyAction(game, B, c, act) {
@@ -276,12 +285,6 @@ function* partyAction(game, B, c, act) {
       if (it.use === 'heal') { const h = R.roll(it.dice); t.hp = Math.min(t.maxhp, t.hp + h); game.log(`${c.name}は${it.name}を使った。${t.name}のHPが${h}回復。`, '', FX(P(c), [[P(t), 'heal']])); }
       else if (it.use === 'cure') { t.poison = false; game.log(`${c.name}は${it.name}を使った。${t.name}の毒が消えた。`, '', FX(P(c), [[P(t), 'heal']])); }
       game.bag.splice(at, 1);
-      yield 1; return;
-    }
-    case 'run': {
-      if (B.noRun) { game.log('逃げられない！'); yield 1; return; }
-      if (R.chance(escapeChance(party, B))) { game.log('パーティは逃げ出した！', '', END); B.result = 'fled'; }
-      else game.log('逃げ出そうとしたが、回り込まれた！');
       yield 1; return;
     }
   }
