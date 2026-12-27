@@ -412,9 +412,9 @@ function* castSpell(game, B, c, sp, target) {
       yield 1; return;
     }
     case 'ward': {
-      // 1回で20%＋術者のレベル×0.5%（最大30%）。重ねがけしても50%まで
-      const add = Math.min(0.3, 0.2 + c.level * 0.005);
-      B.ward = Math.min(0.5, (B.ward || 0) + add);
+      // 1回で12%＋術者のレベル×0.3%（最大18%）。重ねがけしても WARD_MAX まで
+      const add = Math.min(0.18, 0.12 + c.level * 0.003);
+      B.ward = Math.min(WARD_MAX, (B.ward || 0) + add);
       game.log(`パーティは障壁に包まれた（呪文・ブレスを${Math.round(B.ward * 100)}%軽減）。`, '', FX(null, party.filter(isAlive).map(x => [P(x), 'buff'])));
       yield 1; return;
     }
@@ -703,6 +703,7 @@ function isResisted(B, g) {
   return r > 0 && R.chance(r);
 }
 // 味方の障壁（<守りの結界>）：魔物の呪文・ブレスのダメージを減らし、効果を防ぐ
+export const WARD_MAX = 0.3;   // 重ねがけの上限
 const wardCut = (B, d) => Math.max(0, Math.round(d * (1 - (B.ward || 0))));
 const wardBlocks = (B) => (B.ward || 0) > 0 && R.chance(B.ward);
 
