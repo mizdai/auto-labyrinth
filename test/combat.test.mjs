@@ -218,6 +218,36 @@ test('<亡者祓い>は、不死の魔物の呪文無効を受け、基本成功
   assert.ok(half.rate < 0.65 && half.rate > 0.3, `無効率が効いていない ${half.rate}`);
 });
 
+test('逃げる特性の魔物は、格差があると、無傷でも自分の番に1体ずつ逃げ出す', () => {
+  // 4体と60回戦い、最初のターンに無傷のまま動いた魔物の数と、そのうち逃げ出した数を数える
+  const many = (level, id, opts) => {
+    const out = { turns: 0, fled: 0 };
+    for (let seed = 1; seed <= 60; seed++) {
+      const g = partyAt(seed, level, 1);
+      const G = makeGroup(MONSTERS[id], 4);
+      let round = 0;
+      g.onLog = (x, cls, fx) => {
+        if (cls === 'turn') round++;
+        if (round !== 1) return;
+        const away = x === `${G.mon.name}は逃げ出した。`;
+        if (away) out.fled++;
+        if (away || (fx?.a?.g === G && /を攻撃/.test(x))) out.turns++;
+      };
+      // 打撃で傷つくと負傷の判定と区別できないので、一撃で倒れるか無傷かのどちらかになるようにする
+      for (const u of G.units) u.hp = u.max = 1;
+      fight(g, [G], opts);
+    }
+    return out;
+  };
+  const lv = MONSTERS.imp.lv;
+  for (const opts of [undefined, { lair: true }]) {
+    const { turns, fled } = many(lv + 6, 'imp', opts);
+    assert.ok(turns > 40 && fled / turns > 0.15 && fled / turns < 0.45, `逃げた割合が偏っている：${fled}/${turns}`);
+  }
+  assert.equal(many(lv + 5, 'imp').fled, 0, '格差が足りないのに、無傷で逃げた');
+  assert.equal(many(lv + 6, 'slime').fled, 0, '逃げる特性のない魔物が逃げた');
+});
+
 // 敵を動けない状態にして1戦し、その敵が最初に動くまでに飛ばした行動の数を返す
 function skipped(state, turns) {
   const g = partyAt(3, 20, 5);
