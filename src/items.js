@@ -1,5 +1,8 @@
 // アイテム定義（オリジナル）
 // [id, 名前, 未鑑定名, 種類, 価格, 装備可能職(キー文字), 性能, 出現開始階(0=店売り)]
+// 価格：普通の品は、強くなるほど上がり方をゆるめる（終盤は拾って売る数が多く、お金が余りすぎるため）。
+// レア（rare）は、特別感が出るように桁を上げておく
+// scarce：出始めの階では出にくい品（レアの高い品と同じ扱い。game.js の dropItem）
 import { parseDice } from './rng.js';
 
 const ALL = 'FMPTBSLN';
@@ -18,15 +21,15 @@ const RAW = [
   ['cursedblade', '血錆の剣',     '剣',       'weapon', 50,    'FSL',     { dmg: '1d8', hit: -3, cursed: true }, 2],
   ['axe1',        '鋼の戦斧',       '斧',       'weapon', 1500,  'FSL',     { dmg: '1d10+1' }, 3],
   ['staff1',      '白樺の杖',         '杖',       'weapon', 700,   ALL,       { dmg: '1d5+1', hit: 1 }, 3],
-  ['longsword2',  '白鋼の長剣',       '剣',       'weapon', 4000,  'FSL',     { dmg: '1d8+2', hit: 2 }, 4],
-  ['mace2',       '修道騎士の槌',       '鈍器',     'weapon', 3500,  'FPBSL',   { dmg: '1d7+2', hit: 2 }, 4],
-  ['shortsword2', '銀狐の小剣',       '剣',       'weapon', 3000,  'FTSLN',   { dmg: '1d6+2', hit: 2 }, 4],
-  ['katana',      '秋水の打刀',         '刀',       'weapon', 8000,  'SN',      { dmg: '2d6+1', hit: 2 }, 5],
-  ['mageslayer',  '魔断ちの剣',   '剣',       'weapon', 10000, 'FSL',     { dmg: '1d10+2', hit: 3, slay: 'caster' }, 6],
-  ['shadowknife', '影縫いの短刀', '短い刃物', 'weapon', 9000,  'TN',      { dmg: '1d6+3', hit: 4 }, 6],
-  ['dragonspear', '竜殺しの槍',   '槍',       'weapon', 12000, 'FSL',     { dmg: '2d6+2', hit: 2, slay: 'dragon' }, 7],
-  ['holymace',    '聖者の戦槌',     '鈍器',     'weapon', 15000, 'PBL',     { dmg: '2d6+3', hit: 3, slay: 'undead' }, 7],
-  ['longsword3',  '王家の長剣',       '剣',       'weapon', 20000, 'FSL',     { dmg: '1d8+3', hit: 3 }, 7],
+  ['longsword2',  '白鋼の長剣',       '剣',       'weapon', 3200,  'FSL',     { dmg: '1d8+2', hit: 2 }, 4],
+  ['mace2',       '修道騎士の槌',       '鈍器',     'weapon', 3000,  'FPBSL',   { dmg: '1d7+2', hit: 2 }, 4],
+  ['shortsword2', '銀狐の小剣',       '剣',       'weapon', 2700,  'FTSLN',   { dmg: '1d6+2', hit: 2 }, 4],
+  ['katana',      '秋水の打刀',         '刀',       'weapon', 5300,  'SN',      { dmg: '2d6+1', hit: 2 }, 5],
+  ['mageslayer',  '魔断ちの剣',   '剣',       'weapon', 6200,  'FSL',     { dmg: '1d10+2', hit: 3, slay: 'caster' }, 6],
+  ['shadowknife', '影縫いの短刀', '短い刃物', 'weapon', 5700,  'TN',      { dmg: '1d6+3', hit: 4 }, 6],
+  ['dragonspear', '竜殺しの槍',   '槍',       'weapon', 7000,  'FSL',     { dmg: '2d6+2', hit: 2, slay: 'dragon' }, 7],
+  ['holymace',    '聖者の戦槌',     '鈍器',     'weapon', 8200,  'PBL',     { dmg: '2d6+3', hit: 3, slay: 'undead' }, 7],
+  ['longsword3',  '王家の長剣',       '剣',       'weapon', 10000, 'FSL',     { dmg: '1d8+3', hit: 3 }, 7],
   ['wavesword',   '海鳴りの剣',     '剣',       'weapon', 20000, 'FSL',     { rare: 1, dmg: '2d6+3', hit: 3 }, 6],
   ['dawnsword',   '黎明の剣',     '剣',       'weapon', 30000, 'FSL',     { rare: 1, dmg: '2d8+3', hit: 4 }, 8],
   ['rainkatana',  '時雨丸',       '刀',       'weapon', 30000, 'SN',      { rare: 1, dmg: '2d8+2', hit: 4, crit: 0.05 }, 8],
@@ -45,35 +48,35 @@ const RAW = [
   ['leather1',    '鋲打ちの革鎧',       '鎧',   'armor', 1000,  'FPTBSLN', { ac: 3 }, 2],
   ['chain1',      '鋼の鎖帷子',     '鎧',   'armor', 1200,  'FPBSLN',   { ac: 4 }, 2],
   ['cursedarmor', '棺守りの鎧',       '鎧',   'armor', 50,    'FPSL',    { ac: -2, cursed: true }, 3],
-  ['leather2',    '黒鹿の革鎧',       '鎧',   'armor', 3000,  'FPTBSLN', { ac: 4 }, 4],
-  ['plate1',      '鋼の甲冑',     '鎧',   'armor', 6000,  'FSL',     { ac: 6 }, 4],
-  ['chain2',      '白鋼の鎖帷子',     '鎧',   'armor', 4000,  'FPBSLN',   { ac: 5 }, 5],
-  ['plate2',      '古強者の鎧',     '鎧',   'armor', 15000, 'FSL',     { ac: 7 }, 6],
+  ['leather2',    '黒鹿の革鎧',       '鎧',   'armor', 2700,  'FPTBSLN', { ac: 4 }, 4],
+  ['plate1',      '鋼の甲冑',     '鎧',   'armor', 4300,  'FSL',     { ac: 6 }, 4],
+  ['chain2',      '白鋼の鎖帷子',     '鎧',   'armor', 3200,  'FPBSLN',   { ac: 5 }, 5],
+  ['plate2',      '古強者の鎧',     '鎧',   'armor', 8200,  'FSL',     { ac: 7 }, 6],
   ['obsidianmail','黒曜の鎧',     '鎧',   'armor', 30000, 'FSL',     { rare: 1, ac: 8 }, 8],
   ['silkchain',   '銀糸の鎖帷子', '鎧',   'armor', 16000, 'FPBSLN',   { rare: 1, ac: 6 }, 6],
-  ['shadowgarb',  '夜鴉の装束',     '衣',   'armor', 12000, 'TN',      { ac: 6 }, 7],
+  ['shadowgarb',  '夜鴉の装束',     '衣',   'armor', 7000,  'TN',      { ac: 6 }, 7],
   ['dragonmail',  '古竜の甲冑',     '鎧',   'armor', 70000, 'FSL',     { rare: 2, ac: 10, save: 0.1 }, 9],
   // 盾
   ['smallshield', '小盾',         '盾',   'shield', 20,    'FPTBSLN', { ac: 1 }, 0],
   ['shoulder',    '肩当て',       '盾',   'shield', 1500,  'FTSLN', { ac: 2 }, 3],
   ['largeshield', '大盾',         '盾',   'shield', 40,    'FPSL',  { ac: 2 }, 0],
   ['shield1',     '鋼の大盾',       '盾',   'shield', 1500,  'FPSL',  { ac: 3 }, 3],
-  ['shield2',     '獅子紋の盾',       '盾',   'shield', 8000,  'FPSLN',  { ac: 4 }, 6],
+  ['shield2',     '獅子紋の盾',       '盾',   'shield', 5300,  'FPSLN',  { ac: 4 }, 6],
   ['bastionshield','不落の盾',     '盾',   'shield', 30000, 'FPL',   { rare: 1, ac: 5 }, 8],
   ['wardshield',  '聖堂騎士の盾',     '盾',   'shield', 40000, 'FPL',   { rare: 2, ac: 6, save: 0.1 }, 9],
   // 兜
   ['helm',        '兜',         '兜',   'helm', 100,   'FPSLN', { ac: 1 }, 0],
-  ['helm1',       '鋼の兜',       '兜',   'helm', 3000,  'FPSLN', { ac: 2 }, 4],
-  ['helm2',       '獅子面の兜',       '兜',   'helm', 15000, 'FPSL', { ac: 3 }, 8],
+  ['helm1',       '鋼の兜',       '兜',   'helm', 2700,  'FPSLN', { ac: 2 }, 4],
+  ['helm2',       '獅子面の兜',       '兜',   'helm', 8200,  'FPSL', { ac: 3 }, 8],
   // 籠手
   ['leatherglove', '革の手甲',    '籠手', 'gloves', 300,   'FPTBSLN', { ac: 1 }, 0],
   ['gauntlet',    '鉄の籠手',     '籠手', 'gloves', 2000,  'FPSL',  { ac: 1 }, 3],
-  ['silverglove', '月銀の籠手',     '籠手', 'gloves', 20000, 'FPSLN', { ac: 3 }, 7],
+  ['silverglove', '月銀の籠手',     '籠手', 'gloves', 10000, 'FPSLN', { ac: 3 }, 7],
   // 装身具
-  ['ringguard',   '翡翠の指輪',   '指輪', 'acc', 3000,  ALL, { ac: 1 }, 3],
-  ['ringheal',    '若葉の指輪',   '指輪', 'acc', 20000, ALL, { regen: 1 }, 6],
+  ['ringguard',   '翡翠の指輪',   '指輪', 'acc', 2700,  ALL, { ac: 1 }, 3],
+  ['ringheal',    '若葉の指輪',   '指輪', 'acc', 10000, ALL, { regen: 1 }, 6],
   ['moonring',    '月光の指輪', '指輪', 'acc', 20000, ALL, { rare: 1, ac: 2, save: 0.1 }, 6],
-  ['amulet',      '聖遺物の首飾り', '首飾り', 'acc', 25000, ALL, { ac: 2, save: 0.15 }, 8],
+  ['amulet',      '聖遺物の首飾り', '首飾り', 'acc', 11700, ALL, { ac: 2, save: 0.15, scarce: true }, 8],
   // 消耗品
   ['potion',      '傷薬',         '薬',   'item', 50,   ALL, { use: 'heal', dice: '1d8+2' }, 0],
   ['antidote',    '毒消し薬',       '薬',   'item', 30,   ALL, { use: 'cure' }, 0],
