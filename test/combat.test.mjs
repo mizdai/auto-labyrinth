@@ -217,23 +217,31 @@ test('<亡者祓い>は、不死の魔物の呪文無効を受け、基本成功
   assert.ok(half.rate < 0.65 && half.rate > 0.3, `無効率が効いていない ${half.rate}`);
 });
 
-test('逃げる特性の魔物は、格差があると戦う前に逃げ出す。格差がないときと玄室では逃げない', () => {
-  // 魔物の組み合わせごとに60回戦い、逃げ出したグループの数と、戦わずに終わった回数を数える
+test('逃げる特性の魔物は、格差があると戦う前に1体ずつ逃げ出す。格差がないときと玄室では逃げない', () => {
+  // 魔物の組み合わせ（各4体）ごとに60回戦い、逃げ出した数と、戦わずに終わった回数を数える
   const many = (level, ids, opts) => {
-    const out = { scared: 0, peace: 0, names: new Set() };
+    const out = { scared: 0, some: 0, peace: 0, names: new Set() };
     for (let seed = 1; seed <= 60; seed++) {
       const g = partyAt(seed, level, 1);
       const exp = g.party.map(c => c.exp);
-      g.onLog = (x) => { const m = /^(.+?)(?:たち)?は、こちらを見て逃げ出した。$/.exec(x); if (m) { out.scared++; out.names.add(m[1]); } };
-      const B = fight(g, ids.map(id => makeGroup(MONSTERS[id], 2)), opts);
-      if (B.result === 'peace') { out.peace++; assert.deepEqual(g.party.map(c => c.exp), exp, '逃げた魔物の経験値が入った'); }
+      const lines = [];
+      g.onLog = (x) => { const m = /^(.+?)(\d+)体は、こちらを見て逃げ出した。$/.exec(x); if (m) lines.push([m[1], +m[2]]); };
+      const groups = ids.map(id => makeGroup(MONSTERS[id], 4));
+      const B = fight(g, groups, opts);
+      assert.ok(lines.length <= 1, '同じグループの逃走が、何行にも分かれた');
+      for (const [name, n] of lines) {
+        out.scared += n; out.names.add(name);
+        if (n < 4) out.some++;
+        assert.equal(groups[0].units.length, 4 - n, 'ログの数と、残った数が合わない');
+      }
+      if (B.result === 'peace') { out.peace++; assert.equal(lines[0][1], 4); assert.deepEqual(g.party.map(c => c.exp), exp, '逃げた魔物の経験値が入った'); }
     }
     return out;
   };
   const lv = MONSTERS.imp.lv;
   const alone = many(lv + 6, ['imp']);
-  assert.ok(alone.scared > 15 && alone.scared < 45, `逃げた回数が偏っている：${alone.scared}/60`);
-  assert.equal(alone.peace, alone.scared, '全部逃げたのに、戦闘が続いた');
+  assert.ok(alone.scared > 90 && alone.scared < 150, `逃げた数が偏っている：${alone.scared}/240`);
+  assert.ok(alone.some > 40, `一部だけ逃げることが少なすぎる：${alone.some}/60`);
   // 逃げない魔物が残れば、そのまま戦う
   const mixed = many(lv + 6, ['imp', 'slime']);
   assert.deepEqual([...mixed.names], [MONSTERS.imp.name]);

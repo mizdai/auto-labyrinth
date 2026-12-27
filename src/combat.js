@@ -95,7 +95,7 @@ const SWIFT_INIT = 3;
 const SLOW_INIT = 3;
 
 // 戦闘本体。result: 'win' | 'fled' | 'wipe' を B.result に入れる
-// 逃げる特性（flee）の魔物は、パーティの平均レベルが自分のレベルよりこれだけ高いと、戦う前にグループごと逃げ出すことがある。
+// 逃げる特性（flee）の魔物は、パーティの平均レベルが自分のレベルよりこれだけ高いと、戦う前に1体ずつ逃げ出すことがある。
 // 玄室の魔物は、守る場所があるので逃げない
 const SCARED_GAP = 6, SCARED_CHANCE = 0.5;
 export const scaredOff = (game, m) => !!m.flags.flee && partyLevel(game) >= m.lv + SCARED_GAP;
@@ -127,11 +127,15 @@ export function* battle(game, groups, opts = {}) {
     if (act === 'leave') { B.result = 'peace'; game.battle = null; return B; }
   }
 
-  // 格上のパーティを見て逃げ出す魔物。残ったグループとは、ふつうに戦う
+  // 格上のパーティを見て逃げ出す魔物。1体ずつ決め、ログはグループごとに1行にまとめる。残った魔物とは、ふつうに戦う
   if (!B.boss && !B.lair) {
-    for (const g of B.groups.filter(g => scaredOff(game, g.mon) && R.chance(SCARED_CHANCE))) {
-      B.groups = B.groups.filter(x => x !== g);
-      game.log(`${g.mon.name}${g.units.length > 1 ? 'たち' : ''}は、こちらを見て逃げ出した。`);
+    for (const g of B.groups.filter(g => scaredOff(game, g.mon))) {
+      const met = g.units.length;
+      g.units = g.units.filter(() => !R.chance(SCARED_CHANCE));
+      const gone = met - g.units.length;
+      if (!gone) continue;
+      if (!g.units.length) B.groups = B.groups.filter(x => x !== g);
+      game.log(`${g.mon.name}${met > 1 ? `${gone}体` : ''}は、こちらを見て逃げ出した。`);
       yield 1;
     }
     // 戦わずに済んだので、友好的な相手と別れたときと同じ扱い（経験値も宝箱もない）
