@@ -412,8 +412,8 @@ function* castSpell(game, B, c, sp, target) {
       yield 1; return;
     }
     case 'ward': {
-      // 1回で12%＋術者のレベル×0.3%（最大18%）。重ねがけしても WARD_MAX まで
-      const add = Math.min(0.18, 0.12 + c.level * 0.003);
+      // 1回で8%＋術者のレベル×0.3%（最大14%）。重ねがけしても WARD_MAX まで
+      const add = Math.min(0.14, 0.08 + c.level * 0.003);
       B.ward = Math.min(WARD_MAX, (B.ward || 0) + add);
       game.log(`パーティは障壁に包まれた（呪文・ブレスを${Math.round(B.ward * 100)}%軽減）。`, '', FX(null, party.filter(isAlive).map(x => [P(x), 'buff'])));
       yield 1; return;
