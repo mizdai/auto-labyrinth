@@ -443,6 +443,21 @@ test('〈生命の収奪〉は、敵が唱えても味方が唱えても、残�
   assert.ok(ours >= 5 && theirs >= 5, `味方${ours} 敵${theirs}`);
 });
 
+test('ゾンビ・ワーウルフ・ヴァンパイア・グレーターデーモンの打撃は、冒険者を麻痺させる', () => {
+  for (const id of ['zombie', 'werewolf', 'vampire', 'greaterdemon']) {
+    let n = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = partyAt(seed, 8, 9);
+      for (const c of g.party) { c.spells = []; c.stats.str = 1; c.equip.weapon = null; c.hp = c.maxhp = 99999; }
+      const group = makeGroup(MONSTERS[id], 1);
+      group.units[0].hp = group.units[0].max = 99999;
+      const it = battle(g, [group], { noRun: true });
+      for (let i = 0; i < 150 && !it.next().done; i++) if (g.party.some(c => c.status === 'paralyzed')) { n++; break; }
+    }
+    assert.ok(n >= 5, `${id} ${n}`);
+  }
+});
+
 test('打撃で石化させる魔物は、どれも冒険者を石化させ、自分には石化の呪文が効かない', () => {
   const list = Object.values(MONSTERS).filter(m => m.flags.stone);
   assert.deepEqual(list.map(m => m.name).sort(), ['アイアンコロッサス', 'カオスビースト', 'ガーゴイル', 'コカトリス', 'バジリスク', 'メデューサ'].sort());
