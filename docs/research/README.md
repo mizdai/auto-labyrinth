@@ -101,6 +101,8 @@
 | 20261227-09-research-ward-balance-request.md | research | 依頼 | 〈守りの結界〉の軽減上限の比較検証 |
 | 20261227-10-dev-ward-balance-report.md | dev | 報告 | 上記の結果：上限だけでは変わらず、1回あたりの軽減率も下げると効く（条件Eを採用、ea742ff。その後、1回あたり8%＋Lv×0.3%・最大14%に変更、690a55b） |
 | 20261227-11-research-instant-death-spell-request.md | research | 依頼 | 即死・石化・麻痺・生命吸収の呪文の比較検証 |
-| 20261227-12-dev-instant-death-spell-report.md | dev | 報告 | 上記の結果：5案とも全滅の回数は変わったと言えない。〈亡者祓い〉に無効率の1/2を適用する案だけを推奨（採否は未定） |
+| 20261227-12-dev-instant-death-spell-report.md | dev | 報告 | 上記の結果：5案とも全滅の回数は変わったと言えない。〈亡者祓い〉に無効率の1/2を適用する案だけを推奨（その後、無効率をそのまま適用・基本成功率80%で採用、d163b37） |
+| 20261227-13-research-status-ailment-report.md | research | 報告・依頼 | 古典作品の麻痺・石化の仕様と、石化を即死から分ける案の比較検証 |
+| 20261227-14-dev-status-ailment-report.md | dev | 報告 | 上記の結果：石化は「治らない・打撃は半減」の状態にする案を推奨、麻痺は現行のまま（採否は未定） |
 
 一覧は開発担当が更新する。
