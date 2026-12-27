@@ -132,11 +132,13 @@ function chooseActionsInner(game, B) {
     if (party.some(canAct)) return RUN;
   }
   // 早期撤退：手ごわい相手なら、傷つく前でも退くことがある。
-  // 敵味方の両方が動ける最初のラウンドに一度だけ決める（強敵に挑む機会を残すため、確率は最大40%）
-  if (!B.noRun && !B.surprise && !B.earlyChecked) {
-    B.earlyChecked = true;
+  // 敵味方の両方が動ける最初のラウンドに一度だけ決める（強敵に挑む機会を残すため、確率は最大40%）。
+  // 退くと決めたら、回り込まれても次のターンにまた逃げる。相手が手ごわくなくなったら（早期撤退の確率が0になったら）戦いに戻り、もう早期撤退はしない
+  if (!B.noRun && !B.surprise && (!B.earlyChecked || B.leaving)) {
     const p = earlyRunChance(party, groups, dg);
-    if (p > 0 && party.some(canAct) && R.chance(p)) return RUN;
+    B.leaving = p > 0 && party.some(canAct) && (B.leaving || R.chance(p));
+    B.earlyChecked = true;
+    if (B.leaving) return RUN;
   }
 
   const healTargets = new Set();

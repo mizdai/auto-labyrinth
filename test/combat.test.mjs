@@ -98,6 +98,26 @@ test('戦闘中に倒れた仲間はHP 0%と数えて、逃げるかどうかを
   assert.equal(runs(0, { noRun: true }), false, '逃げられない戦闘で、逃げようとした');
 });
 
+test('傷つく前に退くと決めたら、失敗しても逃げ続け、相手が手ごわくなくなったら戦いに戻る', () => {
+  let began = 0;
+  for (let s = 1; s <= 40; s++) {
+    const g = partyAt(s, 12, 9);
+    const B = { groups: [makeGroup(MONSTERS.lesserdemon, 4), makeGroup(MONSTERS.greaterdemon, 3)], round: 1, partyAC: 0, baseAC: 0, ward: 0,
+      noRun: false, aliveAtStart: g.party.filter(isAlive).map(c => c.id) };
+    const first = chooseActions(g, B) === RUN;
+    const next = () => { B.round++; return chooseActions(g, B) === RUN; };
+    if (!first) { assert.ok(![next(), next(), next()].some(Boolean), `シード${s} 最初に退かなかったのに、無傷のまま逃げ出した`); continue; }
+    began++;
+    assert.deepEqual([next(), next()], [true, true], `シード${s} 退くと決めたのに、次のターンに戦いに戻った`);
+    const gone = B.groups.pop();
+    B.groups[0].units.splice(1);
+    assert.equal(next(), false, `シード${s} 相手が1体になったのに、まだ逃げようとした`);
+    B.groups.push(gone);
+    assert.equal(next(), false, `シード${s} 戦いに戻ったあと、無傷のまままた逃げ出した`);
+  }
+  assert.ok(began >= 5, `退くと決めたのが${began}回では、確かめるのに足りない`);
+});
+
 test('逃走は、敵味方の誰よりも先に決まる：成功すればそのまま終わり、失敗すれば敵だけが動く', () => {
   let fled = 0, failed = 0;
   for (let s = 1; s <= 200; s++) {
