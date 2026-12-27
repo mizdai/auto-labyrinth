@@ -93,5 +93,7 @@
 | 20261227-01-research-monster-melee-report.md | research | 報告 | 敵の打撃の固定加算と外伝作品の比較 |
 | 20261227-02-dev-monster-melee-reply.md | dev | 回答 | 魔物の打撃の一覧と、移行案・調整案の比較 |
 | 20261227-03-dev-monster-melee-adopted.md | dev | 報告 | 魔物の打撃：採用した案 |
+| 20261227-04-research-deep-floor-melee-request.md | research | 依頼 | 地下9〜10階の打撃力の逆転の原因調査 |
+| 20261227-05-dev-deep-floor-melee-report.md | dev | 報告 | 上記の調査結果（主因は冒険者の成長、打撃は変更不要） |
 
 一覧は開発担当が更新する。
