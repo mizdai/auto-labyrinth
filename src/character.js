@@ -418,8 +418,8 @@ export const expNext = (c) => expFor(c.cls, c.level + 1);
 
 // 宿で呼ぶ。上がった場合はメッセージ配列を返す
 // 宿屋で呼ぶ。上がった場合は、1レベルごとに
-//   「〇〇はレベル6に上がった！」「HP 53→71　力 15→16」「<癒しの手>の呪文を覚えた！」
-// の形のメッセージを返す（2行目は変化した値だけ、3行目は覚えた呪文があるときだけ）
+//   「〇〇はレベル6に上がった！」「HP 53→71　力 15→16」「〈癒しの手〉の呪文を覚えた！」
+// の形のメッセージを返す（2行目は変化した値だけ、3行目からは覚えた呪文があるときだけ、1つずつ）
 export function tryLevelUp(c) {
   const msgs = [];
   while (c.exp >= expNext(c)) {
@@ -448,7 +448,7 @@ export function tryLevelUp(c) {
     const learned = knownSpells(c).filter(s => !beforeSpells.has(s.id)).map(s => s.name);
     msgs.push(`${c.name}はレベル${c.level}に上がった！`);
     msgs.push(changes.join('　'));
-    if (learned.length) msgs.push(`${learned.map(n => `<${n}>`).join('、')}の呪文を覚えた！`);
+    for (const n of learned) msgs.push(`〈${n}〉の呪文を覚えた！`);
     // 生命力が2以下になったら老衰で亡くなる（蘇生できない）
     if (c.stats.vit <= 2) {
       c.status = 'lost'; c.hp = 0;

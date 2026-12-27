@@ -54,14 +54,14 @@ test('麻痺と毒は、残り回数の多い仲間が治す', () => {
   assert.deepEqual(planned(g), [back, 'hogushi', hurt]);
 });
 
-test('毒の仲間を<生命の恩寵>で癒やすときは、<解毒の祈り>を使わない', () => {
+test('毒の仲間を〈生命の恩寵〉で癒やすときは、〈解毒の祈り〉を使わない', () => {
   const { g, back, hurt } = campParty();
   hurt.hp = 10; hurt.poison = true;
   back.mp.priest = [0, 0, 1, 0, 0, 3, 0];
   for (const _ of g.camp(1.0));
   assert.equal(hurt.hp, 100);
   assert.equal(hurt.poison, false);
-  assert.equal(back.mp.priest[2], 1, '<解毒の祈り>の回数が減っている');
+  assert.equal(back.mp.priest[2], 1, '〈解毒の祈り〉の回数が減っている');
 });
 
 test('傷の手当てより、毒を治す回数を優先して残す', () => {
@@ -87,7 +87,7 @@ test('術者が1回ごとに入れ替わっても、ログは術者ごとに「�
   const lines = [];
   g.onLog = (t) => lines.push(t);
   for (const _ of g.camp(1.0));
-  assert.deepEqual(lines.filter(t => t.includes('唱えた')), [`${front.name}は<癒しの手>を5回唱えた。`, `${back.name}は<癒しの手>を4回唱えた。`]);
+  assert.deepEqual(lines.filter(t => t.includes('唱えた')), [`${front.name}は〈癒しの手〉を5回唱えた。`, `${back.name}は〈癒しの手〉を4回唱えた。`]);
   assert.equal(front.mp.priest[0] + back.mp.priest[0], 0);
   const healed = lines.map(t => /のHPが(\d+)回復/.exec(t)).filter(Boolean).reduce((n, m) => n + +m[1], 0);
   assert.equal(hurt.hp, 10 + healed);

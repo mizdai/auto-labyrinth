@@ -41,8 +41,8 @@ const PRESSURE_K = 4;   // 1ターンに残りHPの2割を失う見込みで、�
 const spellDanger = (game, B, dg) => Math.max(dg, enemyPressure(game, B) * PRESSURE_K);
 
 const HEALS = ['iyashi', 'naoshi', 'ooiyashi', 'kaifuku'].map(id => SPELL_BY_ID[id]);
-// ---- 帰還の呪文（<帰還の祈り>・<転移の門>）の温存 ----
-// どちらもレベル6で、同じレベル6の呪文（<生命の恩寵>・<業火>）と回数を共有している。
+// ---- 帰還の呪文（〈帰還の祈り〉・〈転移の門〉）の温存 ----
+// どちらもレベル6で、同じレベル6の呪文（〈生命の恩寵〉・〈業火〉）と回数を共有している。
 // 迷宮の中では、パーティ全体で帰還の呪文を最低1回分残す。非常時と城下町では温存しない。
 let reserveCtx = null;   // { game, emergency }
 function returnSlots(game) {
@@ -50,8 +50,8 @@ function returnSlots(game) {
   for (const m of game.party) {
     if (!canAct(m)) continue;
     const ms = maxSlots(m);
-    if (ms.priest[5] > 0) n += m.mp.priest[5];   // <帰還の祈り>
-    if (ms.mage[5] > 0) n += m.mp.mage[5];       // <転移の門>
+    if (ms.priest[5] > 0) n += m.mp.priest[5];   // 〈帰還の祈り〉
+    if (ms.mage[5] > 0) n += m.mp.mage[5];       // 〈転移の門〉
   }
   return n;
 }
@@ -409,7 +409,7 @@ import { CLASSES } from './data.js';
 
 // 野営での回復計画：[caster, spell, target] を返す
 // hurtBelow: この割合未満のHPの仲間を回復対象にする
-// 順番：蘇生 → 麻痺 → HP → 毒。毒はHPのあとに治す（<生命の恩寵>で癒やせば毒も消えるので、先に治すと<解毒の祈り>が無駄になる）
+// 順番：蘇生 → 麻痺 → HP → 毒。毒はHPのあとに治す（〈生命の恩寵〉で癒やせば毒も消えるので、先に治すと〈解毒の祈り〉が無駄になる）
 function campPlanInner(game, hurtBelow, atInn) {
   const party = game.party;
   // 蘇生
@@ -444,7 +444,7 @@ function mostSlots(party, sp) {
   return best;
 }
 // 野営で唱える回復の呪文：高位の呪文は戦闘用に残し、全員の中でいちばん低いレベルから使う。同じレベルなら、残り回数の多い人が唱える。
-// <解毒の祈り>と回数を共有するレベル3は、いま毒を受けている人数分には手をつけない。毒の仲間がいなくても、最後の1回は後回しにする
+// 〈解毒の祈り〉と回数を共有するレベル3は、いま毒を受けている人数分には手をつけない。毒の仲間がいなくても、最後の1回は後回しにする
 function campHeal(party, poisoned) {
   const { gedoku } = SPELL_BY_ID;
   const cures = party.reduce((n, c) => n + (canCast(c, gedoku) ? c.mp.priest[gedoku.lv - 1] : 0), 0);
