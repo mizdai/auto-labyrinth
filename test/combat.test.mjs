@@ -217,37 +217,34 @@ test('<亡者祓い>は、不死の魔物の呪文無効を受け、基本成功
   assert.ok(half.rate < 0.65 && half.rate > 0.3, `無効率が効いていない ${half.rate}`);
 });
 
-test('逃げる特性の魔物は、格差があると戦う前に1体ずつ逃げ出す。格差がないときと玄室では逃げない', () => {
-  // 魔物の組み合わせ（各4体）ごとに60回戦い、逃げ出した数と、戦わずに終わった回数を数える
-  const many = (level, ids, opts) => {
-    const out = { scared: 0, some: 0, peace: 0, names: new Set() };
+test('逃げる特性の魔物は、格差があると、無傷でも自分の番に1体ずつ逃げ出す', () => {
+  // 4体と60回戦い、最初のターンに無傷のまま動いた魔物の数と、そのうち逃げ出した数を数える
+  const many = (level, id, opts) => {
+    const out = { turns: 0, fled: 0 };
     for (let seed = 1; seed <= 60; seed++) {
       const g = partyAt(seed, level, 1);
-      const exp = g.party.map(c => c.exp);
-      const lines = [];
-      g.onLog = (x) => { const m = /^(.+?)(\d+)体は、こちらを見て逃げ出した。$/.exec(x); if (m) lines.push([m[1], +m[2]]); };
-      const groups = ids.map(id => makeGroup(MONSTERS[id], 4));
-      const B = fight(g, groups, opts);
-      assert.ok(lines.length <= 1, '同じグループの逃走が、何行にも分かれた');
-      for (const [name, n] of lines) {
-        out.scared += n; out.names.add(name);
-        if (n < 4) out.some++;
-        assert.equal(groups[0].units.length, 4 - n, 'ログの数と、残った数が合わない');
-      }
-      if (B.result === 'peace') { out.peace++; assert.equal(lines[0][1], 4); assert.deepEqual(g.party.map(c => c.exp), exp, '逃げた魔物の経験値が入った'); }
+      const G = makeGroup(MONSTERS[id], 4);
+      let round = 0;
+      g.onLog = (x, cls, fx) => {
+        if (cls === 'turn') round++;
+        if (round !== 1) return;
+        const away = x === `${G.mon.name}は逃げ出した。`;
+        if (away) out.fled++;
+        if (away || (fx?.a?.g === G && /を攻撃/.test(x))) out.turns++;
+      };
+      // 打撃で傷つくと負傷の判定と区別できないので、一撃で倒れるか無傷かのどちらかになるようにする
+      for (const u of G.units) u.hp = u.max = 1;
+      fight(g, [G], opts);
     }
     return out;
   };
   const lv = MONSTERS.imp.lv;
-  const alone = many(lv + 6, ['imp']);
-  assert.ok(alone.scared > 90 && alone.scared < 150, `逃げた数が偏っている：${alone.scared}/240`);
-  assert.ok(alone.some > 40, `一部だけ逃げることが少なすぎる：${alone.some}/60`);
-  // 逃げない魔物が残れば、そのまま戦う
-  const mixed = many(lv + 6, ['imp', 'slime']);
-  assert.deepEqual([...mixed.names], [MONSTERS.imp.name]);
-  assert.equal(mixed.peace, 0);
-  assert.equal(many(lv + 5, ['imp']).scared, 0, '格差が足りないのに逃げた');
-  assert.equal(many(lv + 6, ['imp'], { lair: true }).scared, 0, '玄室の魔物が逃げた');
+  for (const opts of [undefined, { lair: true }]) {
+    const { turns, fled } = many(lv + 6, 'imp', opts);
+    assert.ok(turns > 40 && fled / turns > 0.15 && fled / turns < 0.45, `逃げた割合が偏っている：${fled}/${turns}`);
+  }
+  assert.equal(many(lv + 5, 'imp').fled, 0, '格差が足りないのに、無傷で逃げた');
+  assert.equal(many(lv + 6, 'slime').fled, 0, '逃げる特性のない魔物が逃げた');
 });
 
 // 敵を動けない状態にして1戦し、その敵が最初に動くまでに飛ばした行動の数を返す

@@ -95,11 +95,6 @@ const SWIFT_INIT = 3;
 const SLOW_INIT = 3;
 
 // 戦闘本体。result: 'win' | 'fled' | 'wipe' を B.result に入れる
-// 逃げる特性（flee）の魔物は、パーティの平均レベルが自分のレベルよりこれだけ高いと、戦う前に1体ずつ逃げ出すことがある。
-// 玄室の魔物は、守る場所があるので逃げない
-const SCARED_GAP = 6, SCARED_CHANCE = 0.5;
-export const scaredOff = (game, m) => !!m.flags.flee && partyLevel(game) >= m.lv + SCARED_GAP;
-
 export function* battle(game, groups, opts = {}) {
   const party = game.party;
   const B = { groups, round: 0, partyAC: game.dungeonAC || 0, baseAC: game.dungeonAC || 0, result: null, exp: 0, gold: 0, boss: !!opts.boss, lair: !!opts.lair, noRun: !!opts.noRun || !!opts.boss, ward: game.dungeonWard || 0 };
@@ -125,21 +120,6 @@ export function* battle(game, groups, opts = {}) {
     }
     // 立ち去ったときは、戦わずに済んだ（peace）。逃げたときと違って、1歩下がらず、玄室も片付いた扱い
     if (act === 'leave') { B.result = 'peace'; game.battle = null; return B; }
-  }
-
-  // 格上のパーティを見て逃げ出す魔物。1体ずつ決め、ログはグループごとに1行にまとめる。残った魔物とは、ふつうに戦う
-  if (!B.boss && !B.lair) {
-    for (const g of B.groups.filter(g => scaredOff(game, g.mon))) {
-      const met = g.units.length;
-      g.units = g.units.filter(() => !R.chance(SCARED_CHANCE));
-      const gone = met - g.units.length;
-      if (!gone) continue;
-      if (!g.units.length) B.groups = B.groups.filter(x => x !== g);
-      game.log(`${g.mon.name}${met > 1 ? `${gone}体` : ''}は、こちらを見て逃げ出した。`);
-      yield 1;
-    }
-    // 戦わずに済んだので、友好的な相手と別れたときと同じ扱い（経験値も宝箱もない）
-    if (!B.groups.length) { B.result = 'peace'; game.battle = null; return B; }
   }
 
   // 不意打ち判定
@@ -646,6 +626,11 @@ function monsterSpells(m) {
   return pool;
 }
 
+// 逃げる特性（flee）の魔物は、深手を負う（残りHPが半分未満）か、パーティの平均レベルが自分のレベルより
+// FLEE_GAP 以上高いと、自分の番に1体ずつ、この確率で逃げ出す（両方に当てはまっても、判定は1回）
+const FLEE_GAP = 6, FLEE_CHANCE = 0.3;
+const wantsToFlee = (game, m, u) => !!m.flags.flee && (u.hp < u.max / 2 || partyLevel(game) >= m.lv + FLEE_GAP);
+
 function* monsterAction(game, B, g, u) {
   const m = g.mon;
   const party = game.party;
@@ -653,7 +638,7 @@ function* monsterAction(game, B, g, u) {
   if (u.afraid > 0 && R.chance(0.5)) { game.log(`${m.name}は怯えて動けない。`, '', FX(G(g))); yield 1; return; }
   const idx = B.groups.indexOf(g);
   // 逃走
-  if (m.flags.flee && u.hp < u.max / 2 && R.chance(0.3)) { u.hp = 0; game.log(`${m.name}は逃げ出した。`, '', FX(G(g))); yield 1; return; }
+  if (wantsToFlee(game, m, u) && R.chance(FLEE_CHANCE)) { u.hp = 0; game.log(`${m.name}は逃げ出した。`, '', FX(G(g))); yield 1; return; }
   // 仲間を呼ぶ
   if (m.flags.call && g.units.length < 6 && R.chance(0.12)) { { const nu = makeGroup(m, 1).units[0]; nu.summoned = true; g.units.push(nu); } game.log(`${m.name}は仲間を呼んだ！`, 'bad', FX(G(g))); yield 1; return; }
   // ブレス
