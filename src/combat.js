@@ -55,7 +55,7 @@ export function makeEncounter(floor, opts = {}) {
 }
 export function makeGroup(m, n) {
   const units = [];
-  for (let i = 0; i < n; i++) { const hp = Math.max(1, R.roll(m.hp)); units.push({ hp, max: hp, asleep: 0, silenced: false }); }
+  for (let i = 0; i < n; i++) { const hp = Math.max(1, R.roll(m.hp)); units.push({ hp, max: hp, asleep: 0, paralyzed: 0, stoned: 0, silenced: false }); }
   return { mon: m, units };
 }
 // ラスボスは最後尾。手前の2グループのどちらかを倒すまで、打撃は届かない
@@ -186,7 +186,6 @@ export function* battle(game, groups, opts = {}) {
     }
     for (const g of B.groups) for (const u of g.units) {
       if (u.hp <= 0) continue;
-      if (u.asleep > 0) u.asleep--;
       if (u.afraid > 0) u.afraid--;
       if (g.mon.flags.regen) u.hp = Math.min(u.max, u.hp + Math.max(1, Math.floor(g.mon.lv / 2)));
     }
@@ -238,7 +237,7 @@ function pickMeleeTarget(B, pref) {
 function escapeChance(party, B) {
   const small = { 1: 0.15, 2: 0.10, 3: 0.05 }[party.length] || 0;
   const ours = partyAble(party).reduce((s, c) => s + c.level, 0);
-  const theirs = B.groups.reduce((s, g) => s + g.mon.lv * liveUnits(g).filter(u => !(u.asleep > 0) && !u.paralyzed).length, 0);
+  const theirs = B.groups.reduce((s, g) => s + g.mon.lv * liveUnits(g).filter(u => !isBound(u)).length, 0);
   return Math.min(1, 0.75 + small + (ours >= theirs ? 0.20 : 0));
 }
 
@@ -263,13 +262,13 @@ function* partyAction(game, B, c, act) {
       const slay = !!(w && w.slay && (w.slay === g.mon.type || (w.slay === 'undead' && g.mon.flags.undead) || (w.slay === 'caster' && (g.mon.flags.mage || g.mon.flags.priest))));
       for (let i = 0; i < n && hp > 0; i++) {
         const roll = R.d(20);
-        const need = 15 - hitBonus(c) - g.mon.ac - (g.acMod || 0) - (tgt.asleep || tgt.paralyzed ? 5 : 0);
+        const need = 15 - hitBonus(c) - g.mon.ac - (g.acMod || 0) - (isBound(tgt) ? 5 : 0);
         if (roll === 20 || (roll !== 1 && roll >= need)) {
           hits++;
           let d = Math.max(1, R.roll(weaponDice(c)) + strBonus(c));
-          if (tgt.asleep) d *= 2;   // 眠り・麻痺の相手には当たりやすく、眠っている相手にはダメージ2倍（敵味方共通）
+          if ((tgt.asleep > 0 || tgt.paralyzed > 0) && !tgt.stoned) d *= 2;   // 動けない敵には当たりやすい。眠り・麻痺ならダメージ2倍、石化なら半減
           if (slay) d *= 2;
-          if (g.mon.flags.physHalf) d = Math.max(1, Math.ceil(d / 2));   // 硬い体・不定形・霊体：武器のダメージ半減
+          if (g.mon.flags.physHalf || tgt.stoned > 0) d = Math.max(1, Math.ceil(d / 2));   // 硬い体・不定形・霊体：武器のダメージ半減（石化と重なっても1回だけ）
           dmg += d; hp -= d;
           // 忍者・名刀の急所攻撃
           const critP = critChance(c, w);
@@ -283,10 +282,11 @@ function* partyAction(game, B, c, act) {
         game.log(atk, '', FX(P(c)));
         yield 1;
         if (killed) game.log('急所を突いて、仕留めた！', 'good', FX(P(c), [[G(g), 'dmg']]));
-        else game.log(`${hits}回ヒット、${dmg}のダメージ。${hp <= 0 ? '倒した！' : ''}${slay ? TAG_DOUBLE : ''}${g.mon.flags.physHalf ? TAG_HALF : ''}`, '', FX(P(c), [[G(g), 'dmg']]));
+        else game.log(`${hits}回ヒット、${dmg}のダメージ。${hp <= 0 ? '倒した！' : ''}${slay ? TAG_DOUBLE : ''}${g.mon.flags.physHalf || tgt.stoned > 0 ? TAG_HALF : ''}`, '', FX(P(c), [[G(g), 'dmg']]));
       }
       tgt.hp = hp;
       if (tgt.hp <= 0) onKill(B, g, tgt, c);
+      else if (hits) tgt.asleep = 0;   // 眠りは、ダメージを受けると覚める（麻痺・石化は解けない）
       yield 1;
       return;
     }
@@ -363,6 +363,7 @@ function* castSpell(game, B, c, sp, target) {
         if (g.mon.flags.spellHalf) d = Math.max(1, Math.ceil(d / 2));   // 竜の鱗：攻撃呪文のダメージ半減
         u.hp -= d; r.ds.push(d);
         if (u.hp <= 0) { r.kills++; onKill(B, g, u, c); }
+        else u.asleep = 0;
       }
       for (const [g, r] of byGroup) {
         const name = g.mon.name;
@@ -384,7 +385,7 @@ function* castSpell(game, B, c, sp, target) {
       if (!pool.length) return;
       for (const u of one ? [R.pick(pool)] : pool) {
         if (g.mon.flags.noSleep || g.mon.flags.boss || (isResisted(B, g))) continue;
-        if (R.chance(vsMon(sp, c, g.mon))) { u.asleep = R.range(2, one ? 5 : 4); n++; }
+        if (R.chance(vsMon(sp, c, g.mon))) { bind(u, one ? 'deepSleep' : 'asleep'); n++; }
       }
       game.log(n ? `${g.mon.name}${n}体を眠らせた。` : `${g.mon.name}は眠らなかった。`, '', n ? FX(null, [[G(g), 'st']]) : null);
       yield 1; return;
@@ -461,7 +462,7 @@ function* castSpell(game, B, c, sp, target) {
         if (g.mon.flags.boss || (sp.effect === 'stone' && g.mon.flags.noStone) || (isResisted(B, g))) continue;
         if (!R.chance(vsMon(sp, c, g.mon))) continue;
         n++;
-        if (sp.effect === 'stone') onKill(B, g, u, c); else u.paralyzed = true;
+        bind(u, sp.effect === 'stone' ? 'stoned' : 'paralyzed');
       }
       game.log(n ? `${g.mon.name}${n}体を${sp.effect === 'stone' ? '石にした' : '麻痺させた'}。` : `${g.mon.name}には効かなかった。`, '', n ? FX(null, [[G(g), 'st']]) : null);
       yield 1; return;
@@ -488,11 +489,11 @@ function* castSpell(game, B, c, sp, target) {
         if (g.mon.flags.boss || isResisted(B, g) || !R.chance(vsMon(sp, c, g.mon))) continue;
         const r = R.next();
         const hit = (k) => { const m = byGroup.get(g) || {}; m[k] = (m[k] || 0) + 1; byGroup.set(g, m); };
-        if (r < 0.25) { if (g.mon.flags.noSleep) continue; u.asleep = R.range(2, 4); hit('を眠らせた'); }
-        else if (r < 0.45) { u.paralyzed = true; hit('を麻痺させた'); }
+        if (r < 0.25) { if (g.mon.flags.noSleep) continue; bind(u, 'asleep'); hit('を眠らせた'); }
+        else if (r < 0.45) { bind(u, 'paralyzed'); hit('を麻痺させた'); }
         else if (r < 0.7) { u.silenced = true; hit('の呪文を封じた'); }
         else if (r < 0.92) { u.afraid = R.range(2, 3); hit('を怯えさせた'); }
-        else { if (g.mon.flags.noStone) continue; onKill(B, g, u, c); hit('を石にした'); }
+        else { if (g.mon.flags.noStone) continue; bind(u, 'stoned'); hit('を石にした'); }
       }
       if (!byGroup.size) game.log('魔物たちには効かなかった。');
       for (const [g, m] of byGroup) for (const [did, n] of Object.entries(m)) logHits(game, [[g, n]], did, 'st');
@@ -516,6 +517,7 @@ function* castSpell(game, B, c, sp, target) {
       const left = Math.min(u.hp, R.d(8));
       const taken = u.hp - left;
       u.hp = left;
+      if (taken > 0) u.asleep = 0;
       c.hp = Math.min(c.maxhp, c.hp + taken);
       game.log(`${g.mon.name}の生命力を${taken}吸い取った。`, '', FX(null, [[G(g), 'dmg'], [P(c), 'heal']]));
       yield 1; return;
@@ -547,6 +549,14 @@ function* castSpell(game, B, c, sp, target) {
     }
   }
 }
+// 敵の眠り・麻痺・石化：行動を飛ばす回数。敵の行動順が来るたびに1減り、0になると次から動ける（重ねてかけたら長いほう）
+const BIND_TURNS = { asleep: [1, 2], deepSleep: [2, 3], paralyzed: [2, 3], stoned: [2, 4] };
+function bind(u, kind) {
+  const key = kind === 'deepSleep' ? 'asleep' : kind;
+  u[key] = Math.max(u[key] || 0, R.range(...BIND_TURNS[kind]));
+}
+export const isBound = (u) => u.asleep > 0 || u.paralyzed > 0 || u.stoned > 0;
+
 function onKill(B, g, u, killer) {
   u.hp = 0;
   if (!u.summoned) B.exp += g.mon.exp;
@@ -592,7 +602,7 @@ const MON_PRIEST = [
 ];
 
 // 敵の攻撃の見積もり：いまの敵が1ターンに与えるダメージの期待値を、味方の残りHPに対する割合で返す（AIが呪文の使いどころを決めるのに使う）。
-// 息と呪文は全員の残りHPと、打撃は狙われる前列の残りHPと比べる。眠り・麻痺で動けない敵は数えない。
+// 息と呪文は全員の残りHPと、打撃は狙われる前列の残りHPと比べる。眠り・麻痺・石化で動けない敵は数えない。
 // 下の monsterAction の決まりに合わせているので、敵の攻撃の計算を変えたらここも直す
 const avgOf = (xs, f) => xs.reduce((s, x) => s + f(x), 0) / Math.max(1, xs.length);
 export function enemyPressure(game, B) {
@@ -612,7 +622,7 @@ export function enemyPressure(game, B) {
     });
     const spell = ps ? avgOf(monsterSpells(m), sp => (sp.single ? diceAvg(sp.single) : sp.all ? diceAvg(sp.all) * alive.length : 0)) * cut : 0;
     for (const u of g.units) {
-      if (u.hp <= 0 || u.asleep > 0 || u.paralyzed) continue;
+      if (u.hp <= 0 || isBound(u)) continue;
       const act = u.afraid > 0 ? 0.5 : 1;
       const breath = pb ? alive.reduce((s, c) => s + u.hp / (m.flags.boss ? 4 : 2) * (1 - statusResist(c, m.lv) / 2), 0) * cut : 0;
       const cast = u.silenced ? 0 : ps;
@@ -635,7 +645,7 @@ function monsterSpells(m) {
 function* monsterAction(game, B, g, u) {
   const m = g.mon;
   const party = game.party;
-  if (u.asleep > 0 || u.paralyzed) return;
+  if (isBound(u)) { for (const k of ['asleep', 'paralyzed', 'stoned']) if (u[k] > 0) u[k]--; return; }
   if (u.afraid > 0 && R.chance(0.5)) { game.log(`${m.name}は怯えて動けない。`, '', FX(G(g))); yield 1; return; }
   const idx = B.groups.indexOf(g);
   // 逃走

@@ -241,3 +241,52 @@ test('逃げる特性の魔物は、格差があると戦う前に逃げ出す�
   assert.equal(many(lv + 5, ['imp']).scared, 0, '格差が足りないのに逃げた');
   assert.equal(many(lv + 6, ['imp'], { lair: true }).scared, 0, '玄室の魔物が逃げた');
 });
+
+// 敵を動けない状態にして1戦し、その敵が最初に動くまでに飛ばした行動の数を返す
+function skipped(state, turns) {
+  const g = partyAt(3, 20, 5);
+  for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; c.stats.str = 1; c.equip.weapon = null; }
+  const grp = makeGroup(MONSTERS.titan, 1), u = grp.units[0];
+  u.hp = u.max = 99999; u[state] = turns;
+  const it = battle(g, [grp], { noRun: true });
+  let round = 0, acted = 0;
+  g.onLog = (x) => { if (/ターン目/.test(x)) round++; if (x.startsWith('タイタンは') && x.includes('を攻撃')) acted ||= round; };
+  for (let i = 0; !acted && i < 2000 && !it.next().done; i++);
+  return acted - 1;
+}
+
+test('敵の麻痺・石化は、敵の行動順が来るたびに1減り、0になると次から動く', () => {
+  assert.equal(skipped('paralyzed', 3), 3);
+  assert.equal(skipped('stoned', 4), 4);
+});
+
+test('敵の眠りは、ダメージを受けると覚める（麻痺・石化は解けない）', () => {
+  const g = partyAt(1, 20, 5), grp = makeGroup(MONSTERS.titan, 1), u = grp.units[0];
+  for (const c of g.party) c.spells = [];
+  u.hp = u.max = 99999; u.asleep = 50; u.paralyzed = 50; u.stoned = 50;
+  const it = battle(g, [grp], { noRun: true });
+  while (u.hp === u.max) assert.ok(!it.next().done);
+  assert.equal(u.asleep, 0);
+  assert.ok(u.paralyzed > 0 && u.stoned > 0, '麻痺・石化まで解けた');
+});
+
+test('〈石化の瘴気〉は敵を倒さず、動けなくする。石化した敵を倒したときに経験値が入る', () => {
+  let stoned = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = partyAt(seed, 25, 9), c = g.party[0];
+    for (const x of g.party) { x.spells = []; x.hp = x.maxhp = 9999; }
+    c.spells = ['ishikure']; for (const k in c.mp) c.mp[k].fill(9);
+    const grp = makeGroup(MONSTERS.frostgiant, 4), hp = grp.units.map(u => u.hp);
+    const it = battle(g, [grp], { noRun: true });
+    let first = true, r;
+    while (!(r = it.next()).done) {
+      if (first && grp.units.some(u => u.stoned > 0)) {
+        first = false; stoned++;
+        assert.ok(grp.units.every((u, i) => u.hp > 0 && u.hp <= hp[i]), '石化しただけで倒れた');
+        assert.equal(g.battle.result, null, '石化しただけで戦闘が終わった');
+      }
+    }
+    if (r.value.result === 'win') assert.ok(r.value.exp > 0);
+  }
+  assert.ok(stoned >= 10, `石化がほとんど起きていない ${stoned}`);
+});
