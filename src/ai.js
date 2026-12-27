@@ -448,6 +448,11 @@ function campPlanInner(game, hurtBelow, atInn) {
 }
 // 石化した仲間を、野営で治せるか（〈生命の恩寵〉を唱えられる仲間がいるか）
 export const canCureStone = (game) => game.party.some(t => t.status === 'stoned') && game.party.some(c => canCast(c, SPELL_BY_ID.kaifuku));
+// 倒れた・石化した・麻痺した仲間を、いま野営の呪文で治せるか
+export function canCureFallen(game) {
+  const plan = campPlan(game, 0);
+  return !!plan && plan[2].status !== 'ok';
+}
 // その呪文を唱えられる仲間のうち、残り回数がいちばん多い人（同じなら隊列で前の人）
 function mostSlots(party, sp) {
   let best = null;

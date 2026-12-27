@@ -16,7 +16,7 @@ import { MONSTERS } from './monsters.js';
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
 const CROSS_GUESS = 44, LOW_HP = 0.4, LIFT_DETOUR = 12;
 import {
-  shouldReturn, targetFloor, readyFor, campPlan, canCureStone, partyCondition, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, recruitAlign, rebuilding, retraining,
+  shouldReturn, targetFloor, readyFor, campPlan, canCureStone, canCureFallen, partyCondition, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, recruitAlign, rebuilding, retraining,
 } from './ai.js';
 
 export const SAVE_KEY = 'autoLabyrinth.save.v1';
@@ -779,9 +779,11 @@ export class Game {
         sinceCamp = 0;
         if (did) continue;
       }
-      if ((someoneRed && sinceCamp > 0) || usualCamp) {
+      // 倒れた・動けない仲間を呪文で治せるなら、間隔を空けずに治す（先に帰還を決めると、治ったあとも地上へ帰ってしまう）
+      const cureFirst = sinceCamp > 0 && this.mode !== 'return' && canCureFallen(this);
+      if ((someoneRed && sinceCamp > 0) || usualCamp || cureFirst) {
         // 赤い仲間の応急手当だけなら、呪文を温存するためHP5割までにとどめる
-        const did = yield* this.camp(usualCamp ? 0.8 : 0.5);
+        const did = yield* this.camp(usualCamp || cureFirst ? 0.8 : 0.5);
         sinceCamp = 0;
         if (did) continue;
       }
