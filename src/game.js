@@ -1221,9 +1221,13 @@ export class Game {
     }
     if (this.mode === 'return') return upOrLift;
     const tf = targetFloor(this);
-    // 玄室を倒し尽くしたあとの階の移動（下の「探索済み」を参照）：ひとつ上の階へ上がり、すぐに下りて戻る
+    // 玄室を倒し尽くしたあとの階の移動（下の「探索済み」を参照）：階段か転移装置の近い方で上の階へ上がり、同じ方ですぐに戻る
     if (this.lairBreak && (this.lairBreak.home !== tf || (this.bossKnown() && this.bossReady()))) this.lairBreak = null;   // 主に挑めるようになったら、往復はやめる
-    if (this.lairBreak && this.floor === this.lairBreak.home) return { goal: (x, y) => x === F.up.x && y === F.up.y, label: 'up', avoidBoss: true };
+    if (this.lairBreak && this.floor === this.lairBreak.home) return this.lairBreakGoal(F, known, noTele);
+    // 転移装置で上がったら、下り階段まで歩かずに、その場から転移装置で戻る
+    if (this.lairBreak && F.elevator && this.x === F.elevator.x && this.y === F.elevator.y && this.warpDownDest() === this.lairBreak.home) {
+      return { goal: (x, y) => x === F.elevator.x && y === F.elevator.y, label: 'warp', avoidBoss: true };
+    }
     if (this.lairBreak && this.floor === this.lairBreak.home - 1 && isKnown(F.down.x, F.down.y)) {
       return { goal: (x, y) => x === F.down.x && y === F.down.y, label: 'down', avoidBoss: true };
     }
@@ -1300,11 +1304,11 @@ export class Game {
     }
     // 探索済み：玄室を回る or うろつく
     const lair = F.lairs.filter(l => !this.lairsCleared.includes(l.id) && isKnown(l.x, l.y));
-    // 経験を積む階の玄室を全部倒したら、いったんひとつ上の階へ上がって、すぐに戻る（知っている玄室がひとつもなければ往復しない）。
+    // 経験を積む階の玄室を全部倒したら、いったん上の階へ上がって、すぐに戻る（知っている玄室がひとつもなければ往復しない）。
     // 階を移ると玄室の魔物は復活するので、戻ってからまた玄室を回る（倒した途端にその場で復活はしない）
     if (!lair.length && this.floor === tf && this.floor >= 2 && F.lairs.some(l => isKnown(l.x, l.y))) {
       this.lairBreak = { home: this.floor };
-      return { goal: (x, y) => x === F.up.x && y === F.up.y, label: 'up', avoidBoss: true };
+      return this.lairBreakGoal(F, known, noTele);
     }
     // 目的地は「いま立っていない」玄室の部屋（立っている部屋なら、すでに戦闘が起きているはず）
     const hereLair = this.lairIdAt(F, this.x, this.y);
@@ -1336,7 +1340,8 @@ export class Game {
     const lb = this.lairBreak;
     if (lb && lb.home === tf) {
       if (f === lb.home && this.goalLabel === 'up') return `いったん地下${f - 1}階へ上がる`;
-      if (f === lb.home - 1 && this.goalLabel === 'down') return `地下${lb.home}階へ戻る`;
+      if (f === lb.home && this.goalLabel === 'lift') return `いったん地下${this.warpUpDest() ?? f - 1}階へ上がる`;
+      if (f < lb.home && (this.goalLabel === 'down' || this.goalLabel === 'warp')) return `地下${lb.home}階へ戻る`;
     }
     switch (this.goalLabel) {
       case 'boss': return '迷宮の主に挑む';
@@ -1351,6 +1356,22 @@ export class Game {
     }
   }
 
+  // この階のある区画までの歩数（行けなければ Infinity）。経路探索は自分の区画を行き先にできないので、立っていれば0歩
+  stepsTo(F, known, noTele, to) {
+    if (this.x === to.x && this.y === to.y) return 0;
+    const p = findPath(F, known, this.x, this.y, (x, y) => x === to.x && y === to.y, noTele);
+    return p ? p.length : Infinity;
+  }
+  // 玄室を復活させる往復で上がるときの行き先：上り階段と転移装置のうち近い方。
+  // 途中で行ったり来たりしないよう、一度決めたら往復が終わるまで変えない（転移装置への道がなくなったときだけ階段にする）
+  lairBreakGoal(F, known, noTele) {
+    const E = F.elevator, lb = this.lairBreak;
+    const se = E && this.warpUpDest() !== null ? this.stepsTo(F, known, noTele, E) : Infinity;
+    if (lb.lift === undefined) lb.lift = se < this.stepsTo(F, known, noTele, F.up);
+    const to = lb.lift && se < Infinity ? E : F.up;
+    return { goal: (x, y) => x === to.x && y === to.y, label: to === E ? 'lift' : 'up', avoidBoss: true };
+  }
+
   // 上へ戻るときの行き先。上り階段と転移装置について、目的の階までの合計の歩数を見積もって選ぶ。
   // 転移装置は何階分も飛ばせることがあるので、この階で近い方とは限らない。
   // ただしHPが少ないときは、この階での寄り道（階段より余分に歩く分）を LIFT_DETOUR 歩までにする
@@ -1362,13 +1383,7 @@ export class Game {
     const E = F.elevator;
     const toLift = (x, y) => x === E.x && y === E.y;
     const lift = { goal: toLift, label: 'lift', avoidBoss: true };
-    // この階での歩数（経路探索は自分の区画を行き先にできないので、立っていれば0歩）
-    const steps = (goal, gx, gy) => {
-      if (this.x === gx && this.y === gy) return 0;
-      const p = findPath(F, known, this.x, this.y, goal, noTele);
-      return p ? p.length : Infinity;
-    };
-    const su = steps(toUp, F.up.x, F.up.y), se = steps(toLift, E.x, E.y);
+    const su = this.stepsTo(F, known, noTele, F.up), se = this.stepsTo(F, known, noTele, E);
     if (se === Infinity) return stairs;
     if (su === Infinity) return lift;
     // 一度決めた行き先は、その階を出るまで変えない（境目の区画で毎歩判断し直すと、
@@ -1410,6 +1425,7 @@ export class Game {
     this.log(`転移装置で地下${dest}階「${floorName(this.seed, dest)}」へ転移した。`, 'sys');
     this.floor = dest; this.x = E.x; this.y = E.y;
     this.lairsCleared = []; this.lairsFled = []; this.lastWander = null; this.unbarFloor = null;
+    if (this.lairBreak && this.floor === this.lairBreak.home) this.lairBreak = null;
     this.knownMap()[this.y * W + this.x] = 1;
     if (this.mode !== 'return') this.mode = 'explore';
     yield 2;
@@ -1424,6 +1440,9 @@ export class Game {
   // 下へ向かうときの転移先（目標の階を超えない、今より深い一番深い階。使えなければ null）
   warpDownDest() {
     if (this.mode === 'return' || !this.elevators.includes(this.floor)) return null;
+    // 玄室を復活させる往復の戻りは、元の階へ直接戻る
+    const lb = this.lairBreak;
+    if (lb && this.floor < lb.home && this.elevators.includes(lb.home)) return lb.home;
     let tf = targetFloor(this);
     // 開始の階を指定しているときは、開始の階までは転移してよいが、そこから先は階段で1階ずつ下りる
     const startFloor = /^\d+$/.test(this.settings.dest || '') ? +this.settings.dest : 0;
