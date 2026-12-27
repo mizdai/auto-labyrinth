@@ -594,8 +594,7 @@ const avgOf = (xs, f) => xs.reduce((s, x) => s + f(x), 0) / Math.max(1, xs.lengt
 export function enemyPressure(game, B) {
   const alive = game.party.filter(isAlive);
   if (!alive.length) return 0;
-  const inFront = front(game.party).filter(isAlive);
-  const targets = inFront.length ? inFront : alive;
+  const targets = front(game.party).filter(isAlive);
   const cut = 1 - (B.ward || 0);
   let wide = 0, melee = 0;
   B.groups.forEach((g, idx) => {
@@ -706,10 +705,10 @@ function* monsterAction(game, B, g, u) {
   }
   // 打撃：前列にいる（グループ番号0,1）魔物のみ
   if (idx > 1) return;
+  // 狙うのは前の3人だけ。3人とも倒れたら、ターンの終わりに隊列を組み直すまで、打撃は後列に届かない
   const targets = front(party).filter(isAlive);
-  const pool = targets.length ? targets : party.filter(isAlive);
-  const t = R.pick(pool);
-  if (!t) return;
+  if (!targets.length) return;
+  const t = R.pick(targets);
   let hits = 0, dmg = 0;
   for (const a of m.atk) {
     const roll = R.d(20);

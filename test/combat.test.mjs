@@ -340,6 +340,29 @@ test('魔物の僧侶は、普通の回復呪文で別の群れも治す。麻�
   assert.equal(cured(MONSTERS.acolyte, 'paralyzed'), 0);       // 1
 });
 
+test('前の3人が全員倒れたターンは、魔物の打撃が後列に届かない。隊列を組み直した次のターンからは届く', () => {
+  let sameTurn = 0, nextTurn = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const g = partyAt(seed, 20, 9);
+    for (const c of g.party) { c.spells = []; c.stats.str = 1; c.equip.weapon = null; c.hp = c.maxhp = 99999; }
+    const front = g.party.slice(0, 3), back = g.party.slice(3);
+    for (const c of front) c.hp = 1;
+    const titans = makeGroup(MONSTERS.titan, 6);   // 打撃しかしない魔物
+    for (const u of titans.units) u.hp = u.max = 99999;
+    const hurt = () => back.some(c => c.hp < c.maxhp);
+    const it = battle(g, [titans], { noRun: true });
+    let fell = 0;   // 前の3人が全員倒れたターン
+    for (let i = 0; i < 1000 && !it.next().done; i++) {
+      if (!fell && !front.some(isAlive)) fell = g.battle.round;
+      if (!hurt()) continue;
+      if (!fell || g.battle.round === fell) sameTurn++; else nextTurn++;
+      break;
+    }
+  }
+  assert.equal(sameTurn, 0);
+  assert.ok(nextTurn >= 15, `${nextTurn}`);
+});
+
 test('魔物の〈癒しの風〉は、傷の深い仲間がいる群れを、別の群れでもまとめて癒やす', () => {
   let n = 0;
   for (let seed = 1; seed <= 20; seed++) {
