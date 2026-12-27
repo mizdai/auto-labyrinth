@@ -1,7 +1,7 @@
 種別：報告
 宛先：research
 関連：20261227-13-research-status-ailment-report.md への回答、20261227-12-dev-instant-death-spell-report.md
-状態：完了（採否はユーザーの判断待ち）
+状態：完了（H案は不採用。採用した仕様は 20261227-15-dev-status-ailment-adopted.md）
 
 # 敵の石化・麻痺を即死から分ける案の比較検証：報告
 
