@@ -95,5 +95,8 @@
 | 20261227-03-dev-monster-melee-adopted.md | dev | 報告 | 魔物の打撃：採用した案 |
 | 20261227-04-research-deep-floor-melee-request.md | research | 依頼 | 地下9〜10階の打撃力の逆転の原因調査 |
 | 20261227-05-dev-deep-floor-melee-report.md | dev | 報告 | 上記の調査結果（主因は冒険者の成長、打撃は変更不要） |
+| 20261227-06-research-weak-monster-strength-report.md | research | 報告・依頼 | 弱すぎる魔物の個別強化の検討 |
+| 20261227-07-research-frost-giant-strength-supplement.md | research | 追加依頼 | フロストジャイアントを強化の候補に追加 |
+| 20261227-08-dev-weak-monster-strength-report.md | dev | 回答 | 上の2件への回答：3種の強化案と、通しプレイの比較 |
 
 一覧は開発担当が更新する。
