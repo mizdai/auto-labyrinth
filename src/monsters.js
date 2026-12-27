@@ -52,7 +52,7 @@ const RAW = [
   ['gargoyle',   'ガーゴイル',         8, '8d8',  0, '1d6+4,1d6+4,1d8+4', '1d4', '7-9', 'demon', 'noSleep physHalf stone noStone resist40'],
   ['frostgiant', 'フロストジャイアント',      11, '16d8', 2, '4d12,4d12',     '1d2', '8-10', 'giant', 'breath slow resist30'],
   ['lesserdemon','レッサーデーモン',      11, '11d8',-1, '2d6+8,2d6+8',   '1d3', '8-10', 'demon', 'mage5 resist40 call cast50'],
-  ['necromancer','ネクロマンサー',      12, '9d8',  2, '1d8',           '1d2', '8-10', 'caster', 'mage6 priest4 resist30 cast75'],
+  ['necromancer','ネクロマンサー',      12, '9d8',  2, '1d8',           '1d2', '8-10', 'caster', 'mage6 priest6 resist30 cast75'],
   ['poisondragon','ヴェノムドラゴン',         12, '12d8',-1, '2d8+7,2d8+7,3d6+7', '1d2', '8-10', 'dragon', 'breath breathRate45 poison spellHalf resist35'],
   ['elderdragon','エルダードラゴン',        15, '15d10',-3, '3d8+8,3d8+8,4d6+8', '1d2', '10-10', 'dragon', 'breath breathRate50 resist45 spellHalf'],
   ['lich',       'リッチ',      15, '12d10',-2, '1d10+5',       '1d1', '10-10', 'undead', 'undead drain1 paralyze mage7 resist50 noSleep cast65'],

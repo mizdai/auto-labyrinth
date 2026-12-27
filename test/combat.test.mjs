@@ -332,8 +332,9 @@ test('魔物の僧侶は、普通の回復呪文で別の群れも治す。麻�
     }
     return n;
   };
-  assert.ok(cured(MONSTERS.necromancer, 'paralyzed') >= 10);   // 僧侶の呪文レベル4
-  assert.equal(cured(MONSTERS.necromancer, 'stoned'), 0);
+  assert.ok(cured(MONSTERS.cultist, 'paralyzed') >= 10);       // 僧侶の呪文レベル4
+  assert.equal(cured(MONSTERS.cultist, 'stoned'), 0);
+  assert.ok(cured(MONSTERS.necromancer, 'stoned') >= 10);      // 6
   assert.ok(cured(MONSTERS.highpriest, 'stoned') >= 10);       // 7
   assert.ok(cured(MONSTERS.highpriest, 'hp') >= 10);
   assert.equal(cured(MONSTERS.acolyte, 'paralyzed'), 0);       // 1
