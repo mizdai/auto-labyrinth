@@ -568,7 +568,7 @@ export class Game {
         const it = ITEMS[e.id];
         if (R.chance(Math.min(0.95, 0.10 + bishop.level * 0.03))) e.identified = true;
         if (e.identified) { fresh.push(e); this.log(`${it.unknown}は、${it.name}だった。`); }
-        else this.log(`${it.unknown}は、鑑定できなかった。`);
+        else this.log(`${it.unknown}は、鑑定に失敗した…`);
         yield 1;
       }
     }
@@ -597,11 +597,9 @@ export class Game {
         sellIfJunk(e);
       }
     }
-    // お金の出入りがわかるよう、鑑定料の合計と売った額をまとめて示す
-    const parts = [];
-    if (paid > 1) parts.push(`鑑定料は${paid}個で計${fees}G`);
-    if (sold) parts.push(`不要な${sold}個を売って${income}Gを得た`);
-    if (parts.length) { this.log(`${parts.join('。')}。`); yield 1; }
+    // お金の出入りがわかるよう、鑑定料の合計と売った額を1行ずつ示す
+    if (paid > 1) { this.log(`鑑定料は${paid}個で合計${fees}Gだった。`); yield 1; }
+    if (sold) { this.log(`不要な品を${sold}個売り、${income}Gを得た。`); yield 1; }
     if (gaveUp) { this.log(`所持金が少ないので、${gaveUp}個は鑑定をあきらめた。`); yield 1; }
   }
   // 売ってよい品か（消耗品は売らない。誰かの今の装備より良いものは残す）
