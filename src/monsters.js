@@ -97,7 +97,7 @@ const RAW = [
   ['nightmare', 'ナイトメア', 10, '9d8', 0, '2d6+8,2d6+8', '1d2', '8-10', 'demon', 'breath noSleep mage4 resist30 swift'],
   ['warlock', 'ウォーロック', 11, '8d8', 2, '1d8', '1d2', '8-10', 'caster', 'mage7 resist40 cast75'],
   ['highpriest', '邪教の大神官', 12, '9d8', 1, '1d8', '1d2', '8-10', 'caster', 'priest7 resist30 call cast75'],
-  ['chaosbeast', 'カオスビースト', 12, '12d8', -1, '2d8+5,2d8+5,1d10+5', '1d2', '8-10', 'beast', 'paralyze regen breath'],
+  ['chaosbeast', 'カオスビースト', 12, '12d8', -1, '2d8+5,2d8+5,1d10+5', '1d2', '8-10', 'beast', 'paralyze stone stoneRate50 noStone regen breath'],
   ['nightmaiden', 'サキュバス', 11, '9d8', -1, '1d8+8,1d8+8', '1d2', '8-10', 'demon', 'drain1 priest4 mage5 resist40 cast60'],
   ['titan', 'タイタン', 14, '26d8', 0, '6d10+8,6d10+8', '1d1', '9-10', 'giant', 'resist30 physHalf slow'],
   ['colossus', 'アイアンコロッサス', 13, '16d8', -2, '5d12', '1d1', '9-10', 'golem', 'noSleep resist50 breath physHalf noStone slow'],
@@ -110,8 +110,8 @@ const RAW = [
   ['undeadking', '不死王ネフェス', 20, '65d10+120', -8, '4d8,4d8', '1d1', '0-0', 'undead', 'undead drain1 priest7 mage7 resist50 physHalf noSleep boss cast75'],
 ];
 
-// 特殊攻撃の基本の発生率（打撃が当たったとき）。重いものほど起きにくい。このあと冒険者の抵抗の判定がある
-export const SPECIAL_RATE = { poison: 0.7, paralyze: 0.6, stone: 0.5, drain: 0.4 };
+// 特殊攻撃の基本の発生率（打撃が当たったとき）。石化は使う魔物が少ないので、高めにして出番を確保する。このあと冒険者の抵抗の判定がある
+export const SPECIAL_RATE = { poison: 0.7, paralyze: 0.6, stone: 0.75, drain: 0.4 };
 export const specialRate = (m, k) => (m.flags[k + 'Rate'] != null ? m.flags[k + 'Rate'] / 100 : SPECIAL_RATE[k]);
 
 // 魔物の打撃の命中：必要な出目 = 19 − Lv × MON_HIT_LV − 相手のAC（d20、1は必ず外れ、20は必ず当たる）
