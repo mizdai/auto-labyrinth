@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
 import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar } from '../src/combat.js';
-import { chooseActions, RUN } from '../src/ai.js';
+import { chooseActions, campPlan, RUN } from '../src/ai.js';
+import { SPELL_BY_ID } from '../src/data.js';
 import { MONSTERS } from '../src/monsters.js';
 import { MAX_FLOOR } from '../src/dungeon.js';
 import { isAlive, learnSpells, restoreMP, rollMaxHP } from '../src/character.js';
@@ -264,4 +265,59 @@ test('〈石化の瘴気〉は敵を倒さず、動けなくする。石化し�
     if (r.value.result === 'win') assert.ok(r.value.exp > 0);
   }
   assert.ok(stoned >= 10, `石化がほとんど起きていない ${stoned}`);
+});
+
+test('魔物の僧侶は、普通の回復呪文で別の群れも治す。麻痺は〈解縛の祈り〉、石化は〈生命の恩寵〉を使える魔物だけ', () => {
+  // 後ろの群れの僧侶が、前のタイタンを治すか（自然に解けないよう、回数は大きくしておく）
+  const cured = (priest, kind) => {
+    let n = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = partyAt(seed, 20, 9);
+      for (const c of g.party) { c.spells = []; c.stats.str = 1; c.equip.weapon = null; c.hp = c.maxhp = 99999; }
+      const front = makeGroup(MONSTERS.titan, 1), back = makeGroup(priest, 2), t = front.units[0];
+      for (const u of [t, ...back.units]) u.hp = u.max = 99999;
+      if (kind === 'hp') t.hp = 50000; else t[kind] = 1000;
+      const it = battle(g, [front, back], { noRun: true });
+      for (let i = 0; i < 300 && !it.next().done; i++) if (kind === 'hp' ? t.hp === t.max : !t[kind]) { n++; break; }
+    }
+    return n;
+  };
+  assert.ok(cured(MONSTERS.necromancer, 'paralyzed') >= 10);   // 僧侶の呪文レベル4
+  assert.equal(cured(MONSTERS.necromancer, 'stoned'), 0);
+  assert.ok(cured(MONSTERS.highpriest, 'stoned') >= 10);       // 7
+  assert.ok(cured(MONSTERS.highpriest, 'hp') >= 10);
+  assert.equal(cured(MONSTERS.acolyte, 'paralyzed'), 0);       // 1
+});
+
+test('魔物の〈癒しの風〉は、傷の深い仲間がいる群れを、別の群れでもまとめて癒やす', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const g = partyAt(seed, 20, 9);
+    for (const c of g.party) { c.spells = []; c.stats.str = 1; c.equip.weapon = null; c.hp = c.maxhp = 99999; }
+    const front = makeGroup(MONSTERS.titan, 2), back = makeGroup(MONSTERS.highpriest, 2);
+    for (const u of [...front.units, ...back.units]) u.hp = u.max = 99999;
+    const it = battle(g, [front, back], { noRun: true });
+    for (let i = 0; i < 300; i++) {
+      for (const u of front.units) u.hp = 50000;
+      if (it.next().done) break;
+      if (front.units.every(u => u.hp > 50000)) { n++; break; }   // 1回の呪文で2体とも回復した
+    }
+  }
+  assert.ok(n >= 10, `${n}`);
+});
+
+test('冒険者の〈生命の恩寵〉は、野営で石化も治す。〈解縛の祈り〉は石化を治さない', () => {
+  const g = partyAt(1, 20, 9);
+  const [t, caster] = g.party;
+  for (const c of g.party) { c.spells = []; c.mp.priest = c.mp.priest.map(() => 0); c.mp.mage = c.mp.mage.map(() => 0); }
+  t.status = 'stoned';
+  caster.spells = ['hogushi']; caster.mp.priest[2] = 5;
+  assert.equal(campPlan(g), null);
+  caster.spells = ['hogushi', 'kaifuku']; caster.mp.priest[5] = 5;
+  const [who, sp, target] = campPlan(g);
+  assert.deepEqual([who, sp.id, target], [caster, 'kaifuku', t]);
+  g.healOne(SPELL_BY_ID.hogushi, t);
+  assert.equal(t.status, 'stoned');
+  g.healOne(sp, t);
+  assert.equal(t.status, 'ok');
 });
