@@ -326,7 +326,7 @@ function* castSpell(game, B, c, sp, target) {
   target = aimSpell(B, party, sp, target);
   if (!target) { game.log(`${c.name}は身構えている。`); yield 1; return; }   // 相手がいなくなり、代わりもいない：唱えずに回数を残す
   c.mp[sp.school][sp.lv - 1]--;
-  game.log(`${c.name}は<${sp.name}>を唱えた。`, 'spell', FX(P(c)));
+  game.log(`${c.name}は〈${sp.name}〉を唱えた。`, 'spell', FX(P(c)));
   yield 1;
   switch (sp.effect) {
     case 'damage': {
@@ -647,7 +647,7 @@ function* monsterAction(game, B, g, u) {
     const pool = monsterSpells(m);
     let sp = R.pick(pool);
     if (sp.heal && !g.units.some(x => x.hp > 0 && x.hp < x.max * 0.6)) sp = pool.find(s => !s.heal) || sp;
-    game.log(`${m.name}は<${SPELL_BY_ID[sp.id].name}>を唱えた。`, 'bad', FX(G(g)));
+    game.log(`${m.name}は〈${SPELL_BY_ID[sp.id].name}〉を唱えた。`, 'bad', FX(G(g)));
     yield 1;
     const alive = party.filter(isAlive);
     // 攻撃呪文は、単体も全体も抵抗で半減せず、信仰で増減する
@@ -657,7 +657,7 @@ function* monsterAction(game, B, g, u) {
     else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } if (hit.length) logEach(game, hit, 'は眠ってしまった。', 'bad'); else game.log('誰も眠らなかった。'); }
     else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad'); else game.log('呪文封じは効かなかった。'); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }
-    else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, t.hp - Math.min(t.hp, R.d(8))); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }   // 味方の<生命の収奪>と同じく、相手のHPを1d8まで吸い取る
+    else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, t.hp - Math.min(t.hp, R.d(8))); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }   // 味方の〈生命の収奪〉と同じく、相手のHPを1d8まで吸い取る
     else if (sp.heal && sp.group) { for (const x of g.units) if (x.hp > 0) x.hp = Math.min(x.max, x.hp + R.roll(sp.heal)); game.log(`${m.name}${liveUnits(g).length > 1 ? "たち" : ""}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
     else if (sp.heal) { const t = g.units.filter(x => x.hp > 0).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (t) t.hp = sp.heal === 'full' ? t.max : Math.min(t.max, t.hp + R.roll(sp.heal)); game.log(`${m.name}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
     yield 1; return;
@@ -699,12 +699,12 @@ function* monsterAction(game, B, g, u) {
   yield 1;
 }
 
-// 魔物の呪文への抵抗（<破魔の祈り>で下がる）
+// 魔物の呪文への抵抗（〈破魔の祈り〉で下がる）
 function isResisted(B, g) {
   const r = resistRate(g.mon, B.resistCut);
   return r > 0 && R.chance(r);
 }
-// 味方の障壁（<守りの結界>）：魔物の呪文・ブレスのダメージを減らし、効果を防ぐ
+// 味方の障壁（〈守りの結界〉）：魔物の呪文・ブレスのダメージを減らし、効果を防ぐ
 export const WARD_MAX = 0.3;   // 重ねがけの上限
 const wardCut = (B, d) => Math.max(0, Math.round(d * (1 - (B.ward || 0))));
 const wardBlocks = (B) => (B.ward || 0) > 0 && R.chance(B.ward);
