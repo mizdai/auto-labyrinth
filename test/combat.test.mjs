@@ -396,3 +396,29 @@ test('罠〈術者殺し〉は、呪文を使う仲間だけを麻痺か石化�
   }
   assert.ok(stoned >= 5 && paralyzed >= 5, `作動${sprung} 石化${stoned} 麻痺${paralyzed}`);
 });
+
+test('〈生命の収奪〉は、敵が唱えても味方が唱えても、残りHPの半分までしか吸わない', () => {
+  // 冒険者は〈生命の収奪〉だけを覚え、敵は邪教の大神官が唱える
+  let ours = 0, theirs = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = partyAt(seed, 20, 9);
+    for (const c of g.party) { c.stats.str = 1; c.equip.weapon = null; c.spells = ['suitori']; c.hp = 400; c.maxhp = 1000; }
+    const priest = makeGroup(MONSTERS.highpriest, 1), titan = makeGroup(MONSTERS.titan, 1);
+    for (const u of [...priest.units, ...titan.units]) u.hp = u.max = 1000;
+    const logs = [], log = g.log.bind(g);
+    g.log = (t, ...a) => { logs.push(t); return log(t, ...a); };
+    const it = battle(g, [titan, priest], { noRun: true });
+    for (let i = 0; i < 200; i++) {
+      const units = [...priest.units, ...titan.units].map(u => [u, u.hp]), party = g.party.map(c => [c, c.hp]);
+      const from = logs.length;
+      if (it.next().done) break;
+      const m = logs.slice(from).join('').match(/生命力を(\d+)吸い取った/);
+      if (m) { ours++; const [, was] = units.find(([u, h]) => h - u.hp === +m[1]); assert.ok(+m[1] <= was / 2, `${was}から${m[1]}`); }
+      if (logs.slice(0, from).at(-1)?.includes('大神官は〈生命の収奪〉')) {
+        const hit = party.find(([c, h]) => c.hp < h);
+        if (hit) { theirs++; assert.ok(hit[1] - hit[0].hp <= hit[1] / 2, `${hit[1]}から${hit[0].hp}`); }
+      }
+    }
+  }
+  assert.ok(ours >= 5 && theirs >= 5, `味方${ours} 敵${theirs}`);
+});

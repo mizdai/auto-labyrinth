@@ -498,9 +498,8 @@ function* castSpell(game, B, c, sp, target) {
       if (!g) return;
       const u = R.pick(liveUnits(g));
       if (g.mon.flags.boss || (isResisted(B, g))) { game.log(`${g.mon.name}には効かなかった。`); yield 1; return; }
-      const left = Math.min(u.hp, R.d(8));
-      const taken = u.hp - left;
-      u.hp = left;
+      const taken = drainAmount(u.hp);
+      u.hp -= taken;
       if (taken > 0) u.asleep = 0;
       c.hp = Math.min(c.maxhp, c.hp + taken);
       game.log(`${g.mon.name}の生命力を${taken}吸い取った。`, '', FX(null, [[G(g), 'dmg'], [P(c), 'heal']]));
@@ -561,6 +560,9 @@ export function statusChance(spellId, casterLv, targetLv, weak = 0) {
   return Math.max(5, Math.min(95, p)) / 100;
 }
 const vsMon = (sp, c, mon) => statusChance(sp.id, c.level, mon.lv, WEAK[sp.id] ? WEAK[sp.id](mon) : 0);
+
+// 〈生命の収奪〉が吸い取るHP（敵も味方も同じ）：残りHPの半分まで。残りが少ないときも、1d8は必ず残る
+const drainAmount = (hp) => Math.min(hp - Math.min(hp, R.d(8)), Math.floor(hp / 2));
 
 // 魔物の呪文。ダイスは味方が使う同じ呪文（data.js）と同じものを使う
 const DC = (id) => SPELL_BY_ID[id].dice;
@@ -684,7 +686,7 @@ function* monsterAction(game, B, g, u) {
     else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } if (hit.length) logEach(game, hit, 'は眠ってしまった。', 'bad'); else game.log('誰も眠らなかった。'); }
     else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad'); else game.log('呪文封じは効かなかった。'); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }
-    else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, t.hp - Math.min(t.hp, R.d(8))); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }   // 味方の〈生命の収奪〉と同じく、相手のHPを1d8まで吸い取る
+    else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, drainAmount(t.hp)); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }
     else if (sp.heal && sp.group) {
       const { g: tg } = monsterHealTarget(B, sp) || { g };
       for (const x of liveUnits(tg)) x.hp = Math.min(x.max, x.hp + R.roll(sp.heal));
