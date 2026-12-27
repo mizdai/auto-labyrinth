@@ -108,6 +108,9 @@ function earlyRunChance(party, groups, dg) {
   return Math.min(0.4, Math.max(0, 0.2 * (d - 2)));
 }
 
+// 逃げると決めたときに、仲間ごとの行動の代わりに返す（逃走はパーティ全体の行動）
+export const RUN = 'run';
+
 // 戦闘中の行動選択
 function chooseActionsInner(game, B) {
   const party = game.party;
@@ -125,16 +128,14 @@ function chooseActionsInner(game, B) {
   const runHp = started.reduce((s, c) => s + (isAlive(c) ? c.hp / c.maxhp : 0), 0) / Math.max(1, started.length);
   const tired = game.mode === 'return' ? 0.7 : 1;
   if (!B.noRun && ((dg > P.runDanger * tired && runHp < 0.5) || (dg > 0.8 && runHp < 0.3))) {
-    const runner = party.find(canAct);
-    if (runner) { acts.set(runner, { type: 'run' }); return acts; }
+    if (party.some(canAct)) return RUN;
   }
   // 早期撤退：手ごわい相手なら、傷つく前でも退くことがある。
   // 敵味方の両方が動ける最初のラウンドに一度だけ決める（強敵に挑む機会を残すため、確率は最大40%）
   if (!B.noRun && !B.surprise && !B.earlyChecked) {
     B.earlyChecked = true;
     const p = earlyRunChance(party, groups, dg);
-    const runner = party.find(canAct);
-    if (p > 0 && runner && R.chance(p)) { acts.set(runner, { type: 'run' }); return acts; }
+    if (p > 0 && party.some(canAct) && R.chance(p)) return RUN;
   }
 
   const healTargets = new Set();
@@ -472,7 +473,7 @@ function innHeal(party, need) {
   return best;
 }
 
-// 戦闘の行動選択（帰還の呪文の温存つき）。全滅しそうなとき・ボス戦では温存しない
+// 戦闘の行動選択（帰還の呪文の温存つき）。仲間ごとの行動の Map か、逃げるなら RUN を返す。全滅しそうなとき・ボス戦では温存しない
 export function chooseActions(game, B) {
   const party = game.party;
   const alive = party.filter(isAlive);
@@ -481,6 +482,7 @@ export function chooseActions(game, B) {
   reserveCtx = { game, emergency };
   try {
     const acts = chooseActionsInner(game, B);
+    if (acts === RUN) return RUN;
     // 不意打ちのターンは呪文を唱えられない。前衛は殴りかかり、後衛は身を守る
     if (B.surprise === 'party') {
       for (const [c, a] of acts) {

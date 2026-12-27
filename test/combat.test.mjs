@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
 import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar } from '../src/combat.js';
-import { chooseActions } from '../src/ai.js';
+import { chooseActions, RUN } from '../src/ai.js';
 import { MONSTERS } from '../src/monsters.js';
 import { MAX_FLOOR } from '../src/dungeon.js';
 import { isAlive, learnSpells, restoreMP, rollMaxHP } from '../src/character.js';
@@ -90,11 +90,34 @@ test('戦闘中に倒れた仲間はHP 0%と数えて、逃げるかどうかを
       noRun: false, earlyChecked: true, aliveAtStart: g.party.filter(isAlive).map(c => c.id), ...opts };
     g.party.slice(2).forEach(kill);
     for (const c of g.party.slice(0, 2)) c.hp = Math.ceil(c.maxhp * 0.7);
-    return [...chooseActions(g, B).values()].some(a => a.type === 'run');
+    return chooseActions(g, B) === RUN;
   };
   assert.equal(runs(0), true, '4人倒れたのに、逃げようとしない');
   assert.equal(runs(4), false, '戦闘の前から倒れていた仲間まで、0%と数えている');
   assert.equal(runs(0, { noRun: true }), false, '逃げられない戦闘で、逃げようとした');
+});
+
+test('逃走は、敵味方の誰よりも先に決まる：成功すればそのまま終わり、失敗すれば敵だけが動く', () => {
+  let fled = 0, failed = 0;
+  for (let s = 1; s <= 200; s++) {
+    // 深手の6人が、合計Lvで上回る魔物の群れに出会う
+    const g = partyAt(s, 10, 9);
+    for (const c of g.party) c.hp = Math.ceil(c.maxhp * 0.3);
+    const from = g.logs.length;
+    fight(g, [makeGroup(MONSTERS.lesserdemon, 3), makeGroup(MONSTERS.jonin, 3)]);
+    const turns = [];
+    for (const l of g.logs.slice(from)) l.cls === 'turn' ? turns.push([]) : turns.at(-1)?.push(l.text);
+    for (const lines of turns) {
+      const ok = lines.indexOf('パーティは逃げ出した！'), ng = lines.indexOf('逃げ出そうとしたが、回り込まれた！');
+      if (ok >= 0) { fled++; assert.deepEqual(lines, ['パーティは逃げ出した！'], `シード${s} 逃げたターンに、ほかの行動がある`); }
+      if (ng >= 0) {
+        failed++;
+        assert.equal(ng, 0, `シード${s} 逃走の前に、ほかの行動がある`);
+        assert.ok(!lines.some(t => g.party.some(c => new RegExp(`^${c.name}は(.+を攻撃。|<)`).test(t))), `シード${s} 逃走に失敗したターンに、味方が動いた`);
+      }
+    }
+  }
+  assert.ok(fled > 20 && failed > 20, `逃走の成功${fled}回・失敗${failed}回では、確かめるのに足りない`);
 });
 
 test('HPが0になると死亡し、死んだ仲間はそれ以上傷つかない', () => {
