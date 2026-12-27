@@ -473,7 +473,7 @@ export class Game {
       let casts = 0;
       const hpBefore = new Map(this.party.map(c => [c, c.hp]));
       for (let k = 0; k < 30; k++) {
-        const plan = campPlan(this);
+        const plan = campPlan(this, 0.8, true);
         if (!plan) break;
         const [caster, sp, t] = plan;
         if (sp.effect === 'revive') break;
@@ -1477,8 +1477,8 @@ export class Game {
   *camp(hurtBelow = 0.8, enough = null) {
     let did = false;
     for (;;) {
-      if (enough && enough()) break;
-      const plan = campPlan(this, hurtBelow);
+      // HPが足りたら、残る麻痺や毒だけを治して終える
+      const plan = campPlan(this, enough && enough() ? 0 : hurtBelow);
       if (!plan) break;
       if (!did) { this.log('パーティは野営して傷を手当てした。'); did = true; }
       const [caster, sp, t] = plan;
