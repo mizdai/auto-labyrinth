@@ -299,9 +299,9 @@ export function strengthLevel(game) {
   const al = game.party.filter(isAlive);
   return al.length ? al.reduce((s, c) => s + c.level + (c.history || []).length, 0) / al.length : 0;
 }
-// その階に挑むのに必要な平均レベル
+// その階に挑むのに必要な平均レベル（seasonedLevel の平均と比べる）
 export function recommendedLevel(floor) { return [0, 1, 3, 5, 7, 8, 9, 11, 12, 13, 15][floor] || 15; }
-// 最低レベルを比べるときのレベル：転職した仲間はHPと呪文を引き継いでいるので、転職1回につき2レベル高く見る
+// 下りる階を決めるときのレベル（平均・最低とも）：転職した仲間はHPと呪文を引き継いでいるので、転職1回につき2レベル高く見る
 const seasonedLevel = (c) => c.level + 2 * (c.history || []).length;
 // その階に連れて行ける最低レベル（全員がこれ以上であること）
 export function minimumLevel(floor) { return Math.max(1, recommendedLevel(floor) - 4); }
@@ -309,8 +309,10 @@ export function minimumLevel(floor) { return Math.max(1, recommendedLevel(floor)
 export function readyFor(game, floor, avgOnly = false) {
   const margin = policy(game).levelMargin;
   const al = game.party.filter(isAlive);
-  const weakest = al.length ? Math.min(...al.map(seasonedLevel)) : 0;
-  return partyLevel(game) >= recommendedLevel(floor) + margin && (avgOnly || weakest >= minimumLevel(floor) + Math.min(0, margin));
+  const levels = al.map(seasonedLevel);
+  const weakest = al.length ? Math.min(...levels) : 0;
+  const avg = al.length ? levels.reduce((s, v) => s + v, 0) / al.length : 0;
+  return avg >= recommendedLevel(floor) + margin && (avgOnly || weakest >= minimumLevel(floor) + Math.min(0, margin));
 }
 // 行き先の設定（game.settings.dest）：'auto'（おまかせ：安全に行ける最深部）・'random'（到達済みの階からランダム）・
 // 数字（開始の階：まずその階へ行き、そこからはおまかせと同じく、安全に行ける階まで下りていく。開始の階は安全かどうかに関係なく指定どおり）
