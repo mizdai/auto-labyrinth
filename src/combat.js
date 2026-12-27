@@ -7,7 +7,7 @@ import {
   isAlive, canAct, charAC, hitBonus, numAttacks, weaponDice, strBonus, initBonus,
   statusResist, drainLevel, maxSlots, shiftAlignment,
 } from './character.js';
-import { chooseActions, RUN, friendlyChoice, affects } from './ai.js';
+import { chooseActions, RUN, friendlyChoice, affects, partyLevel } from './ai.js';
 import { MAX_FLOOR } from './dungeon.js';
 // ログに添える「誰が行動し、誰が影響を受けたか」（画面で行を光らせるのに使う）。
 // a：行動した者、t：[[影響を受けた者, 種類]]。者は仲間 {p: id} か魔物のグループ {g}。種類は dmg・heal・st（状態異常）・buff
@@ -95,6 +95,11 @@ const SWIFT_INIT = 3;
 const SLOW_INIT = 3;
 
 // 戦闘本体。result: 'win' | 'fled' | 'wipe' を B.result に入れる
+// 逃げる特性（flee）の魔物は、パーティの平均レベルが自分のレベルよりこれだけ高いと、戦う前にグループごと逃げ出すことがある。
+// 玄室の魔物は、守る場所があるので逃げない
+const SCARED_GAP = 6, SCARED_CHANCE = 0.5;
+export const scaredOff = (game, m) => !!m.flags.flee && partyLevel(game) >= m.lv + SCARED_GAP;
+
 export function* battle(game, groups, opts = {}) {
   const party = game.party;
   const B = { groups, round: 0, partyAC: game.dungeonAC || 0, baseAC: game.dungeonAC || 0, result: null, exp: 0, gold: 0, boss: !!opts.boss, lair: !!opts.lair, noRun: !!opts.noRun || !!opts.boss, ward: game.dungeonWard || 0 };
@@ -120,6 +125,17 @@ export function* battle(game, groups, opts = {}) {
     }
     // 立ち去ったときは、戦わずに済んだ（peace）。逃げたときと違って、1歩下がらず、玄室も片付いた扱い
     if (act === 'leave') { B.result = 'peace'; game.battle = null; return B; }
+  }
+
+  // 格上のパーティを見て逃げ出す魔物。残ったグループとは、ふつうに戦う
+  if (!B.boss && !B.lair) {
+    for (const g of B.groups.filter(g => scaredOff(game, g.mon) && R.chance(SCARED_CHANCE))) {
+      B.groups = B.groups.filter(x => x !== g);
+      game.log(`${g.mon.name}${g.units.length > 1 ? 'たち' : ''}は、こちらを見て逃げ出した。`);
+      yield 1;
+    }
+    // 戦わずに済んだので、友好的な相手と別れたときと同じ扱い（経験値も宝箱もない）
+    if (!B.groups.length) { B.result = 'peace'; game.battle = null; return B; }
   }
 
   // 不意打ち判定
