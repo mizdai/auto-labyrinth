@@ -289,6 +289,23 @@ test('魔物の僧侶は、普通の回復呪文で別の群れも治す。麻�
   assert.equal(cured(MONSTERS.acolyte, 'paralyzed'), 0);       // 1
 });
 
+test('魔物の〈癒しの風〉は、傷の深い仲間がいる群れを、別の群れでもまとめて癒やす', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const g = partyAt(seed, 20, 9);
+    for (const c of g.party) { c.spells = []; c.stats.str = 1; c.equip.weapon = null; c.hp = c.maxhp = 99999; }
+    const front = makeGroup(MONSTERS.titan, 2), back = makeGroup(MONSTERS.highpriest, 2);
+    for (const u of [...front.units, ...back.units]) u.hp = u.max = 99999;
+    const it = battle(g, [front, back], { noRun: true });
+    for (let i = 0; i < 300; i++) {
+      for (const u of front.units) u.hp = 50000;
+      if (it.next().done) break;
+      if (front.units.every(u => u.hp > 50000)) { n++; break; }   // 1回の呪文で2体とも回復した
+    }
+  }
+  assert.ok(n >= 10, `${n}`);
+});
+
 test('冒険者の〈生命の恩寵〉は、野営で石化も治す。〈解縛の祈り〉は石化を治さない', () => {
   const g = partyAt(1, 20, 9);
   const [t, caster] = g.party;

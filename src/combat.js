@@ -626,7 +626,7 @@ function monsterSpells(m, B) {
   return pool.filter(sp => sp.heal || !sp.cures || monsterHealTarget(B, sp));
 }
 
-// 魔物の1体用の回復・治療の呪文をかける相手：別の群れも含めた仲間から選ぶ。いなければ null。
+// 魔物の回復・治療の呪文をかける相手（グループ用の回復は、その相手がいる群れにかける）：別の群れも含めた仲間から選ぶ。いなければ null。
 // 治せる状態異常の仲間（Lvの高いほう、同じなら残りの回数が多いほう）→ HPが6割を切った仲間（割合の低いほう）の順
 function monsterHealTarget(B, sp) {
   const all = B.groups.flatMap(g => liveUnits(g).map(u => ({ g, u })));
@@ -668,8 +668,7 @@ function* monsterAction(game, B, g, u) {
   if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(castRate(m))) {
     const pool = monsterSpells(m, B);
     let sp = R.pick(pool);
-    const inNeed = sp.group ? g.units.some(x => x.hp > 0 && x.hp < x.max * 0.6) : monsterHealTarget(B, sp);
-    if (sp.heal && !inNeed) sp = pool.find(s => !s.heal && !s.cures) || sp;
+    if (sp.heal && !monsterHealTarget(B, sp)) sp = pool.find(s => !s.heal && !s.cures) || sp;
     game.log(`${m.name}は〈${SPELL_BY_ID[sp.id].name}〉を唱えた。`, 'bad', FX(G(g)));
     yield 1;
     const alive = party.filter(isAlive);
@@ -681,7 +680,11 @@ function* monsterAction(game, B, g, u) {
     else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad'); else game.log('呪文封じは効かなかった。'); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }
     else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, t.hp - Math.min(t.hp, R.d(8))); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }   // 味方の〈生命の収奪〉と同じく、相手のHPを1d8まで吸い取る
-    else if (sp.heal && sp.group) { for (const x of g.units) if (x.hp > 0) x.hp = Math.min(x.max, x.hp + R.roll(sp.heal)); game.log(`${m.name}${liveUnits(g).length > 1 ? "たち" : ""}の傷が癒えた。`, '', FX(null, [[G(g), 'heal']])); }
+    else if (sp.heal && sp.group) {
+      const { g: tg } = monsterHealTarget(B, sp) || { g };
+      for (const x of liveUnits(tg)) x.hp = Math.min(x.max, x.hp + R.roll(sp.heal));
+      game.log(`${tg.mon.name}${liveUnits(tg).length > 1 ? 'たち' : ''}の傷が癒えた。`, '', FX(null, [[G(tg), 'heal']]));
+    }
     else if (sp.heal || sp.cures) {
       const { g: tg, u: t, kind } = monsterHealTarget(B, sp) || { g, u };
       if (sp.heal) t.hp = sp.heal === 'full' ? t.max : Math.min(t.max, t.hp + R.roll(sp.heal));
