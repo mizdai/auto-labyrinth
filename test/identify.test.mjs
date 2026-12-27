@@ -23,7 +23,7 @@ function identifyLog({ bishops, items, rolls = [], gold = 1e6 }) {
 }
 const [A, B] = ['potion', 'antidote'].map(id => ITEMS[id]);   // 消耗品は売らないので、売却の行が混ざらない
 const found = (it) => `${it.unknown}は、${it.name}だった。`;
-const failed = (it) => `${it.unknown}は、鑑定に失敗した…`;
+const failed = (it) => `${it.unknown}は、わからなかった…`;
 const paid = (it) => `${found(it)}（${identifyFee(it)}G）`;
 
 test('司教が失敗した品は、店主が鑑定する', () => {
