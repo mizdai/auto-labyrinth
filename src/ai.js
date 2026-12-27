@@ -402,6 +402,7 @@ import { CLASSES } from './data.js';
 
 // 野営での回復計画：[caster, spell, target] を返す
 // hurtBelow: この割合未満のHPの仲間を回復対象にする
+// 順番：蘇生 → 麻痺 → HP → 毒。毒はHPのあとに治す（<生命の恩寵>で癒やせば毒も消えるので、先に治すと<解毒の祈り>が無駄になる）
 function campPlanInner(game, hurtBelow = 0.8) {
   const party = game.party;
   // 蘇生
@@ -411,27 +412,45 @@ function campPlanInner(game, hurtBelow = 0.8) {
       if (caster) return [caster, caster.mp.priest[6] > 0 && canCast(caster, SPELL_BY_ID.tamakaeshi) ? SPELL_BY_ID.tamakaeshi : SPELL_BY_ID.yomigaeri, t];
     }
   }
-  for (const t of party) {
-    if (t.status === 'paralyzed' || (t.poison && isAlive(t))) {
-      const sp = t.status === 'paralyzed' ? SPELL_BY_ID.hogushi : SPELL_BY_ID.gedoku;
-      const caster = party.find(c => canCast(c, sp));
-      if (caster) return [caster, sp, t];
-    }
+  const palsied = party.find(t => t.status === 'paralyzed');
+  if (palsied) {
+    const caster = mostSlots(party, SPELL_BY_ID.hogushi);
+    if (caster) return [caster, SPELL_BY_ID.hogushi, palsied];
   }
   // 回復：最も減っている味方
+  const poisoned = party.filter(t => t.poison && isAlive(t));
   const hurt = party.filter(t => isAlive(t) && t.status !== 'stoned' && t.hp < t.maxhp * hurtBelow).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
   if (hurt) {
-    let best = null, bestScore = 0;
-    for (const c of party) {
-      const sp = bestHeal(c, hurt.maxhp - hurt.hp);
-      if (!sp) continue;
-      // 戦闘用に高位の呪文は残しておく：低レベルの呪文から使う
-      const score = 10 - sp.lv + c.mp.priest[sp.lv - 1] * 0.1;
-      if (score > bestScore) { best = [c, sp, hurt]; bestScore = score; }
-    }
-    if (best) return best;
+    const heal = campHeal(party, poisoned.length);
+    if (heal) return [...heal, hurt];
+  }
+  if (poisoned.length) {
+    const caster = mostSlots(party, SPELL_BY_ID.gedoku);
+    if (caster) return [caster, SPELL_BY_ID.gedoku, poisoned[0]];
   }
   return null;
+}
+// その呪文を唱えられる仲間のうち、残り回数がいちばん多い人（同じなら隊列で前の人）
+function mostSlots(party, sp) {
+  let best = null;
+  for (const c of party) if (canCast(c, sp) && (!best || c.mp[sp.school][sp.lv - 1] > best.mp[sp.school][sp.lv - 1])) best = c;
+  return best;
+}
+// 野営で唱える回復の呪文：高位の呪文は戦闘用に残し、全員の中でいちばん低いレベルから使う。同じレベルなら、残り回数の多い人が唱える。
+// <解毒の祈り>と回数を共有するレベル3は、いま毒を受けている人数分には手をつけない。毒の仲間がいなくても、最後の1回は後回しにする
+function campHeal(party, poisoned) {
+  const { gedoku } = SPELL_BY_ID;
+  const cures = party.reduce((n, c) => n + (canCast(c, gedoku) ? c.mp.priest[gedoku.lv - 1] : 0), 0);
+  let spare = null;
+  for (const sp of HEALS) {
+    const shares = (c) => sp.lv === gedoku.lv && canCast(c, gedoku);
+    const casters = party.filter(c => usable(c, sp) && !(shares(c) && cures <= poisoned));
+    const free = casters.filter(c => !(shares(c) && cures <= 1));
+    const caster = mostSlots(free, sp);
+    if (caster) return [caster, sp];
+    if (casters.length) spare = [mostSlots(casters, sp), sp];
+  }
+  return spare;
 }
 
 // 戦闘の行動選択（帰還の呪文の温存つき）。全滅しそうなとき・ボス戦では温存しない
