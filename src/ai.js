@@ -305,13 +305,17 @@ export function recommendedLevel(floor) { return [0, 1, 3, 5, 7, 8, 9, 11, 12, 1
 const seasonedLevel = (c) => c.level + 2 * (c.history || []).length;
 // その階に連れて行ける最低レベル（全員がこれ以上であること）
 export function minimumLevel(floor) { return Math.max(1, recommendedLevel(floor) - 4); }
-// avgOnly：いちばん低い仲間の条件を見ない（表示用：「鍛え直す」の判定）
+// 平均を出すとき、いちばん低い仲間よりこれを超えて高い分は数えない。
+// 全滅のあと高レベルの1人だけが残り、ほかが新人ばかりのとき、平均だけが高くなって新人に無理な階へ下りるのを防ぐ
+const LEVEL_GAP_MAX = 6;
+// avgOnly：いちばん低い仲間に合わせた条件（最低レベルと、平均の上限）を見ない（表示用：「鍛え直す」の判定）
 export function readyFor(game, floor, avgOnly = false) {
   const margin = policy(game).levelMargin;
   const al = game.party.filter(isAlive);
   const levels = al.map(seasonedLevel);
   const weakest = al.length ? Math.min(...levels) : 0;
-  const avg = al.length ? levels.reduce((s, v) => s + v, 0) / al.length : 0;
+  const counted = avgOnly ? levels : levels.map(v => Math.min(v, weakest + LEVEL_GAP_MAX));
+  const avg = al.length ? counted.reduce((s, v) => s + v, 0) / al.length : 0;
   return avg >= recommendedLevel(floor) + margin && (avgOnly || weakest >= minimumLevel(floor) + Math.min(0, margin));
 }
 // 行き先の設定（game.settings.dest）：'auto'（おまかせ：安全に行ける最深部）・'random'（到達済みの階からランダム）・

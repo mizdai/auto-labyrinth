@@ -48,3 +48,12 @@ test('転職直後の仲間のレベルが低すぎれば、平均が足りて�
   assert.equal(targetFloor(g), 4, '最低レベルの判定では、転職1回のLv1を3と見る');
   assert.equal(retraining(g), true);
 });
+
+test('高レベルの1人と新人5人では、平均がつり上がっても、新人に無理な階へは下りない', () => {
+  const g = gameAt(1, 9, 1e6, 1);
+  g.party[0].level = 22;
+  assert.equal(targetFloor(g), 1, 'Lv22は「いちばん低い仲間+6」のLv7と数え、平均は2');
+  assert.equal(retraining(g), true);
+  for (const c of g.party.slice(1)) c.level = 2;
+  assert.equal(targetFloor(g), 2, '新人が育てば、下りる階も深くなる');
+});
