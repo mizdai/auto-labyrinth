@@ -650,8 +650,10 @@ function* monsterAction(game, B, g, u) {
     game.log(`${m.name}は<${SPELL_BY_ID[sp.id].name}>を唱えた。`, 'bad', FX(G(g)));
     yield 1;
     const alive = party.filter(isAlive);
-    if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, wardCut(B, R.roll(sp.single))); }
-    else if (sp.all) damageParty(game, alive.map(t => [t, wardCut(B, Math.round(R.roll(sp.all) * (1 - statPct(t.stats.pie))))]));   // 攻撃呪文は抵抗で半減せず、信仰で増減する
+    // 攻撃呪文は、単体も全体も抵抗で半減せず、信仰で増減する
+    const spellHit = (t, dice) => wardCut(B, Math.round(R.roll(dice) * (1 - statPct(t.stats.pie))));
+    if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, spellHit(t, sp.single)); }
+    else if (sp.all) damageParty(game, alive.map(t => [t, spellHit(t, sp.all)]));
     else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } if (hit.length) logEach(game, hit, 'は眠ってしまった。', 'bad'); else game.log('誰も眠らなかった。'); }
     else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad'); else game.log('呪文封じは効かなかった。'); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }

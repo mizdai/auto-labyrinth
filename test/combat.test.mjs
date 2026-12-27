@@ -163,3 +163,27 @@ test('魔物の打撃は、書いてある式（サイコロ＋固定値）の�
   assert.equal(Math.min(...seen), n + b);
   assert.equal(Math.max(...seen), n * d + b);
 });
+
+test('魔物の単体攻撃呪文のダメージも、受ける仲間の信仰で増減する', () => {
+  // 信仰10なら<氷の刃>（3d6）のまま、35なら半分になる
+  const hits = (pie) => {
+    const out = [];
+    for (let seed = 1; seed <= 30; seed++) {
+      const g = partyAt(seed, 12, 5);
+      for (const c of g.party) { c.stats.pie = pie; for (const k in c.mp) c.mp[k].fill(0); c.hp = c.maxhp = 500; }
+      const log = g.log; let cast = false;
+      g.log = function (text, ...rest) {
+        const m = cast && /は(\d+)のダメージを受けた/.exec(text);
+        if (m) out.push(+m[1]);
+        cast = /は<氷の刃>を唱えた/.test(text);
+        return log.call(this, text, ...rest);
+      };
+      fight(g, [makeGroup(MONSTERS.sorcerer, 6)]);
+    }
+    return out;
+  };
+  const plain = hits(10), half = hits(35);
+  assert.ok(plain.length >= 20 && half.length >= 20, '<氷の刃>がほとんど唱えられていない');
+  assert.ok(plain.every(d => d >= 3 && d <= 18) && Math.max(...plain) > 9);
+  assert.ok(half.every(d => d >= 2 && d <= 9), `信仰で減っていない ${Math.max(...half)}`);
+});
