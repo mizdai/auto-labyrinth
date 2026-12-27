@@ -52,8 +52,29 @@ test('未鑑定の品がなければ、何も出ない', () => {
   assert.deepEqual(identifyLog({ bishops: 1, items: [] }).lines, []);
 });
 
-test('鑑定料の合計と、不要な品の売却は、1行ずつ出る', () => {
-  const junk = Object.values(ITEMS).find(it => it.cursed);   // 呪いの品は必ず不要で、1Gで売れる
-  const { lines } = identifyLog({ bishops: 0, items: [junk.id, junk.id] });
-  assert.deepEqual(lines.slice(-2), [`鑑定料は2個で合計${identifyFee(junk) * 2}Gだった。`, '不要な品を2個売り、2Gを得た。']);
+test('売った品は、同じ品をまとめて高い順に1行ずつ出し、最後に合計を出す', () => {
+  // 呪いの品は必ず不要で、1Gで売れる
+  const [c1, c2] = Object.values(ITEMS).filter(it => it.cursed);
+  const { lines } = identifyLog({ bishops: 0, items: [c1.id, c2.id, c1.id] });
+  assert.deepEqual(lines.slice(-5), [`鑑定料は3個で合計${identifyFee(c1) * 2 + identifyFee(c2)}Gだった。`,
+    '不要な品を売った。', `${c1.name}×2（2G）`, `${c2.name}（1G）`, '売値は3個で合計3Gだった。']);
+});
+
+test('売った品が1個なら、合計は出ない', () => {
+  const junk = Object.values(ITEMS).find(it => it.cursed);
+  const { lines } = identifyLog({ bishops: 1, items: [junk.id], rolls: [true] });
+  assert.deepEqual(lines.slice(-2), ['不要な品を売った。', `${junk.name}（1G）`]);
+});
+
+test('売った品は高い順に並び、金額は同じ品の合計になる', () => {
+  const g = Game.newGame({}, 1), lines = [];
+  g.onLog = (t) => lines.push(t);
+  const [lo, hi] = Object.values(ITEMS).filter(it => it.floor > 0 && !it.cursed && it.price > 1).sort((a, b) => a.price - b.price).filter((_, i, a) => i === 0 || i === a.length - 1);
+  g.bag = [lo, hi, lo].map(it => ({ id: it.id, identified: true }));
+  const before = g.gold, half = (it) => Math.floor(it.price / 2);
+  for (const _ of g.logSales('不要な品を売った。', [...g.bag].map(e => g.sell(e))));
+  const total = half(lo) * 2 + half(hi);
+  assert.deepEqual(lines, ['不要な品を売った。', `${hi.name}（${half(hi)}G）`, `${lo.name}×2（${half(lo) * 2}G）`, `売値は3個で合計${total}Gだった。`]);
+  assert.equal(g.gold - before, total);
+  assert.equal(g.bag.length, 0);
 });
