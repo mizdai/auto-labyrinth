@@ -167,6 +167,9 @@ function chooseActionsInner(game, B) {
     // 麻痺の治療
     const para = party.find(t => t.status === 'paralyzed' && !healTargets.has(t));
     if (para && usable(c, SPELL_BY_ID.hogushi) && dg > 0.3) { acts.set(c, { type: 'spell', spell: 'hogushi', target: para }); healTargets.add(para); return; }
+    // 石化の治療
+    const stone = party.find(t => t.status === 'stoned' && !healTargets.has(t));
+    if (stone && usable(c, SPELL_BY_ID.kaifuku) && dg > 0.3) { acts.set(c, { type: 'spell', spell: 'kaifuku', target: stone }); healTargets.add(stone); return; }
 
     // 2. 攻撃呪文
     if (sdg >= spellBar || B.boss || groups.reduce((s, g) => s + liveUnits(g).length, 0) >= 5 && sdg >= spellBar * 0.5) {
@@ -410,7 +413,7 @@ import { CLASSES } from './data.js';
 
 // 野営での回復計画：[caster, spell, target] を返す
 // hurtBelow: この割合未満のHPの仲間を回復対象にする
-// 順番：蘇生 → 麻痺 → HP → 毒。毒はHPのあとに治す（〈生命の恩寵〉で癒やせば毒も消えるので、先に治すと〈解毒の祈り〉が無駄になる）
+// 順番：蘇生 → 石化 → 麻痺 → HP → 毒。毒はHPのあとに治す（〈生命の恩寵〉で癒やせば毒も消えるので、先に治すと〈解毒の祈り〉が無駄になる）
 function campPlanInner(game, hurtBelow, atInn) {
   const party = game.party;
   // 蘇生
@@ -419,6 +422,11 @@ function campPlanInner(game, hurtBelow, atInn) {
       const caster = party.find(c => canCast(c, SPELL_BY_ID.tamakaeshi)) || (t.status === 'dead' ? party.find(c => canCast(c, SPELL_BY_ID.yomigaeri)) : null);
       if (caster) return [caster, caster.mp.priest[6] > 0 && canCast(caster, SPELL_BY_ID.tamakaeshi) ? SPELL_BY_ID.tamakaeshi : SPELL_BY_ID.yomigaeri, t];
     }
+  }
+  const petrified = party.find(t => t.status === 'stoned');
+  if (petrified) {
+    const caster = mostSlots(party.filter(c => usable(c, SPELL_BY_ID.kaifuku)), SPELL_BY_ID.kaifuku);
+    if (caster) return [caster, SPELL_BY_ID.kaifuku, petrified];
   }
   const palsied = party.find(t => t.status === 'paralyzed');
   if (palsied) {
@@ -438,6 +446,8 @@ function campPlanInner(game, hurtBelow, atInn) {
   }
   return null;
 }
+// 石化した仲間を、野営で治せるか（〈生命の恩寵〉を唱えられる仲間がいるか）
+export const canCureStone = (game) => game.party.some(t => t.status === 'stoned') && game.party.some(c => canCast(c, SPELL_BY_ID.kaifuku));
 // その呪文を唱えられる仲間のうち、残り回数がいちばん多い人（同じなら隊列で前の人）
 function mostSlots(party, sp) {
   let best = null;

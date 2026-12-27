@@ -16,7 +16,7 @@ import { MONSTERS } from './monsters.js';
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
 const CROSS_GUESS = 44, LOW_HP = 0.4, LIFT_DETOUR = 12;
 import {
-  shouldReturn, targetFloor, readyFor, campPlan, partyCondition, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, recruitAlign, rebuilding, retraining,
+  shouldReturn, targetFloor, readyFor, campPlan, canCureStone, partyCondition, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, recruitAlign, rebuilding, retraining,
 } from './ai.js';
 
 export const SAVE_KEY = 'autoLabyrinth.save.v1';
@@ -772,7 +772,7 @@ export class Game {
       const cond = partyCondition(this);
       // HPバーが赤い（3割未満）仲間がいれば、間隔を空けずにすぐ手当てする
       const someoneRed = this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp * 0.3);
-      const usualCamp = sinceCamp > 3 && (cond.hp < 0.75 || this.party.some(c => c.poison || c.status === 'paralyzed' || c.status === 'dead'));
+      const usualCamp = sinceCamp > 3 && (cond.hp < 0.75 || this.party.some(c => c.poison || c.status === 'paralyzed' || c.status === 'dead') || canCureStone(this));
       // 迷宮の主に挑めるレベルで居場所も分かっているのに、傷だけが足りないとき：挑めるHPになるまで手当てしてから向かう
       if (sinceCamp > 0 && this.mode !== 'return' && this.bossKnown() && this.bossWorthy() && cond.hp <= BOSS_HP) {
         const did = yield* this.camp(1.0, () => !this.bossWorthy() || partyCondition(this).hp > BOSS_HP);
@@ -1512,7 +1512,7 @@ export class Game {
     if (sp.effect === 'heal') { t.hp = Math.min(t.maxhp, t.hp + h); return `${t.name}のHPが${h}回復。`; }
     if (sp.effect === 'fullheal') t.hp = t.maxhp;
     t.poison = false;
-    if (t.status === 'paralyzed') t.status = 'ok';
+    if (t.status === 'paralyzed' || (t.status === 'stoned' && sp.effect === 'fullheal')) t.status = 'ok';
     return sp.effect === 'fullheal' ? `${t.name}は完全に回復した。` : `${t.name}の体が楽になった。`;
   }
 

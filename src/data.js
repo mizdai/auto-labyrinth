@@ -76,7 +76,7 @@ export const SPELLS = [
   { id: 'shibire',  name: '束縛の戒め',   school: 'priest', lv: 5, target: 'group', effect: 'paralyze', combat: true, desc: '敵1グループを麻痺させる' },
   { id: 'inochitori', name: '死の宣告', school: 'priest', lv: 5, target: 'enemy', effect: 'deathOne', combat: true, desc: '敵1体の命を奪う（不死・悪魔・虫・巨像には効きにくい）' },
   { id: 'ikazuchi', name: '神鳴り', school: 'priest', lv: 5, target: 'enemy', effect: 'damage', dice: [6, 8, 0], combat: true, desc: '敵1体に神の雷' },
-  { id: 'kaifuku',  name: '生命の恩寵', school: 'priest', lv: 6, target: 'ally', effect: 'fullheal', combat: true, camp: true, desc: '味方1人を完全に回復' },
+  { id: 'kaifuku',  name: '生命の恩寵', school: 'priest', lv: 6, target: 'ally', effect: 'fullheal', combat: true, camp: true, desc: '味方1人のHPを全快し、毒・麻痺・石化も治す' },
   { id: 'akumabarai', name: '悪魔祓い', school: 'priest', lv: 6, target: 'enemy', effect: 'banish', combat: true, desc: '悪魔1体を消し去る' },
   { id: 'suitori',  name: '生命の収奪', school: 'priest', lv: 6, target: 'enemy', effect: 'drain', combat: true, desc: '敵1体の生命力を吸い取り、自分を癒やす' },
   { id: 'kikan',    name: '帰還の祈り',   school: 'priest', lv: 6, target: 'none', effect: 'return', camp: true, desc: '城下町へ帰還する' },
