@@ -1,4 +1,5 @@
 // 描画：ワイヤーフレームの疑似3D視点、ミニマップ、魔物の簡易スプライト
+import { isBound } from './combat.js';
 import { W, H, DX, DY, WALL, DOOR, SEAL, ONEWAY_POS, ONEWAY_NEG, isOneWay, getFloor } from './dungeon.js';
 
 const LINE = '#d8e0e8';
@@ -402,7 +403,7 @@ export function drawBattle(ctx, game, w, h, dpr = 1) {
   // 「名前　総数 （動ける数）」を、表のように列をそろえて、全体を中央寄せで並べる
   const rows = groups.slice(0, 4).map(g => {
     const live = g.units.filter(u => u.hp > 0);
-    const able = live.filter(u => !(u.asleep > 0) && !u.paralyzed).length;
+    const able = live.filter(u => !isBound(u)).length;
     const hh = hitOf(g);
     // パーティ欄と同じ：影響を受けた行は種類の色の帯、行動中の行は左に青い線と薄い帯（文字の色は変えない）
     const bg = hh ? HIT_BG[hh.kind] || null : null;
