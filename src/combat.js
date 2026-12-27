@@ -218,13 +218,12 @@ function pickMeleeTarget(B, pref) {
   return g || null;
 }
 
-// 逃走の成功率：基本55%。少人数なら上乗せし（倒れた仲間も数える）、動ける仲間の合計Lvが動ける魔物の合計Lv以上なら＋20%。
-// 敵より先に判定するぶん、古典的作品の75%より低くして、全滅の平均を目安（10〜12回）に合わせている
+// 逃走の成功率：基本75%。少人数なら上乗せし（倒れた仲間も数える）、動ける仲間の合計Lvが動ける魔物の合計Lv以上なら＋20%。
 function escapeChance(party, B) {
   const small = { 1: 0.15, 2: 0.10, 3: 0.05 }[party.length] || 0;
   const ours = partyAble(party).reduce((s, c) => s + c.level, 0);
   const theirs = B.groups.reduce((s, g) => s + g.mon.lv * liveUnits(g).filter(u => !(u.asleep > 0) && !u.paralyzed).length, 0);
-  return Math.min(1, 0.55 + small + (ours >= theirs ? 0.20 : 0));
+  return Math.min(1, 0.75 + small + (ours >= theirs ? 0.20 : 0));
 }
 
 function* tryRun(game, B) {
