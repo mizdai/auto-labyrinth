@@ -98,5 +98,7 @@
 | 20261227-06-research-weak-monster-strength-report.md | research | 報告・依頼 | 弱すぎる魔物の個別強化の検討 |
 | 20261227-07-research-frost-giant-strength-supplement.md | research | 追加依頼 | フロストジャイアントを強化の候補に追加 |
 | 20261227-08-dev-weak-monster-strength-report.md | dev | 回答 | 上の2件への回答：3種の強化案と、通しプレイの比較 |
+| 20261227-09-research-ward-balance-request.md | research | 依頼 | 〈守りの結界〉の軽減上限の比較検証 |
+| 20261227-10-dev-ward-balance-report.md | dev | 報告 | 上記の結果：上限だけでは変わらず、1回あたりの軽減率も下げると効く |
 
 一覧は開発担当が更新する。
