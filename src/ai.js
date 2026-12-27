@@ -78,7 +78,7 @@ export function bestHeal(c, need) {
   return best;
 }
 
-// 無効率の判定を受ける呪文（攻撃・即死・石化・行動阻害）で、その敵に効く見込みがあるか
+// 無効率の判定を受ける呪文（攻撃・即死・石化・亡者祓い・行動阻害）で、その敵に効く見込みがあるか
 export function affects(s, g) {
   if (!s.combat) return false;
   const f = g.mon.flags;
@@ -88,6 +88,7 @@ export function affects(s, g) {
     case 'sleep': return !f.boss && !f.noSleep;
     case 'stone': return !f.boss && !f.noStone;
     case 'death': return !f.boss && g.mon.lv <= s.maxLv;
+    case 'dispel': return !f.boss && !!f.undead;
     case 'banish': return !f.boss && g.mon.type === 'demon';
     case 'paralyze': case 'fear': case 'deathOne': case 'deathGroup': case 'deathAll': case 'chaos': case 'drain': return !f.boss;
     default: return false;

@@ -187,3 +187,32 @@ test('魔物の単体攻撃呪文のダメージも、受ける仲間の信仰�
   assert.ok(plain.every(d => d >= 3 && d <= 18) && Math.max(...plain) > 9);
   assert.ok(half.every(d => d >= 2 && d <= 9), `信仰で減っていない ${Math.max(...half)}`);
 });
+
+test('<亡者祓い>は、不死の魔物の呪文無効を受け、基本成功率は80%', () => {
+  assert.equal(statusChance('harai', 13, 13), 0.8);
+  // 術者のLvを十分に上げて成功率を上限の95%にそろえ、無効率の違いだけを見る
+  const rate = (mon) => {
+    let tried = 0, killed = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const g = partyAt(seed, 30, 1), c = g.party[0];
+      for (const x of g.party) { x.spells = []; x.stats.agi = 1; x.hp = x.maxhp = 9999; }
+      c.spells = ['harai']; c.stats.agi = 40; for (const k in c.mp) c.mp[k].fill(9);
+      const grp = makeGroup(mon, 5), log = g.log; let first = true;
+      g.log = function (text, ...rest) {
+        const m = /(\d+)体が塵と消えた|は祓えなかった/.exec(text);
+        if (m && first) { first = false; tried += grp.units.length; killed += +(m[1] || 0); }
+        return log.call(this, text, ...rest);
+      };
+      const it = battle(g, [grp]);
+      for (let i = 0; first && i < 400 && !it.next().done; i++);
+    }
+    return { tried, rate: killed / tried };
+  };
+  // 同じリッチで、無効率だけを0%と50%にして比べる
+  const lich = MONSTERS.lich, bare = { ...lich, flags: { ...lich.flags, resist: 0 } };
+  assert.equal(lich.flags.resist, 0.5);
+  const plain = rate(bare), half = rate(lich);
+  assert.ok(plain.tried >= 100 && half.tried >= 100, `<亡者祓い>がほとんど唱えられていない ${plain.tried}・${half.tried}`);
+  assert.ok(plain.rate > 0.75, `無効のない相手に効いていない ${plain.rate}`);
+  assert.ok(half.rate < 0.65 && half.rate > 0.3, `無効率が効いていない ${half.rate}`);
+});

@@ -304,7 +304,7 @@ const TAG_HALF = '*軽減*', TAG_DOUBLE = '*倍打*';
 function aimSpell(B, party, sp, target) {
   if (sp.target === 'enemy' || sp.target === 'group') {
     if (B.groups.includes(target) && liveUnits(target).length) return target;
-    const works = (g) => sp.effect === 'dispel' ? !!g.mon.flags.undead && !g.mon.flags.boss : sp.effect === 'debuff' || affects(sp, g);
+    const works = (g) => sp.effect === 'debuff' || affects(sp, g);
     return liveGroups(B).find(works) || null;
   }
   if (sp.target === 'ally') return aimAlly(party, sp.effect, target, sp.cures);
@@ -399,7 +399,7 @@ function* castSpell(game, B, c, sp, target) {
       if (!g) return;
       if (!g.mon.flags.undead) { game.log(`${g.mon.name}には効かない。`); yield 1; return; }
       let n = 0;
-      for (const u of liveUnits(g)) if (!g.mon.flags.boss && R.chance(vsMon(sp, c, g.mon))) { n++; onKill(B, g, u, c); }
+      for (const u of liveUnits(g)) if (!g.mon.flags.boss && !isResisted(B, g) && R.chance(vsMon(sp, c, g.mon))) { n++; onKill(B, g, u, c); }
       game.log(n ? `${g.mon.name}${n}体が塵と消えた。` : `${g.mon.name}は祓えなかった。`, '', n ? FX(null, [[G(g), 'dmg']]) : null);
       yield 1; return;
     }
@@ -542,7 +542,7 @@ function onKill(B, g, u, killer) {
 // --- 魔物の行動 ---
 // 魔物が唱える呪文（名前は呪文の定義から引くので、名前を変えると連動する）
 // 状態異常の呪文の成功率（敵味方共通）：基本成功率 ＋（術者Lv − 対象Lv）× 3 ＋ 弱点補正。5〜95%
-const STATUS_BASE = { utatane: 50, nemuri: 50, shizume: 50, shizuka: 50, shizumari: 50, shibire: 50, ishikure: 45, hirumi: 50, osore: 50, midare: 60, shinokaze: 30, inochitori: 95, shinotsukai: 40, shinigami: 70, harai: 95, akumabarai: 90 };
+const STATUS_BASE = { utatane: 50, nemuri: 50, shizume: 50, shizuka: 50, shizumari: 50, shibire: 50, ishikure: 45, hirumi: 50, osore: 50, midare: 60, shinokaze: 30, inochitori: 95, shinotsukai: 40, shinigami: 70, harai: 80, akumabarai: 90 };
 // 弱点補正：即死の呪文は、不死・悪魔・虫・巨像に効きにくい
 const TOUGH_KIND = (mon) => ['undead', 'demon', 'insect', 'golem'].includes(mon.type) || !!mon.flags.undead;
 const WEAK = { inochitori: (mon) => TOUGH_KIND(mon) ? -60 : 0, shinotsukai: (mon) => TOUGH_KIND(mon) ? -25 : 0 };
