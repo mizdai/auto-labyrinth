@@ -130,6 +130,8 @@ function firstBeatenBoss(d) {
 // 迷宮の主は、倒してもいずれよみがえる
 const EMBERS = 'しかし、迷宮の奥では、まだ瘴気がくすぶっているようだ……。';
 
+const SPELL_SWAP = { kasumi: 'katame', katame: 'kasumi' };
+
 export class Game {
   constructor() {
     this.seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
@@ -203,7 +205,7 @@ export class Game {
     const known = {};
     for (const [f, arr] of Object.entries(this.known)) known[f] = Array.from(arr).join('');
     return JSON.stringify({
-      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, bossSensed: !!this.bossSensed, bossId: this.currentBoss(), bossFixed: true, lastBossName: this.lastBossName || null, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
+      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, bossSensed: !!this.bossSensed, bossId: this.currentBoss(), bossFixed: true, spellSwap: true, lastBossName: this.lastBossName || null, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
       location: this.location, floor: this.floor, x: this.x, y: this.y, dir: this.dir, known, lairsCleared: this.lairsCleared, lairsFled: this.lairsFled,
       deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, victoryPending: !!this.victoryPending, markPending: !!this.markPending, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
       logs: this.logs.slice(-300), nextId: getNextId(), rng: R.s,
@@ -219,6 +221,9 @@ export class Game {
       // 宝箱と呪文の使い方は設定からなくした（固定）
       settings: { ...DEFAULT_SETTINGS, ...OLD_DEFAULTS, ...d.settings, chest: 'auto', spellUse: 'normal', ...(d.settings && d.settings.dest === 'cycle' ? { dest: 'auto' } : {}) }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
     });
+    // 〈霧の守り〉（いまは僧侶）と〈聖なる盾〉（いまは魔術師）の系統を入れ替える前の保存：覚えた呪文も入れ替える。
+    // どちらもLv2なので、系統ごとの呪文の数と回数は変わらない
+    if (!d.spellSwap) for (const c of [...g.party, ...g.reserve]) for (const k of ['spells', 'learned']) if (c[k]) c[k] = c[k].map(id => SPELL_SWAP[id] || id);
     // 制覇したあと主を選び直していた頃の保存：最初に倒した主に戻す（いまは1つの冒険の中では変わらない）
     if (g.cleared && !d.bossFixed) g.bossId = firstBeatenBoss(d) || g.bossId;
     if (d.mapVersion === MAP_VERSION) {

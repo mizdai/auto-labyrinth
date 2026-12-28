@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Game, SAVE_KEY } from '../src/game.js';
 import { R } from '../src/rng.js';
+import { maxSlots } from '../src/character.js';
 import { checkGame } from './lib/check.mjs';
 
 const fixture = () => readFileSync(new URL('./fixtures/save-20261226.json', import.meta.url), 'utf8');
@@ -54,3 +55,16 @@ test('あとから増えた項目がない古い保存も読み込める', () =>
 
 // この名前を変えると、遊んでいる全員の冒険が最初からになる
 test('保存先の名前は変わっていない', () => assert.equal(SAVE_KEY, 'autoLabyrinth.save.v1'));
+
+test('〈霧の守り〉と〈聖なる盾〉の系統を入れ替える前の保存は、覚えた呪文も1度だけ入れ替える', () => {
+  const old = JSON.parse(fixture());
+  const swap = (ids) => ids.map(id => ({ kasumi: 'katame', katame: 'kasumi' })[id] || id);
+  const slots = (c) => JSON.stringify(maxSlots(c));
+  const g = Game.deserialize(fixture());
+  const cs = [...old.party, ...old.reserve];
+  assert.ok(cs.some(c => c.spells?.includes('kasumi')), '確かめる呪文を覚えた仲間がいる');
+  [...g.party, ...g.reserve].forEach((c, i) => { if (cs[i].spells) assert.deepEqual(c.spells, swap(cs[i].spells)); });
+  const again = Game.deserialize(g.serialize());
+  assert.deepEqual([...again.party, ...again.reserve].map(c => c.spells), [...g.party, ...g.reserve].map(c => c.spells));
+  assert.deepEqual([...again.party].map(slots), [...g.party].map(slots));
+});
