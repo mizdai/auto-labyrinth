@@ -63,6 +63,8 @@ function reserveOK(c, sp) {
   if (total === 0) return true;                  // そもそも唱えられる人がいない
   return total - 1 >= 1;                         // 唱えたあとも1回分残るなら使ってよい
 }
+// 〈守りの結界〉を重ねるのに必要な、軽減の増え方。上限までの残りがこれより少なければ唱えない
+const WARD_MIN_GAIN = 0.05;
 const usable = (c, sp) => canCast(c, sp) && reserveOK(c, sp);
 
 export function bestHeal(c, need) {
@@ -175,9 +177,9 @@ function chooseActionsInner(game, B) {
 
     // 2. 攻撃呪文
     if (sdg >= spellBar || B.boss || groups.reduce((s, g) => s + liveUnits(g).length, 0) >= 5 && sdg >= spellBar * 0.5) {
-      // 障壁：ブレスや全体呪文を使う魔物がいれば、序盤に張る（上限に届くまで重ねる）
+      // 障壁：ブレスや全体呪文を使う魔物がいれば、序盤に張る（重ねるのは、軽減がまだ WARD_MIN_GAIN 以上増えるときだけ）
       const harsh = groups.some(g => g.mon.flags.breath || (g.mon.flags.mage || 0) >= 3 || (g.mon.flags.priest || 0) >= 4);
-      if ((harsh || B.boss) && B.round <= 3 && (B.ward || 0) < WARD_MAX && !groupSpellsCast.has('ward') && usable(c, SPELL_BY_ID.kekkai)) {
+      if ((harsh || B.boss) && B.round <= 3 && WARD_MAX - (B.ward || 0) >= WARD_MIN_GAIN - 1e-9 && !groupSpellsCast.has('ward') && usable(c, SPELL_BY_ID.kekkai)) {
         acts.set(c, { type: 'spell', spell: 'kekkai' }); groupSpellsCast.add('ward'); return;
       }
       // 抵抗を下げる：いまの無効率が50%以上の敵がいて、その敵に効く呪文を唱えられる仲間がほかにいるとき（3回まで）

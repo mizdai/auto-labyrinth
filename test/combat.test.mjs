@@ -118,6 +118,20 @@ test('傷つく前に退くと決めたら、失敗しても逃げ続け、相�
   assert.ok(began >= 5, `退くと決めたのが${began}回では、確かめるのに足りない`);
 });
 
+test('〈守りの結界〉は、軽減が5ポイント以上増えるときだけ重ねる', () => {
+  const casts = (ward) => {
+    const g = partyAt(1, 25, 9);
+    const B = { groups: [makeGroup(MONSTERS.greaterdemon, 3)], round: 3, partyAC: 0, baseAC: 0, ward,
+      boss: true, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    return [...chooseActions(g, B).values()].filter(a => a.spell === 'kekkai').length;
+  };
+  assert.equal(casts(0), 1, '結界がないのに張らない');
+  assert.equal(casts(0.14), 1, '1回張っただけで、重ねるのをやめた');
+  assert.equal(casts(0.125 + 0.125), 1, 'ちょうど5ポイント増えるのに、重ねない');
+  assert.equal(casts(0.14 + 0.14), 0, '2ポイントしか増えないのに、重ねた');
+  assert.equal(casts(0.3), 0, '上限に届いているのに、重ねた');
+});
+
 test('逃走は、敵味方の誰よりも先に決まる：成功すればそのまま終わり、失敗すれば敵だけが動く', () => {
   let fled = 0, failed = 0;
   for (let s = 1; s <= 200; s++) {
