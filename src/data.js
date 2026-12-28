@@ -37,7 +37,7 @@ export const SPELLS = [
   { id: 'nemuri',   name: '眠りの調べ',   school: 'mage', lv: 1, target: 'group', effect: 'sleep', combat: true, desc: '敵1グループを眠らせる' },
   { id: 'yamikumo', name: '惑わしの闇', school: 'mage', lv: 2, target: 'group', effect: 'debuff', amount: 3, combat: true, desc: '敵1グループを闇で包み、ACを3上げる' },
   { id: 'tsurara',  name: '氷の刃',   school: 'mage', lv: 2, target: 'enemy', effect: 'damage', dice: [3, 6, 0], combat: true, desc: '敵1体に氷の刃' },
-  { id: 'katame',   name: '聖なる盾',   school: 'mage', lv: 2, target: 'ally', effect: 'ac', amount: 3, combat: true, desc: '味方1人のACを3下げる' },
+  { id: 'katame',   name: '魔力の盾',   school: 'mage', lv: 2, target: 'ally', effect: 'ac', amount: 3, combat: true, desc: '味方1人のACを3下げる' },
   { id: 'homura',   name: '炎の渦',   school: 'mage', lv: 3, target: 'group', effect: 'damage', dice: [4, 6, 0], combat: true, desc: '敵1グループを炎で包む' },
   { id: 'hirumi',   name: '恐れの幻影',   school: 'mage', lv: 3, target: 'group', effect: 'fear', amount: 3, combat: true, desc: '敵1グループを怯ませ、ACを3上げる' },
   { id: 'kekkai',   name: '守りの結界', school: 'mage', lv: 3, target: 'party', effect: 'ward', combat: true, desc: '魔物の呪文とブレスを和らげる障壁を張る（重ねがけ可）' },
