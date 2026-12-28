@@ -3,7 +3,7 @@ import { SPELLS, SPELL_BY_ID, TEMPLE_COST } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { ITEMS, BAG_MAX } from './items.js';
 import { R, diceAvg } from './rng.js';
-import { isAlive, canAct, canCast, mpRatio, maxSlots } from './character.js';
+import { isAlive, isHealthy, canAct, canCast, mpRatio, maxSlots } from './character.js';
 import { enemyPressure, WARD_MAX } from './combat.js';
 
 // 方針ごとのパラメータ
@@ -125,10 +125,9 @@ function chooseActionsInner(game, B) {
   if (!groups.length) return acts;
   const avgHp = party.filter(isAlive).reduce((s, c) => s + c.hp / c.maxhp, 0) / Math.max(1, party.filter(isAlive).length);
 
-  // 逃走判断。戦闘が始まったあとに倒れた仲間は、HP 0%として平均に入れる
-  // （生きている仲間だけの平均では、深手の仲間が倒れるほど数字が上がり、逃げにくくなる）
-  const started = party.filter(c => B.aliveAtStart.includes(c.id));
-  const runHp = started.reduce((s, c) => s + (isAlive(c) ? c.hp / c.maxhp : 0), 0) / Math.max(1, started.length);
+  // 逃走判断。動けない仲間（死亡・灰・石化・麻痺。戦闘の前からの分も含む）は、HP 0%として平均に入れる
+  // （HPの残った動けない仲間をそのまま数えると、戦えるのが1人だけでも「まだ戦える」と見てしまう）。眠りはすぐ覚めるので、HPどおりに数える
+  const runHp = party.reduce((s, c) => s + (isHealthy(c) ? c.hp / c.maxhp : 0), 0) / Math.max(1, party.length);
   const tired = game.mode === 'return' ? 0.7 : 1;
   if (!B.noRun && ((dg > P.runDanger * tired && runHp < 0.5) || (dg > 0.8 && runHp < 0.3))) {
     if (party.some(canAct)) return RUN;

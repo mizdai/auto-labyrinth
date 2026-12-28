@@ -81,21 +81,24 @@ test('迷宮の主とは、逃げずに決着がつき、強い隊なら倒せ�
   }
 });
 
-test('戦闘中に倒れた仲間はHP 0%と数えて、逃げるかどうかを決める', () => {
-  // 6人のうち4人が倒れ、残る2人のHPは7割。before は、戦闘の前から倒れていた人数
-  const runs = (before, opts = {}) => {
+test('動けない仲間はHP 0%と数えて、逃げるかどうかを決める', () => {
+  // 6人のうち4人が status になり（死亡・灰のほかはHPが満タン）、残る2人のHPは7割。before は、戦闘の前からそうなっていた人数
+  const runs = (status, before = 0, opts = {}) => {
     const g = partyAt(1, 12, 9);
-    const kill = (c) => { c.hp = 0; c.status = 'dead'; };
-    g.party.slice(6 - before).forEach(kill);
+    const down = (c) => { c.status = status; if (!isAlive(c)) c.hp = 0; };
+    g.party.slice(6 - before).forEach(down);
     const B = { groups: [makeGroup(MONSTERS.lesserdemon, 3), makeGroup(MONSTERS.jonin, 3)], round: 4, partyAC: 0, baseAC: 0, ward: 0,
       noRun: false, earlyChecked: true, aliveAtStart: g.party.filter(isAlive).map(c => c.id), ...opts };
-    g.party.slice(2).forEach(kill);
+    g.party.slice(2).forEach(down);
     for (const c of g.party.slice(0, 2)) c.hp = Math.ceil(c.maxhp * 0.7);
     return chooseActions(g, B) === RUN;
   };
-  assert.equal(runs(0), true, '4人倒れたのに、逃げようとしない');
-  assert.equal(runs(4), false, '戦闘の前から倒れていた仲間まで、0%と数えている');
-  assert.equal(runs(0, { noRun: true }), false, '逃げられない戦闘で、逃げようとした');
+  for (const st of ['dead', 'ash', 'stoned', 'paralyzed']) {
+    assert.equal(runs(st), true, `4人が${st}なのに、逃げようとしない`);
+    assert.equal(runs(st, 4), true, `戦闘の前から4人が${st}なのに、逃げようとしない`);
+  }
+  assert.equal(runs('asleep'), false, '眠っているだけの仲間まで、0%と数えている');
+  assert.equal(runs('paralyzed', 0, { noRun: true }), false, '逃げられない戦闘で、逃げようとした');
 });
 
 test('傷つく前に退くと決めたら、失敗しても逃げ続け、相手が手ごわくなくなったら戦いに戻る', () => {
