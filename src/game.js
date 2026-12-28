@@ -1331,6 +1331,11 @@ export class Game {
     return { goal: (x, y) => x === t.x && y === t.y, label: 'wander', avoidBoss: true };
   }
 
+  // 情報欄に出す、迷宮にいるあいだ続く呪文（〈聖域の加護〉は保護、〈浮遊〉は浮遊）。なければ空
+  buffText() {
+    return [this.dungeonAC && '保護', this.dungeonFloat && '浮遊'].filter(Boolean).join('、');
+  }
+
   // 情報欄に出す、いまの目標（「地下6階の探索」「呪文が尽きたので帰還する」など）
   goalText() {
     if (this.location !== 'dungeon') return '出発の支度';
