@@ -206,6 +206,7 @@ function render() {
   setText('#infoGold', `所持金 ${game.gold.toLocaleString()}G`);
   setText('#infoBag', `持ち物 ${game.bag.length}/${BAG_MAX}`);
   setText('#infoGoal', game.goalText ? game.goalText() : '');
+  setText('#infoBuff', game.buffText());
 
   // ログ
   if (pendingLogs.length) {

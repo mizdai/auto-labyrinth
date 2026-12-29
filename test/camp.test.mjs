@@ -138,3 +138,16 @@ test('倒れた仲間を治す呪文がなければ、寺院へ運ぶために�
   assert.ok(lines.includes('倒れた仲間を寺院へ運ぶため、地上へ引き返す。'), lines.join('\n'));
   assert.equal(g.mode, 'return');
 });
+
+test('続いている〈聖域の加護〉と〈浮遊〉を「保護、浮遊」と表示し、城下町に戻ると消える', () => {
+  const { g, front } = campParty();
+  const cast = (id) => { for (const _ of g.applyCampSpell(front, SPELL_BY_ID[id], null)); };
+  g.dungeonAC = 0; g.dungeonFloat = false;
+  assert.equal(g.buffText(), '');
+  cast('ukimi');
+  assert.equal(g.buffText(), '浮遊');
+  cast('matoi');
+  assert.equal(g.buffText(), '保護、浮遊');
+  g.town().next();
+  assert.equal(g.buffText(), '');
+});
