@@ -5,6 +5,7 @@ import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
 import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, MON_ACT } from '../src/combat.js';
 import { chooseActions, campPlan, RUN, strikeChance } from '../src/ai.js';
+import { UTILITY } from '../src/utility.js';
 import { SPELLS, SPELL_BY_ID } from '../src/data.js';
 import { MONSTERS } from '../src/monsters.js';
 import { MAX_FLOOR } from '../src/dungeon.js';
@@ -23,6 +24,12 @@ function partyAt(seed, level, floor) {
   }
   return g;
 }
+
+// 呪文の働きを確かめるあいだ、唱えられるなら必ずその呪文を選ばせる（ありえないHPの相手では、有用度では選ばれないため）
+const forcing = (spell, f) => {
+  UTILITY.probe = (c, cands) => cands.find(a => a.act.spell === spell);
+  try { return f(); } finally { UTILITY.probe = null; }
+};
 
 function fight(g, groups, opts = {}) {
   const before = { gold: g.gold, battles: g.stats.battles, exp: new Map(g.party.map(c => [c.id, c.exp])), ids: g.party.map(c => c.id).sort() };
@@ -313,7 +320,7 @@ test('敵の眠りは、ダメージを受けると覚める（麻痺・石化�
   assert.ok(u.paralyzed > 0 && u.stoned > 0, '麻痺・石化まで解けた');
 });
 
-test('〈石化の瘴気〉は敵を倒さず、動けなくする。石化した敵を倒したときに経験値が入る', () => {
+test('〈石化の瘴気〉は敵を倒さず、動けなくする。石化した敵を倒したときに経験値が入る', () => forcing('ishikure', () => {
   let stoned = 0;
   for (let seed = 1; seed <= 40; seed++) {
     const g = partyAt(seed, 25, 9), c = g.party[0];
@@ -332,7 +339,7 @@ test('〈石化の瘴気〉は敵を倒さず、動けなくする。石化し�
     if (r.value.result === 'win') assert.ok(r.value.exp > 0);
   }
   assert.ok(stoned >= 10, `石化がほとんど起きていない ${stoned}`);
-});
+}));
 
 test('魔物の僧侶は、普通の回復呪文で別の群れも治す。麻痺は〈解縛の祈り〉、石化は〈生命の恩寵〉を使える魔物だけ', () => {
   // 後ろの群れの僧侶が、前のタイタンを治すか（自然に解けないよう、回数は大きくしておく）
@@ -558,7 +565,7 @@ test('打撃で石化させる魔物は、どれも冒険者を石化させ、�
   }
 });
 
-test('〈石化の睨み〉は敵1体だけを石にし、石にならない敵には効かない', () => {
+test('〈石化の睨み〉は敵1体だけを石にし、石にならない敵には効かない', () => forcing('nirami', () => {
   const most = (m) => {
     let max = 0;
     for (let seed = 1; seed <= 20; seed++) {
@@ -576,7 +583,7 @@ test('〈石化の睨み〉は敵1体だけを石にし、石にならない敵�
   };
   assert.equal(most(MONSTERS.titan), 1);
   assert.equal(most(MONSTERS.basilisk), 0);
-});
+}));
 
 test('魔術師呪文Lv2を使う魔物は〈石化の睨み〉を唱え、冒険者を1人ずつ石化させる', () => {
   assert.ok(stonedAfter(MONSTERS.sorcerer, '〈石化の睨み〉を唱えた') >= 3);
@@ -868,7 +875,9 @@ test('前列の仲間は、打撃の見込みが高いほど、〈石化の睨�
   assert.ok(p(400, true) > 0 && p(10) < 1, 'どちらの行動も残る');
 });
 
-test('〈石化の睨み〉を選ぶ場面で、前列は打撃と睨みの両方を使い、後列は睨みだけを使う', () => {
+test('もとの決まり：〈石化の睨み〉を選ぶ場面で、前列は打撃と睨みの両方を使い、後列は睨みだけを使う', () => {
+  UTILITY.on = false;
+  try {
   const seen = { front: new Set(), back: new Set() };
   for (let seed = 1; seed <= 40; seed++) {
     const g = partyAt(seed, 15, 9);
@@ -883,4 +892,53 @@ test('〈石化の睨み〉を選ぶ場面で、前列は打撃と睨みの両�
   }
   assert.deepEqual([...seen.front].sort(), ['fight', 'nirami']);
   assert.deepEqual([...seen.back], ['nirami']);
+  } finally { UTILITY.on = true; }
+});
+
+// 有用度で選ぶ（src/utility.js）：仲間 who だけが spells を使えるときの、1ターンの行動。30シード分
+function picks(mon, n, spells, who, { hp = null, level = 15, tweak = () => {} } = {}) {
+  const out = [];
+  for (let seed = 1; seed <= 30; seed++) {
+    const g = partyAt(seed, level, 9);
+    g.party.forEach((c, j) => { c.spells = who.includes(j) ? spells : []; c.mp.mage.fill(9); c.mp.priest.fill(9); c.hp = c.maxhp; });
+    const grp = makeGroup(MONSTERS[mon], n);
+    if (hp) for (const u of grp.units) u.hp = u.max = hp;
+    tweak(grp);
+    const B = { groups: [grp], round: 4, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    const acts = chooseActions(g, B);
+    out.push(who.map(j => { const a = acts.get(g.party[j]); return a.spell || a.type; }));
+  }
+  return out;
+}
+const count = (rows, id) => rows.flat().filter(x => x === id).length;
+
+test('有用度：弱い敵には呪文を節約し、手ごわい群れには攻撃呪文を使う', () => {
+  assert.ok(count(picks('rat', 2, ['metsubou'], [5]), 'metsubou') <= 3);
+  assert.ok(count(picks('greaterdemon', 4, ['metsubou'], [5], { tweak: g => { g.mon = { ...g.mon, flags: { ...g.mon.flags, resist: 0 } }; } }), 'metsubou') >= 27);
+});
+
+test('有用度：効かない相手には、その呪文を選ばない', () => {
+  assert.equal(count(picks('basilisk', 2, ['nirami', 'ishikure'], [5]), 'nirami') + count(picks('basilisk', 2, ['nirami', 'ishikure'], [5]), 'ishikure'), 0);
+  assert.equal(count(picks('titan', 2, ['harai', 'akumabarai', 'joubutsu'], [5]).map(r => r.filter(x => x !== 'parry')), 'harai'), 0);
+});
+
+test('有用度：先に決めた仲間の行動を差し引くので、同じ1体への即死の呪文が重なりにくい', () => {
+  let apart = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const g = partyAt(seed, 15, 9);
+    g.party.forEach((c, j) => { c.spells = j >= 4 ? ['inochitori'] : []; c.mp.priest.fill(9); c.hp = c.maxhp; });
+    const mon = { ...MONSTERS.elderdragon, flags: { ...MONSTERS.elderdragon.flags, resist: 0 } };
+    const B = { groups: [makeGroup(mon, 1), makeGroup(mon, 1)], round: 4, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    const acts = chooseActions(g, B);
+    if (acts.get(g.party[4]).target !== acts.get(g.party[5]).target) apart++;
+  }
+  assert.ok(apart >= 27, `${apart}`);
+});
+
+test('有用度：揺らぎが大きいほど、同じ場面での行動が散らばる', () => {
+  const kinds = (swing) => {
+    const keep = UTILITY.swing; UTILITY.swing = swing;
+    try { return new Set(picks('troll', 4, ['homura', 'hyouga', 'raimei', 'ishikure', 'shinigami'], [5]).flat()).size; } finally { UTILITY.swing = keep; }
+  };
+  assert.ok(kinds(0.5) > kinds(0.01));
 });
