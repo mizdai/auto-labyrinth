@@ -82,3 +82,10 @@ test('ブラウザに保存されている形や、古い版のセーブも読�
   assert.equal(old.mapChanged, true);
   resume(old.raw);
 });
+
+test('なくした呪文を覚えている書き出しも読み込める', async () => {
+  const d = JSON.parse(Game.newGame({}, 1).serialize());
+  d.party[0].spells = ['shizuka'];
+  const r = await importSave(await exportSave(JSON.stringify(d)));
+  assert.ok(Game.deserialize(r.raw).party[0].spells.includes('nirami'));
+});

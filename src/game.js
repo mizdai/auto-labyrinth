@@ -2,7 +2,7 @@
 import { floorName } from './floorname.js';
 import { townNames } from './townname.js';
 import { Rng, R, diceAvg } from './rng.js';
-import { CLASSES, SPELLS, SPELL_BY_ID, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN_NAMES } from './data.js';
+import { CLASSES, SPELLS, SPELL_BY_ID, OLD_SPELLS, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN_NAMES } from './data.js';
 import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee, RARE_WEIGHT } from './items.js';
 import {
   isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
@@ -133,6 +133,17 @@ const EMBERS = 'しかし、迷宮の奥では、まだ瘴気がくすぶって�
 
 const SPELL_SWAP = { kasumi: 'katame', katame: 'kasumi' };
 
+// なくした呪文を、代わりの呪文に置き換える（〈静寂の霧〉魔術師Lv3 → 〈石化の睨み〉魔術師Lv2）。
+// Lv3の呪文がほかになければ、Lv3の回数が消えないように、そのレベルの攻撃呪文〈炎の渦〉を代わりに覚える
+function replaceOldSpells(c) {
+  const had = !!c.spells && c.spells.some(id => OLD_SPELLS[id]);
+  for (const k of ['spells', 'learned']) if (c[k]) c[k] = c[k].map(id => OLD_SPELLS[id] || id);
+  if (!had) return;
+  if (!c.spells.some(id => SPELL_BY_ID[id]?.school === 'mage' && SPELL_BY_ID[id].lv === 3)) c.spells.push('homura');
+  const max = maxSlots(c);
+  for (const sc of ['mage', 'priest']) c.mp[sc] = c.mp[sc].map((v, i) => Math.min(v, max[sc][i]));
+}
+
 export class Game {
   constructor() {
     this.seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
@@ -225,6 +236,7 @@ export class Game {
     // 〈守護の祝福〉（元の名前は〈霧の守り〉。いまは僧侶）と〈魔力の盾〉（元の名前は〈聖なる盾〉。いまは魔術師）の系統を入れ替える前の保存：覚えた呪文も入れ替える。
     // どちらもLv2なので、系統ごとの呪文の数と回数は変わらない
     if (!d.spellSwap) for (const c of [...g.party, ...g.reserve]) for (const k of ['spells', 'learned']) if (c[k]) c[k] = c[k].map(id => SPELL_SWAP[id] || id);
+    for (const c of [...g.party, ...g.reserve]) replaceOldSpells(c);
     // 制覇したあと主を選び直していた頃の保存：最初に倒した主に戻す（いまは1つの冒険の中では変わらない）
     if (g.cleared && !d.bossFixed) g.bossId = firstBeatenBoss(d) || g.bossId;
     if (d.mapVersion === MAP_VERSION) {

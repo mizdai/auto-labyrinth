@@ -215,7 +215,7 @@ function chooseActionsInner(game, B) {
       }
       const casterG = casterGs[0];
       if (casterG) {
-        const sil = canCast(c, SPELL_BY_ID.shizuka) ? 'shizuka' : canCast(c, SPELL_BY_ID.shizume) ? 'shizume' : null;
+        const sil = canCast(c, SPELL_BY_ID.shizume) ? 'shizume' : null;
         if (sil && sdg > spellBar * 1.2) { acts.set(c, { type: 'spell', spell: sil, target: casterG }); groupSpellsCast.add(casterG); return; }
       }
       // 即死（グループ）
@@ -228,6 +228,12 @@ function chooseActionsInner(game, B) {
         if (bigOne.mon.flags.undead && usable(c, SPELL_BY_ID.joubutsu)) { acts.set(c, { type: 'spell', spell: 'joubutsu', target: bigOne }); return; }
         if (bigOne.mon.type === 'demon' && usable(c, SPELL_BY_ID.akumabarai)) { acts.set(c, { type: 'spell', spell: 'akumabarai', target: bigOne }); return; }
         if (!tough(bigOne) && usable(c, SPELL_BY_ID.inochitori)) { acts.set(c, { type: 'spell', spell: 'inochitori', target: bigOne }); return; }
+      }
+      // 攻撃呪文の一撃では倒しきれない強敵は、石にして止める
+      if (bigOne && !bigOne.mon.flags.noStone && !groupSpellsCast.has(bigOne) && usable(c, SPELL_BY_ID.nirami)) {
+        const free = liveUnits(bigOne).filter(u => !u.paralyzed && !u.stoned);
+        const hit = Math.max(0, ...damageSpells(c, ['enemy', 'group']).map(s => diceAvg(s.dice)));
+        if (free.length && hit < free.reduce((t, u) => t + u.hp, 0) / free.length * 0.8) { acts.set(c, { type: 'spell', spell: 'nirami', target: bigOne }); groupSpellsCast.add(bigOne); return; }
       }
       // HPの多い強敵からは生命力を吸い取る（自分が傷ついているときや、効きにくい相手に）
       if (bigOne && usable(c, SPELL_BY_ID.suitori)) {

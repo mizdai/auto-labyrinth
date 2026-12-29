@@ -557,3 +557,28 @@ test('打撃で石化させる魔物は、どれも冒険者を石化させ、�
     assert.ok(stoned >= 5, `${m.name} ${stoned}`);
   }
 });
+
+test('〈石化の睨み〉は敵1体だけを石にし、石にならない敵には効かない', () => {
+  const most = (m) => {
+    let max = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = partyAt(seed, 12, 9);
+      for (const x of g.party) { x.spells = []; x.hp = x.maxhp = 9999; }
+      const c = g.party[5];
+      c.spells = ['nirami']; for (const k in c.mp) c.mp[k].fill(0);
+      c.mp.mage[1] = 1;
+      const grp = makeGroup(m, 2);
+      for (const u of grp.units) u.hp = u.max = 9999;
+      const it = battle(g, [grp], { noRun: true });
+      for (let i = 0; i < 200 && !it.next().done; i++) max = Math.max(max, grp.units.filter(u => u.stoned > 0).length);
+    }
+    return max;
+  };
+  assert.equal(most(MONSTERS.titan), 1);
+  assert.equal(most(MONSTERS.basilisk), 0);
+});
+
+test('魔術師呪文Lv2を使う魔物は〈石化の睨み〉を唱え、冒険者を1人ずつ石化させる', () => {
+  assert.ok(stonedAfter(MONSTERS.sorcerer, '〈石化の睨み〉を唱えた') >= 3);
+  assert.equal(stonedAfter(MONSTERS.apprentice, '〈石化の睨み〉を唱えた'), 0);
+});

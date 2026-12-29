@@ -38,10 +38,10 @@ export const SPELLS = [
   { id: 'yamikumo', name: '惑わしの闇', school: 'mage', lv: 2, target: 'group', effect: 'debuff', amount: 3, combat: true, desc: '敵1グループを闇で包み、ACを3上げる' },
   { id: 'tsurara',  name: '氷の刃',   school: 'mage', lv: 2, target: 'enemy', effect: 'damage', dice: [3, 6, 0], combat: true, desc: '敵1体に氷の刃' },
   { id: 'katame',   name: '魔力の盾',   school: 'mage', lv: 2, target: 'ally', effect: 'ac', amount: 3, combat: true, desc: '味方1人のACを3下げる' },
+  { id: 'nirami',   name: '石化の睨み', school: 'mage', lv: 2, target: 'enemy', effect: 'stone', combat: true, desc: '敵1体を石に変える' },
   { id: 'homura',   name: '炎の渦',   school: 'mage', lv: 3, target: 'group', effect: 'damage', dice: [4, 6, 0], combat: true, desc: '敵1グループを炎で包む' },
   { id: 'hirumi',   name: '恐れの幻影',   school: 'mage', lv: 3, target: 'group', effect: 'fear', amount: 3, combat: true, desc: '敵1グループを怯ませ、ACを3上げる' },
   { id: 'kekkai',   name: '守りの結界', school: 'mage', lv: 3, target: 'party', effect: 'ward', combat: true, desc: '魔物の呪文とブレスを和らげる障壁を張る（重ねがけ可）' },
-  { id: 'shizuka',  name: '静寂の霧',   school: 'mage', lv: 3, target: 'group', effect: 'silence', combat: true, desc: '敵1グループの呪文を封じる' },
   { id: 'hyouga',   name: '氷の嵐', school: 'mage', lv: 4, target: 'group', effect: 'damage', dice: [6, 6, 0], combat: true, desc: '敵1グループを凍てつかせる' },
   { id: 'tsuranuki', name: '魔力の槍', school: 'mage', lv: 4, target: 'enemy', effect: 'damage', dice: [20, 3, 0], combat: true, desc: '敵1体を魔力の槍で貫く' },
   { id: 'ukimi',    name: '浮遊',   school: 'mage', lv: 4, target: 'none', effect: 'floatLong', camp: true, desc: '迷宮にいるあいだパーティが少し浮き、落とし穴にかからない' },
@@ -85,6 +85,8 @@ export const SPELLS = [
   { id: 'shinotsukai', name: '葬送の鐘', school: 'priest', lv: 7, target: 'group', effect: 'deathGroup', combat: true, desc: '敵1グループの命を奪う（成功率は低め）' },
   { id: 'tamakaeshi', name: '復活の奇跡', school: 'priest', lv: 7, target: 'ally', effect: 'revive', full: true, ash: true, combat: false, camp: true, desc: '死者・灰を完全な状態で蘇らせる' },
 ];
+// なくした呪文 → 代わりに入れた呪文（古いセーブを読み込むときに置き換える）
+export const OLD_SPELLS = { shizuka: 'nirami' };
 export const SPELL_BY_ID = Object.fromEntries(SPELLS.map(s => [s.id, s]));
 
 export const SCHOOL_NAMES = { mage: '魔術', priest: '僧侶' };
