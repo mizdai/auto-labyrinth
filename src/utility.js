@@ -10,7 +10,7 @@ import { diceAvg, R } from './rng.js';
 import { SPELLS } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { canAct, isAlive } from './character.js';
-import { CHAOS_DAMAGE, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, WARD_MAX, WARD_MIN_GAIN, wardAdd } from './combat.js';
+import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, WARD_MAX, WARD_MIN_GAIN, wardAdd } from './combat.js';
 
 export const UTILITY = {
   on: true,           // true：有用度で選ぶ／false：もとの決まりで選ぶ（比較用）
@@ -127,14 +127,15 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       case 'stone': return bind(v, 'stoned', p);
       case 'fear': return scare(v, p);
       case 'silence': v.sil = 1 - (1 - v.sil) * (1 - p); return;
-      case 'chaos': {   // combat.js の chaosKind と同じ割合
-        const q = p * (1 - CHAOS_DAMAGE);
-        burn(p * CHAOS_DAMAGE);
-        if (!F.noSleep) bind(v, 'asleep', q * 0.25);
-        bind(v, 'paralyzed', q * 0.2);
-        v.sil = 1 - (1 - v.sil) * (1 - q * 0.25);
-        scare(v, q * 0.22);
-        if (!F.noStone) bind(v, 'stoned', q * 0.08);
+      case 'chaos': {
+        const o = CHAOS_ODDS;
+        burn(p * o.damage);
+        kill(v, p * o.dead);
+        if (!F.noSleep) bind(v, 'asleep', p * o.asleep);
+        bind(v, 'paralyzed', p * o.paralyzed);
+        v.sil = 1 - (1 - v.sil) * (1 - p * o.silenced);
+        scare(v, p * o.afraid);
+        if (!F.noStone) bind(v, 'stoned', p * o.stoned);
         return;
       }
       default: return kill(v, p);   // 即死・祓う呪文

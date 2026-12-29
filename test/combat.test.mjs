@@ -1016,9 +1016,9 @@ test('怯えた者が与えるダメージは、敵も味方も半分になる',
   assert.ok(party.ours < base.ours * 0.35 && party.ours > base.ours * 0.15, `味方 ${party.ours / base.ours}`);
 });
 
-test('〈災厄の嵐〉は、一部の相手に大きなダメージ、ほかの相手に状態異常を与える。敵が唱えたときも同じ', () => {
+test('〈災厄の嵐〉は、大ダメージ・即死・状態異常から2つまでを、1体ごとに起こす。敵が唱えたときも同じ', () => {
   const dice = SPELL_BY_ID.midare.dice;
-  let cast = 0, burnt = 0, ail = 0, both = 0;
+  let cast = 0, slain = 0, burnt = 0, ail = 0, both = 0;
   forcing('midare', () => {
     for (let seed = 1; seed <= 60; seed++) {
       const { g, grp } = duel(seed, 'ogre', 5000, g => g.party.forEach((c, j) => { c.spells = j === 5 ? ['midare'] : []; c.mp.mage.fill(9); }));
@@ -1026,29 +1026,35 @@ test('〈災厄の嵐〉は、一部の相手に大きなダメージ、ほか�
       const said = () => g.logs.at(-1)?.text.includes('〈災厄の嵐〉を唱えた');
       for (let i = 0; i < 200 && !said() && !it.next().done; i++);
       if (!said()) continue;
-      const bad = (u) => [u.asleep, u.paralyzed, u.silenced, u.afraid, u.stoned].join();
+      const bad = (u) => [u.asleep, u.paralyzed, u.silenced, u.afraid, u.stoned].map(x => +x || 0);
       const was = grp.units.map(u => [u.hp, bad(u)]);
       it.next();
       cast++;
       grp.units.forEach((u, i) => {
-        const d = was[i][0] - u.hp, changed = bad(u) !== was[i][1];
-        if (d) { burnt++; assert.ok(d >= dice[0] * 0.5 && d <= dice[0] * dice[1] * 2, `${d}`); }
+        if (was[i][0] <= 0) return;
+        const d = was[i][0] - u.hp, now = bad(u), changed = now.filter((x, k) => x > was[i][1][k]).length;
+        assert.ok(changed <= 2, `${changed}`);
+        if (u.hp <= 0) { slain++; assert.equal(changed, 0); return; }
+        if (d) { burnt++; assert.ok(d >= dice[0] * 0.5 && d <= dice[0] * dice[1] * 2, `${d}`); assert.ok(changed <= 1); }
         if (changed) ail++;
-        if (d && changed && !was[i][1].match(/[1-9]/)) both++;
+        if (changed && d) both++;
       });
     }
   });
-  assert.ok(cast >= 40 && burnt >= 8 && ail > burnt && !both, `唱えた${cast} ダメージ${burnt} 異常${ail} 両方${both}`);
-  let hurt = 0, calm = 0;
-  for (let seed = 1; seed <= 40; seed++) {
+  assert.ok(cast >= 40 && slain >= 5 && burnt >= 8 && ail > burnt && both > 0, `唱えた${cast} 即死${slain} ダメージ${burnt} 異常${ail} 両方${both}`);
+  let hurt = 0, dead = 0, calm = 0;
+  for (let seed = 1; seed <= 60; seed++) {
     const { g } = duel(seed, 'ogre', 5000);
+    for (const c of g.party) c.hp = c.maxhp = 99999;
     const lich = makeGroup(MONSTERS.lich, 1); lich.units[0].hp = lich.units[0].max = 9999;
     const it = battle(g, [lich], { noRun: true });
     for (let i = 0; i < 100; i++) {
-      const cast = g.logs.at(-1)?.text.startsWith('リッチは〈災厄の嵐〉'), hp = g.party.map(c => c.hp);
+      const cast = g.logs.at(-1)?.text.startsWith('リッチは〈災厄の嵐〉'), was = g.party.map(c => [c.hp, c.status]);
       if (it.next().done) break;
-      if (cast) { const n = g.party.filter((c, j) => c.hp < hp[j]).length; assert.ok(n < 6); if (n) hurt++; else calm++; }
+      if (!cast) continue;
+      const lost = g.party.filter((c, j) => c.status === 'dead' && was[j][1] !== 'dead').length, n = g.party.filter((c, j) => c.hp > 0 && c.hp < was[j][0]).length;
+      dead += lost; if (n) hurt++; else if (!lost) calm++;
     }
   }
-  assert.ok(hurt > 0 && calm > 0, `ダメージあり${hurt} なし${calm}`);
+  assert.ok(hurt > 0 && dead > 0 && calm > 0, `ダメージあり${hurt} 即死${dead} なし${calm}`);
 });
