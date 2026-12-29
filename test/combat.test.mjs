@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar } from '../src/combat.js';
+import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells } from '../src/combat.js';
 import { chooseActions, campPlan, RUN } from '../src/ai.js';
 import { SPELL_BY_ID } from '../src/data.js';
 import { MONSTERS } from '../src/monsters.js';
@@ -581,4 +581,127 @@ test('〈石化の睨み〉は敵1体だけを石にし、石にならない敵�
 test('魔術師呪文Lv2を使う魔物は〈石化の睨み〉を唱え、冒険者を1人ずつ石化させる', () => {
   assert.ok(stonedAfter(MONSTERS.sorcerer, '〈石化の睨み〉を唱えた') >= 3);
   assert.equal(stonedAfter(MONSTERS.apprentice, '〈石化の睨み〉を唱えた'), 0);
+});
+
+test('魔物の守りを崩す呪文は、1度の戦闘に1回だけパーティのACを上げ、怯えは戦闘が終わると消える', () => {
+  const SP = { sorcerer: '惑わしの闇', necromancer: '恐怖の帳' };
+  for (const [id, name] of Object.entries(SP)) {
+    let casts = 0, scared = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = partyAt(seed, 8, 9), lines = [], log = g.log.bind(g);
+      for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
+      g.log = (t, ...a) => { lines.push(t); log(t, ...a); };
+      const grp = makeGroup(MONSTERS[id], 1);
+      grp.units[0].hp = grp.units[0].max = 300;
+      const it = battle(g, [grp], { noRun: true });
+      let low = 0;
+      for (let i = 0; i < 600 && !it.next().done; i++) if (g.battle) { low = Math.min(low, g.battle.partyAC); if (g.party.some(c => c._afraid > 0)) scared++; }
+      const n = lines.filter(t => /^パーティ(は闇に包まれた|に隙ができた)/.test(t)).length;
+      assert.ok(n <= 1, `${n}回重なった`);
+      assert.equal(low, n ? -3 : 0);
+      if (!g.battle) assert.ok(g.party.every(c => !c._afraid));
+      casts += lines.some(t => t.includes(`〈${name}〉を唱えた`));
+    }
+    assert.ok(casts >= 3, `${name} ${casts}`);
+    assert.equal(scared > 0, name === '恐怖の帳');
+  }
+});
+
+test('魔物の守りの呪文は1回の戦闘に1度までで、そのあと魔物全体に打撃が当たりにくくなる', () => {
+  let cast = 0;
+  const swings = { before: [0, 0], after: [0, 0] };   // [振った行動の数, 外れた数]
+  for (let seed = 1; seed <= 120; seed++) {
+    const g = partyAt(seed, 6, 5);
+    for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 9999; }
+    const log = g.log;
+    let n = 0;
+    g.log = function (text, ...rest) {
+      if (/〈守護の(祈り|祝福)〉を唱えた/.test(text)) n++;
+      const m = /はオークを攻撃。(外れた)?/.exec(text);   // 唱えた司祭とは別の群れ
+      if (m) { const k = swings[n ? 'after' : 'before']; k[0]++; if (m[1]) k[1]++; }
+      return log.call(this, text, ...rest);
+    };
+    const orc = makeGroup(MONSTERS.orc, 4);
+    for (const u of orc.units) u.hp = u.max = 300;
+    fight(g, [orc, makeGroup(MONSTERS.cultist, 3)]);
+    assert.ok(n <= 1, `シード${seed} 守りの呪文を${n}回唱えた`);
+    cast += n;
+  }
+  assert.ok(cast >= 40, `守りの呪文がほとんど唱えられていない ${cast}`);
+  const miss = ([a, b]) => b / a;
+  assert.ok(miss(swings.after) > miss(swings.before), `守りの呪文のあとも、外れやすくなっていない ${JSON.stringify(swings)}`);
+});
+
+test('魔術師呪文Lv5を使う魔物は〈静寂の帳〉を唱え、封じられた冒険者は戦闘が終わると元に戻る', () => {
+  const run = (id) => {
+    let casts = 0, sealed = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = partyAt(seed, 8, 9), lines = [], log = g.log.bind(g);
+      for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
+      g.log = (t, ...a) => { lines.push(t); log(t, ...a); };
+      const grp = makeGroup(MONSTERS[id], 1);
+      grp.units[0].hp = grp.units[0].max = 300;
+      const it = battle(g, [grp], { noRun: true });
+      let hit = false;
+      for (let i = 0; i < 600 && !it.next().done; i++) if (g.battle && g.party.some(c => c._silenced)) hit = true;
+      if (!g.battle) assert.ok(g.party.every(c => !c._silenced));
+      casts += lines.some(t => t.includes('〈静寂の帳〉を唱えた'));
+      sealed += hit;
+    }
+    return { casts, sealed };
+  };
+  const mage5 = run('archmage'), mage4 = run('banshee');
+  assert.ok(mage5.casts >= 3 && mage5.sealed >= 3, JSON.stringify(mage5));
+  assert.equal(mage4.casts, 0);
+});
+
+test('即死の呪文を使う魔物は冒険者の命を奪い、〈死の宣告〉で倒れるのは1回に1人だけ', () => {
+  // 呪文ごとに [唱えた回数, 倒れた人数, 1回で倒れた最大の人数]
+  const count = (m, spell, luk = 0) => {
+    let casts = 0, deaths = 0, most = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const g = partyAt(seed, 12, 9);
+      for (const c of g.party) { c.spells = []; c.stats.str = 1; c.stats.luk = luk; c.equip = { weapon: null }; c.hp = c.maxhp = 99999; }
+      const group = makeGroup(m, 1);
+      group.units[0].hp = group.units[0].max = 9999;
+      const log = g.log.bind(g);
+      let on = false, n = 0;
+      g.log = (t, ...a) => {
+        if (t.startsWith(m.name)) { on = t.includes(`〈${spell}〉を唱えた`); n = 0; if (on) casts++; }
+        else if (on && t.endsWith('は死んだ…')) { deaths++; most = Math.max(most, ++n); }
+        log(t, ...a);
+      };
+      const it = battle(g, [group], { noRun: true });
+      for (let i = 0; i < 300 && !it.next().done; i++);
+      for (const c of g.party) if (c.status === 'dead') assert.equal(c.hp, 0);
+    }
+    return { casts, deaths, most };
+  };
+  const one = count(MONSTERS.darkpriest, '死の宣告');
+  assert.ok(one.deaths > 0 && one.most === 1, JSON.stringify(one));
+  // 冒険者の抵抗（運など）が高いほど助かりやすい
+  const lucky = count(MONSTERS.darkpriest, '死の宣告', 70);
+  assert.ok(lucky.deaths / lucky.casts < one.deaths / one.casts * 0.5, JSON.stringify([one, lucky]));
+  for (const [m, spell] of [[MONSTERS.highpriest, '葬送の鐘'], [MONSTERS.lich, '死の風']]) {
+    const r = count(m, spell);
+    assert.ok(r.most >= 2, `${spell} ${JSON.stringify(r)}`);
+  }
+  // 使えるレベルが足りない魔物は唱えない
+  assert.equal(count(MONSTERS.cultist, '死の宣告').casts, 0);
+  assert.equal(count(MONSTERS.necromancer, '死の風').casts, 0);
+});
+
+test('魔物の呪文は、使えるいちばん上のレベルから50・30・20の重みで選ぶ', () => {
+  const share = (id, B = {}) => {
+    const pool = monsterSpells(MONSTERS[id], { groups: [], ...B }), sum = pool.reduce((s, sp) => s + sp.w, 0), out = {};
+    for (const sp of pool) { const { school, lv } = SPELL_BY_ID[sp.id], k = sp.id === 'ishikure' ? 'miasma' : school + lv; out[k] = (out[k] || 0) + sp.w / sum * 100; }
+    return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Math.round(v * 10) / 10]));
+  };
+  assert.deepEqual(share('warlock'), { mage5: 20, mage6: 30, mage7: 50 });
+  assert.deepEqual(share('warlock', { weakened: true }), { mage5: 20, mage6: 30, mage7: 50 });   // 〈恐怖の帳〉が外れても、レベルの割合は変わらない
+  assert.deepEqual(share('sorcerer'), { mage1: 37.5, mage2: 62.5 });
+  assert.deepEqual(share('apprentice'), { mage1: 100 });
+  assert.deepEqual(share('necromancer'), { mage4: 10, mage5: 15, mage6: 25, priest4: 10, priest5: 15, priest6: 25 });
+  const g = share('gorgon', { weakened: true });
+  assert.deepEqual(g, { mage1: 20, mage2: 30, mage3: 25, miasma: 25 });
 });
