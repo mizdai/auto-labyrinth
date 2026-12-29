@@ -33,7 +33,6 @@ export const SPELLS = [
   // 魔術師系
   { id: 'hibana',   name: '火の矢',   school: 'mage', lv: 1, target: 'enemy', effect: 'damage', dice: [1, 8, 0], combat: true, desc: '敵1体に火の粉を浴びせる' },
   { id: 'kagemi',   name: '魔力の衣',   school: 'mage', lv: 1, target: 'self', effect: 'ac', amount: 3, combat: true, desc: '唱えた人のACを3下げる' },
-  { id: 'utatane',  name: '眠りの囁き', school: 'mage', lv: 1, target: 'enemy', effect: 'sleep', combat: true, desc: '敵1体を深い眠りに誘う' },
   { id: 'nemuri',   name: '眠りの調べ',   school: 'mage', lv: 1, target: 'group', effect: 'sleep', combat: true, desc: '敵1グループを眠らせる' },
   { id: 'yamikumo', name: '惑わしの闇', school: 'mage', lv: 2, target: 'group', effect: 'debuff', amount: 3, combat: true, desc: '敵1グループを闇で包み、ACを3上げる' },
   { id: 'tsurara',  name: '氷の刃',   school: 'mage', lv: 2, target: 'enemy', effect: 'damage', dice: [3, 6, 0], combat: true, desc: '敵1体に氷の刃' },
@@ -41,7 +40,8 @@ export const SPELLS = [
   { id: 'nirami',   name: '石化の睨み', school: 'mage', lv: 2, target: 'enemy', effect: 'stone', combat: true, desc: '敵1体を石に変える' },
   { id: 'homura',   name: '炎の渦',   school: 'mage', lv: 3, target: 'group', effect: 'damage', dice: [4, 6, 0], combat: true, desc: '敵1グループを炎で包む' },
   { id: 'hirumi',   name: '恐れの幻影',   school: 'mage', lv: 3, target: 'group', effect: 'fear', amount: 3, combat: true, desc: '敵1グループを怯ませ、ACを3上げる' },
-  { id: 'kekkai',   name: '守りの結界', school: 'mage', lv: 3, target: 'party', effect: 'ward', combat: true, desc: '魔物の呪文とブレスを和らげる障壁を張る（重ねがけ可）' },
+  { id: 'kekkai',   name: '魔導の結界', school: 'mage', lv: 3, target: 'party', effect: 'ward', combat: true, desc: '魔物の呪文のダメージを減らす障壁を張る（重ねがけ可）' },
+  { id: 'ibuki',    name: '息吹の結界', school: 'mage', lv: 3, target: 'party', effect: 'breathWard', combat: true, desc: '魔物が吐く息（ブレス）のダメージを減らす障壁を張る（重ねがけ可）' },
   { id: 'hyouga',   name: '氷の嵐', school: 'mage', lv: 4, target: 'group', effect: 'damage', dice: [6, 6, 0], combat: true, desc: '敵1グループを凍てつかせる' },
   { id: 'tsuranuki', name: '魔力の槍', school: 'mage', lv: 4, target: 'enemy', effect: 'damage', dice: [20, 3, 0], combat: true, desc: '敵1体を魔力の槍で貫く' },
   { id: 'ukimi',    name: '浮遊',   school: 'mage', lv: 4, target: 'none', effect: 'floatLong', camp: true, desc: '迷宮にいるあいだパーティが少し浮き、落とし穴にかからない' },
@@ -86,7 +86,7 @@ export const SPELLS = [
   { id: 'tamakaeshi', name: '復活の奇跡', school: 'priest', lv: 7, target: 'ally', effect: 'revive', full: true, ash: true, combat: false, camp: true, desc: '死者・灰を完全な状態で蘇らせる' },
 ];
 // なくした呪文 → 代わりに入れた呪文（古いセーブを読み込むときに置き換える）
-export const OLD_SPELLS = { shizuka: 'nirami' };
+export const OLD_SPELLS = { shizuka: 'nirami', utatane: 'nemuri' };
 export const SPELL_BY_ID = Object.fromEntries(SPELLS.map(s => [s.id, s]));
 
 export const SCHOOL_NAMES = { mage: '魔術', priest: '僧侶' };

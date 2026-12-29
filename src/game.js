@@ -133,13 +133,14 @@ const EMBERS = 'しかし、迷宮の奥では、まだ瘴気がくすぶって�
 
 const SPELL_SWAP = { kasumi: 'katame', katame: 'kasumi' };
 
-// なくした呪文を、代わりの呪文に置き換える（〈静寂の霧〉魔術師Lv3 → 〈石化の睨み〉魔術師Lv2）。
-// Lv3の呪文がほかになければ、Lv3の回数が消えないように、そのレベルの攻撃呪文〈炎の渦〉を代わりに覚える
+// なくした呪文を、代わりの呪文に置き換える（〈静寂の霧〉魔術師Lv3 → 〈石化の睨み〉魔術師Lv2、〈眠りの囁き〉→〈眠りの調べ〉魔術師Lv1）。
+// 〈静寂の霧〉のほかにLv3の呪文がなければ、Lv3の回数が消えないように、そのレベルの攻撃呪文〈炎の渦〉を代わりに覚える
 function replaceOldSpells(c) {
-  const had = !!c.spells && c.spells.some(id => OLD_SPELLS[id]);
-  for (const k of ['spells', 'learned']) if (c[k]) c[k] = c[k].map(id => OLD_SPELLS[id] || id);
-  if (!had) return;
-  if (!c.spells.some(id => SPELL_BY_ID[id]?.school === 'mage' && SPELL_BY_ID[id].lv === 3)) c.spells.push('homura');
+  const had = (id) => !!c.spells && c.spells.includes(id);
+  const lv3 = had('shizuka'), any = Object.keys(OLD_SPELLS).some(had);
+  for (const k of ['spells', 'learned']) if (c[k]) c[k] = [...new Set(c[k].map(id => OLD_SPELLS[id] || id))];
+  if (!any) return;
+  if (lv3 && !c.spells.some(id => SPELL_BY_ID[id]?.school === 'mage' && SPELL_BY_ID[id].lv === 3)) c.spells.push('homura');
   const max = maxSlots(c);
   for (const sc of ['mage', 'priest']) c.mp[sc] = c.mp[sc].map((v, i) => Math.min(v, max[sc][i]));
 }

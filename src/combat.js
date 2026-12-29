@@ -97,7 +97,7 @@ const SLOW_INIT = 3;
 // 戦闘本体。result: 'win' | 'fled' | 'wipe' を B.result に入れる
 export function* battle(game, groups, opts = {}) {
   const party = game.party;
-  const B = { groups, round: 0, monAC: 0, partyAC: game.dungeonAC || 0, baseAC: game.dungeonAC || 0, result: null, exp: 0, gold: 0, boss: !!opts.boss, lair: !!opts.lair, noRun: !!opts.noRun || !!opts.boss, ward: game.dungeonWard || 0 };
+  const B = { groups, round: 0, monAC: 0, partyAC: game.dungeonAC || 0, baseAC: game.dungeonAC || 0, result: null, exp: 0, gold: 0, boss: !!opts.boss, lair: !!opts.lair, noRun: !!opts.noRun || !!opts.boss, ward: game.dungeonWard || 0, breathWard: 0 };
   game.battle = B;
   B.aliveAtStart = party.filter(isAlive).map(c => c.id);   // 戦闘が始まったときに生きていた仲間（この戦闘で倒れたかを見分ける）
   B.order = game.party.map(c => c.id);   // 戦闘開始時の隊列（倒れた仲間が回復したら、この位置に戻す）
@@ -366,12 +366,11 @@ function* castSpell(game, B, c, sp, target) {
       const g = B.groups.includes(target) ? target : liveGroups(B)[0];
       if (!g) return;
       let n = 0;
-      const one = sp.target === 'enemy';
       const pool = liveUnits(g);
       if (!pool.length) return;
-      for (const u of one ? [R.pick(pool)] : pool) {
+      for (const u of pool) {
         if (g.mon.flags.noSleep || g.mon.flags.boss || (isResisted(B, g))) continue;
-        if (R.chance(vsMon(sp, c, g.mon))) { bind(u, one ? 'deepSleep' : 'asleep'); n++; }
+        if (R.chance(vsMon(sp, c, g.mon))) { bind(u, 'asleep'); n++; }
       }
       game.log(n ? `${g.mon.name}${n}体を眠らせた。` : `${g.mon.name}は眠らなかった。`, '', n ? FX(null, [[G(g), 'st']]) : null);
       yield 1; return;
@@ -414,11 +413,12 @@ function* castSpell(game, B, c, sp, target) {
       }
       yield 1; return;
     }
-    case 'ward': {
+    case 'ward': case 'breathWard': {   // ward は呪文、breathWard は息のダメージだけを減らす
       // 1回で8%＋術者のレベル×0.3%（最大14%）。重ねがけしても WARD_MAX まで
       const add = Math.min(0.14, 0.08 + c.level * 0.003);
-      B.ward = Math.min(WARD_MAX, (B.ward || 0) + add);
-      game.log(`パーティは障壁に包まれた（呪文・ブレスを${Math.round(B.ward * 100)}%軽減）。`, '', FX(null, party.filter(isAlive).map(x => [P(x), 'buff'])));
+      const k = sp.effect;
+      B[k] = Math.min(WARD_MAX, (B[k] || 0) + add);
+      game.log(`パーティは障壁に包まれた（${k === 'ward' ? '呪文' : '息'}を${Math.round(B[k] * 100)}%軽減）。`, '', FX(null, party.filter(isAlive).map(x => [P(x), 'buff'])));
       yield 1; return;
     }
     case 'unresist': {
@@ -536,10 +536,9 @@ function* castSpell(game, B, c, sp, target) {
   }
 }
 // 敵の眠り・麻痺・石化：行動を飛ばす回数。敵の行動順が来るたびに1減り、0になると次から動ける（重ねてかけたら長いほう）
-const BIND_TURNS = { asleep: [1, 2], deepSleep: [2, 3], paralyzed: [2, 3], stoned: [2, 4] };
+const BIND_TURNS = { asleep: [1, 2], paralyzed: [2, 3], stoned: [2, 4] };
 function bind(u, kind) {
-  const key = kind === 'deepSleep' ? 'asleep' : kind;
-  u[key] = Math.max(u[key] || 0, R.range(...BIND_TURNS[kind]));
+  u[kind] = Math.max(u[kind] || 0, R.range(...BIND_TURNS[kind]));
 }
 export const isBound = (u) => u.asleep > 0 || u.paralyzed > 0 || u.stoned > 0;
 
@@ -554,7 +553,7 @@ function onKill(B, g, u, killer) {
 // --- 魔物の行動 ---
 // 魔物が唱える呪文（名前は呪文の定義から引くので、名前を変えると連動する）
 // 状態異常の呪文の成功率（敵味方共通）：基本成功率 ＋（術者Lv − 対象Lv）× 3 ＋ 弱点補正。5〜95%
-const STATUS_BASE = { utatane: 50, nemuri: 50, shizume: 50, shizumari: 50, shibire: 50, nirami: 40, ishikure: 45, hirumi: 50, osore: 50, midare: 60, shinokaze: 30, inochitori: 95, shinotsukai: 40, shinigami: 70, harai: 80, akumabarai: 90 };
+const STATUS_BASE = { nemuri: 50, shizume: 50, shizumari: 50, shibire: 50, nirami: 40, ishikure: 45, hirumi: 50, osore: 50, midare: 60, shinokaze: 30, inochitori: 95, shinotsukai: 40, shinigami: 70, harai: 80, akumabarai: 90 };
 // 弱点補正：即死の呪文は、不死・悪魔・虫・巨像に効きにくい
 const TOUGH_KIND = (mon) => ['undead', 'demon', 'insect', 'golem'].includes(mon.type) || !!mon.flags.undead;
 const WEAK = { inochitori: (mon) => TOUGH_KIND(mon) ? -60 : 0, shinotsukai: (mon) => TOUGH_KIND(mon) ? -25 : 0 };
@@ -591,7 +590,7 @@ const MON_PRIEST = [
   [{ id: 'suitori', drain: true }, { id: 'kaifuku', heal: 'full', cures: ['stoned', 'paralyzed'] }],
   [{ id: 'tenbatsu', all: DC('tenbatsu') }, { id: 'mimegumi', heal: DC('mimegumi'), group: true }, { id: 'shinotsukai', kill: 'all' }],
 ];
-// 魔物の即死の呪文が冒険者1人の命を奪う確率（〈守りの結界〉の前）。急所攻撃と同じく、成功しても冒険者が抵抗できる
+// 魔物の即死の呪文が冒険者1人の命を奪う確率。急所攻撃と同じく、成功しても冒険者が抵抗できる
 const killChance = (id, m, t) => statusChance(id, m.lv, t.level) * (1 - statusResist(t, m.lv));
 
 // 敵の攻撃の見積もり：いまの敵が1ターンに与えるダメージの期待値を、味方の残りHPに対する割合で返す（AIが呪文の使いどころを決めるのに使う）。
@@ -602,7 +601,7 @@ export function enemyPressure(game, B) {
   const alive = game.party.filter(isAlive);
   if (!alive.length) return 0;
   const targets = front(game.party).filter(isAlive);
-  const cut = 1 - (B.ward || 0);
+  const cut = 1 - (B.ward || 0), breathCut = 1 - (B.breathWard || 0);
   let wide = 0, melee = 0;
   B.groups.forEach((g, idx) => {
     const m = g.mon, pb = breathRate(m), ps = castRate(m);
@@ -618,7 +617,7 @@ export function enemyPressure(game, B) {
     for (const u of g.units) {
       if (u.hp <= 0 || isBound(u)) continue;
       const act = u.afraid > 0 ? 0.5 : 1;
-      const breath = pb ? alive.reduce((s, c) => s + u.hp / (m.flags.boss ? 4 : 2) * (1 - statusResist(c, m.lv) / 2), 0) * cut : 0;
+      const breath = pb ? alive.reduce((s, c) => s + u.hp / (m.flags.boss ? 4 : 2) * (1 - statusResist(c, m.lv) / 2), 0) * breathCut : 0;
       const cast = u.silenced ? 0 : ps;
       wide += act * (pb * breath + (1 - pb) * cast * spell);
       melee += act * (1 - pb) * (1 - cast) * hit;
@@ -684,7 +683,7 @@ function* monsterAction(game, B, g, u) {
     const hits = [], poisoned = [], stoned = [];
     for (const c of party) {
       if (!isAlive(c)) continue;
-      hits.push([c, wardCut(B, R.chance(statusResist(c, m.lv)) ? Math.floor(base / 2) : base)]);
+      hits.push([c, breathWardCut(B, R.chance(statusResist(c, m.lv)) ? Math.floor(base / 2) : base)]);
       if (m.flags.poison && R.chance(0.5) && !R.chance(statusResist(c, m.lv)) && !c.poison) { c.poison = true; poisoned.push(c); }
     }
     damageParty(game, hits);
@@ -706,23 +705,23 @@ function* monsterAction(game, B, g, u) {
     const spellHit = (t, dice) => wardCut(B, Math.round(R.roll(dice) * (1 - statPct(t.stats.pie))));
     if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, spellHit(t, sp.single)); }
     else if (sp.all) damageParty(game, alive.map(t => [t, spellHit(t, sp.all)]));
-    else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'asleep'; hit.push(t); } if (hit.length) logEach(game, hit, 'は眠ってしまった。', 'bad'); else game.log('誰も眠らなかった。'); }
-    else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad'); else game.log('呪文封じは効かなかった。'); }
-    else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }
-    else if (sp.stone) { const hit = []; for (const t of alive) if (t.status !== 'stoned' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'stoned'; hit.push(t); } if (hit.length) logEach(game, hit, 'は石になった！', 'bad'); else game.log('誰も石にならなかった。'); }
+    else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level))) { t.status = 'asleep'; hit.push(t); } if (hit.length) logEach(game, hit, 'は眠ってしまった。', 'bad'); else game.log('誰も眠らなかった。'); }
+    else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level))) { t._silenced = true; hit.push(t); } if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad'); else game.log('呪文封じは効かなかった。'); }
+    else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level))) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }
+    else if (sp.stone) { const hit = []; for (const t of alive) if (t.status !== 'stoned' && R.chance(statusChance(sp.id, m.lv, t.level))) { t.status = 'stoned'; hit.push(t); } if (hit.length) logEach(game, hit, 'は石になった！', 'bad'); else game.log('誰も石にならなかった。'); }
     else if (sp.weaken) {
       B.partyAC -= sp.weaken; B.weakened = true;
       game.log(sp.fear ? `パーティに隙ができた（AC+${sp.weaken}）。` : `パーティは闇に包まれた（AC+${sp.weaken}）。`, 'bad', FX(null, alive.map(t => [P(t), 'st'])));
       if (sp.fear) {   // ACは必ず上がるが、怯えは1人ずつ抵抗できる
-        const hit = alive.filter(t => R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B));
+        const hit = alive.filter(t => R.chance(statusChance(sp.id, m.lv, t.level)));
         for (const t of hit) t._afraid = R.range(2, 3);
         if (hit.length) logEach(game, hit, 'は怯えた。', 'bad');
       }
     }
-    else if (sp.stoneOne) { const t = R.pick(alive.filter(x => x.status !== 'stoned')); if (t && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'stoned'; logEach(game, [t], 'は石になった！', 'bad'); } else game.log(t ? `${t.name}は石にならなかった。` : '誰も石にならなかった。'); }
+    else if (sp.stoneOne) { const t = R.pick(alive.filter(x => x.status !== 'stoned')); if (t && R.chance(statusChance(sp.id, m.lv, t.level))) { t.status = 'stoned'; logEach(game, [t], 'は石になった！', 'bad'); } else game.log(t ? `${t.name}は石にならなかった。` : '誰も石にならなかった。'); }
     else if (sp.ac) { B.monAC = (B.monAC || 0) + sp.ac; game.log(`魔物たちの守りが固くなった（AC-${sp.ac}）。`, 'bad', FX(null, liveGroups(B).map(x => [G(x), 'buff']))); }
     else if (sp.kill) {
-      const hit = (sp.kill === 'one' ? [R.pick(alive)] : alive).filter(t => R.chance(killChance(sp.id, m, t)) && !wardBlocks(B));
+      const hit = (sp.kill === 'one' ? [R.pick(alive)] : alive).filter(t => R.chance(killChance(sp.id, m, t)));
       for (const t of hit) { t.hp = 0; t.status = 'dead'; t.poison = false; game.log(`${t.name}は死んだ…`, 'bad', FX(null, [[P(t), 'dmg']])); }
       if (!hit.length) game.log('誰の命も奪えなかった。');
     }
@@ -782,10 +781,10 @@ function isResisted(B, g) {
   const r = resistRate(g.mon, B.resistCut);
   return r > 0 && R.chance(r);
 }
-// 味方の障壁（〈守りの結界〉）：魔物の呪文・ブレスのダメージを減らし、効果を防ぐ
+// 味方の障壁：〈魔導の結界〉は魔物の呪文の、〈息吹の結界〉は息のダメージを減らす。状態異常や即死は防がない
 export const WARD_MAX = 0.3;   // 重ねがけの上限
 const wardCut = (B, d) => Math.max(0, Math.round(d * (1 - (B.ward || 0))));
-const wardBlocks = (B) => (B.ward || 0) > 0 && R.chance(B.ward);
+const breathWardCut = (B, d) => Math.max(0, Math.round(d * (1 - (B.breathWard || 0))));
 
 const rangeStr = (ds) => { const lo = Math.min(...ds), hi = Math.max(...ds); return lo === hi ? `${lo}` : `${lo}〜${hi}`; };
 

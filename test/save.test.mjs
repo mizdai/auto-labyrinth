@@ -58,7 +58,7 @@ test('保存先の名前は変わっていない', () => assert.equal(SAVE_KEY, 
 
 test('〈守護の祝福〉と〈魔力の盾〉の系統を入れ替える前の保存は、覚えた呪文も1度だけ入れ替える', () => {
   const old = JSON.parse(fixture());
-  const swap = (ids) => ids.map(id => ({ kasumi: 'katame', katame: 'kasumi', shizuka: 'nirami' })[id] || id);   // 〈静寂の霧〉は、なくしたので置き換わる
+  const swap = (ids) => [...new Set(ids.map(id => ({ kasumi: 'katame', katame: 'kasumi', shizuka: 'nirami', utatane: 'nemuri' })[id] || id))];   // 〈静寂の霧〉〈眠りの囁き〉は、なくしたので置き換わる
   const slots = (c) => JSON.stringify(maxSlots(c));
   const g = Game.deserialize(fixture());
   const cs = [...old.party, ...old.reserve];
@@ -82,4 +82,13 @@ test('なくした〈静寂の霧〉は〈石化の睨み〉に置き換わり�
     assert.ok(max.mage[1] > 0 && max.mage[2] > 0);
     assert.ok(c.mp.mage.every((v, i) => v <= max.mage[i]), '残りの回数が上限を超えている');
   }
+});
+
+test('なくした〈眠りの囁き〉は〈眠りの調べ〉に置き換わり、両方覚えていたら1つになる', () => {
+  const d = JSON.parse(Game.newGame({}, 1).serialize()), [a, b] = d.party;
+  a.spells = ['hibana', 'utatane']; b.spells = ['utatane', 'nemuri'];
+  for (const c of [a, b]) { c.learned = []; c.mp.mage = [9, 0, 0, 0, 0, 0, 0]; }
+  const g = Game.deserialize(JSON.stringify(d));
+  assert.deepEqual(g.party[0].spells, ['hibana', 'nemuri']);
+  assert.deepEqual(g.party[1].spells, ['nemuri']);
 });

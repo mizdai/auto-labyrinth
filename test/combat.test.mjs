@@ -121,7 +121,7 @@ test('傷つく前に退くと決めたら、失敗しても逃げ続け、相�
   assert.ok(began >= 5, `退くと決めたのが${began}回では、確かめるのに足りない`);
 });
 
-test('〈守りの結界〉は、軽減が5ポイント以上増えるときだけ重ねる', () => {
+test('〈魔導の結界〉は、軽減が5ポイント以上増えるときだけ重ねる', () => {
   const casts = (ward) => {
     const g = partyAt(1, 25, 9);
     const B = { groups: [makeGroup(MONSTERS.greaterdemon, 3)], round: 3, partyAC: 0, baseAC: 0, ward,
@@ -704,4 +704,42 @@ test('魔物の呪文は、使えるいちばん上のレベルから50・30・2
   assert.deepEqual(share('necromancer'), { mage4: 10, mage5: 15, mage6: 25, priest4: 10, priest5: 15, priest6: 25 });
   const g = share('gorgon', { weakened: true });
   assert.deepEqual(g, { mage1: 20, mage2: 30, mage3: 25, miasma: 25 });
+});
+
+test('〈魔導の結界〉は呪文、〈息吹の結界〉は息のダメージだけを減らし、どちらも状態異常は防がない', () => {
+  // 1体の敵と戦い、最初の1ターンに受けるダメージの合計と、麻痺・石化・封じの人数
+  const run = (id, walls) => {
+    let dmg = 0, ail = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      const g = partyAt(seed, 8, 9);
+      for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
+      const grp = makeGroup(MONSTERS[id], 1);
+      grp.units[0].hp = grp.units[0].max = 5000;
+      const it = battle(g, [grp], { noRun: true });
+      it.next(); Object.assign(g.battle, walls);
+      while (!it.next().done && g.battle && g.battle.round <= 1);
+      dmg += g.party.reduce((s, c) => s + c.maxhp - c.hp, 0);
+      ail += g.party.filter(c => c._silenced || c.status !== 'ok').length;
+    }
+    return { dmg, ail };
+  };
+  const ratio = (id, walls) => run(id, walls).dmg / run(id, {}).dmg;
+  assert.ok(ratio('elderdragon', { breathWard: 0.9 }) < 0.5, '〈息吹の結界〉が息を減らしていない');
+  assert.equal(ratio('elderdragon', { ward: 0.9 }), 1, '〈魔導の結界〉が息を減らしている');
+  assert.ok(ratio('archmage', { ward: 0.9 }) < 0.5, '〈魔導の結界〉が呪文を減らしていない');
+  assert.equal(ratio('archmage', { breathWard: 0.9 }), 1, '〈息吹の結界〉が呪文を減らしている');
+  const ail = run('archmage', {}).ail;
+  assert.ok(ail > 0);
+  assert.equal(run('archmage', { ward: 0.9, breathWard: 0.9 }).ail, ail, '障壁が状態異常を防いでいる');
+});
+
+test('自動戦闘は、息を吐く魔物に〈息吹の結界〉、呪文を使う魔物に〈魔導の結界〉を張る', () => {
+  const walls = (id) => {
+    const g = partyAt(1, 25, 9);
+    const B = { groups: [makeGroup(MONSTERS[id], 3)], round: 1, partyAC: 0, baseAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    return [...chooseActions(g, B).values()].map(a => a.spell).filter(s => s === 'ibuki' || s === 'kekkai').sort();
+  };
+  assert.deepEqual(walls('poisondragon'), ['ibuki']);
+  assert.deepEqual(walls('greaterdemon'), ['kekkai']);
+  assert.deepEqual(walls('nightmare'), ['ibuki', 'kekkai']);
 });
