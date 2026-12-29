@@ -179,8 +179,8 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     const J0 = loss();
     for (const a of cands) if (a.v == null) a.v = J0 - after(a) - a.cost;
     const best = Math.max(...cands.map(a => a.v)), scale = Math.max(1e-6, Math.abs(best)) * Math.max(1e-6, UTILITY.swing);
-    const pick = R.weighted(cands, a => Math.exp((a.v - best) / scale));
-    if (UTILITY.trace) UTILITY.trace(c, cands, pick, B);
+    let pick = R.weighted(cands, a => Math.exp((a.v - best) / scale));
+    if (UTILITY.probe) pick = UTILITY.probe(c, cands, pick, B) || pick;   // 測定用：選んだ行動を差し替える
     commit(pick);
     return pick.act;
   };

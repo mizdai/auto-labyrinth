@@ -30,9 +30,9 @@ if (!isMainThread) {
   });
 } else {
   const [out, s0, cnt, vs] = process.argv.slice(2), versions = JSON.parse(vs);
-  const have = new Set(fs.existsSync(out) ? fs.readFileSync(out, 'utf8').trim().split('\n').filter(Boolean).map(l => { const d = JSON.parse(l); return d.name + d.seed; }) : []);
+  const have = new Set(fs.existsSync(out) ? fs.readFileSync(out, 'utf8').trim().split('\n').filter(Boolean).map(l => { const d = JSON.parse(l); return d.name + ':' + d.seed; }) : []);
   const jobs = [];
-  for (let s = +s0; s < +s0 + +cnt; s++) for (const v of versions) if (!have.has(v.name + s)) jobs.push({ v, seed: s });
+  for (let s = +s0; s < +s0 + +cnt; s++) for (const v of versions) if (!have.has(v.name + ':' + s)) jobs.push({ v, seed: s });
   for (let i = 0; i < 4; i++) {
     const w = new Worker(new URL(import.meta.url));
     const next = () => { const j = jobs.shift(); if (j) w.postMessage(j); else w.terminate(); };
