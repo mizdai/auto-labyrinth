@@ -834,3 +834,21 @@ test('魔物の〈災厄の嵐〉は、眠り・麻痺・呪文封じ・恐怖�
   }
   assert.equal(seen.size, 5, [...seen].join());
 });
+
+test('自動戦闘は、同じターンに〈魔力の盾〉を同じ仲間へ重ねず、〈魔力の衣〉を選んだ仲間にもかけない', () => {
+  // 守りの呪文だけを覚えた仲間が、強敵1体と戦う1ターン目
+  const plan = (front, back) => {
+    const g = partyAt(1, 12, 6);
+    g.party.forEach((c, i) => { c.spells = i < front ? ['kagemi'] : i >= 6 - back ? ['katame'] : []; c.mp.mage = c.mp.mage.map(() => 9); c.hp = c.maxhp; });
+    const B = { groups: [makeGroup(MONSTERS.titan, 2)], round: 1, partyAC: 0, baseAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    const acts = [...chooseActions(g, B)];
+    return { robes: acts.filter(([, a]) => a.spell === 'kagemi').map(([c]) => c), shields: acts.filter(([, a]) => a.spell === 'katame').map(([, a]) => a.target) };
+  };
+  const two = plan(0, 2);
+  assert.equal(two.shields.length, 2);
+  assert.equal(new Set(two.shields).size, 2, '同じ仲間に重ねている');
+  const mixed = plan(1, 2);
+  assert.equal(mixed.robes.length, 1);
+  assert.equal(mixed.shields.length, 2);
+  assert.ok(!mixed.shields.includes(mixed.robes[0]), '〈魔力の衣〉と重ねている');
+});
