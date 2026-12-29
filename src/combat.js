@@ -101,7 +101,7 @@ export function* battle(game, groups, opts = {}) {
   game.battle = B;
   B.aliveAtStart = party.filter(isAlive).map(c => c.id);   // 戦闘が始まったときに生きていた仲間（この戦闘で倒れたかを見分ける）
   B.order = game.party.map(c => c.id);   // 戦闘開始時の隊列（倒れた仲間が回復したら、この位置に戻す）
-  for (const c of party) { c._silenced = false; c._acBuff = 0; }
+  for (const c of party) { c._silenced = false; c._acBuff = 0; c._afraid = 0; }
   game.log(groups.map(groupLabel).join('\n') + (B.boss ? ' と対峙した！' : ' と遭遇した！'), 'enc');   // グループごとに改行し、1つの行としてまとめて出す
   yield 2;
 
@@ -161,6 +161,7 @@ export function* battle(game, groups, opts = {}) {
     // ラウンド終了処理
     for (const c of party) {
       if (c.status === 'asleep' && R.chance(0.5)) c.status = 'ok';
+      if (c._afraid > 0) c._afraid--;
       if (isAlive(c) && c.poison) {
         c.hp -= 1;
         if (c.hp <= 0) { c.hp = 0; c.status = 'dead'; game.log(`${c.name}は毒で力尽きた…`, 'bad'); yield 1; }
@@ -196,7 +197,7 @@ export function* battle(game, groups, opts = {}) {
     if (B.round > 60 && !B.result) { game.log('パーティは戦いを切り上げて退いた。', '', END); B.result = 'fled'; }
   }
 
-  for (const c of party) { if (c.status === 'asleep') c.status = 'ok'; c._silenced = false; c._acBuff = 0; }
+  for (const c of party) { if (c.status === 'asleep') c.status = 'ok'; c._silenced = false; c._acBuff = 0; c._afraid = 0; }
   if (B.result === 'win') {
     const alive = party.filter(isAlive);
     const each = Math.floor(B.exp / Math.max(1, alive.length));
@@ -233,6 +234,7 @@ function* tryRun(game, B) {
 
 function* partyAction(game, B, c, act) {
   const party = game.party;
+  if (c._afraid > 0 && R.chance(0.5)) { game.log(`${c.name}は怯えて動けない。`, 'bad', FX(P(c))); yield 1; return; }   // 魔物の怯えと同じ
   switch (act.type) {
     case 'fight': {
       const idx = party.indexOf(c);
@@ -567,14 +569,16 @@ const drainAmount = (hp) => Math.min(hp - Math.min(hp, R.d(8)), Math.floor(hp / 
 
 // 魔物の呪文。ダイスは味方が使う同じ呪文（data.js）と同じものを使う
 const DC = (id) => SPELL_BY_ID[id].dice;
+// 守りを崩す呪文：味方が使うときと同じだけACを上げる（魔物が使うと、どれもパーティ全体が相手）
+const WEAKEN = (id) => ({ id, weaken: SPELL_BY_ID[id].amount, fear: SPELL_BY_ID[id].effect === 'fear' });
 const MON_MAGE = [
   null,
   [{ id: 'hibana', single: DC('hibana') }, { id: 'nemuri', sleep: true }],
-  [{ id: 'tsurara', single: DC('tsurara') }, { id: 'nirami', stoneOne: true }],
-  [{ id: 'homura', all: DC('homura') }],
+  [{ id: 'tsurara', single: DC('tsurara') }, { id: 'nirami', stoneOne: true }, WEAKEN('yamikumo')],
+  [{ id: 'homura', all: DC('homura') }, WEAKEN('hirumi')],
   [{ id: 'hyouga', all: DC('hyouga') }, { id: 'tsuranuki', single: DC('tsuranuki') }],
   [{ id: 'raimei', all: DC('raimei') }, { id: 'ugachi', single: DC('ugachi') }],
-  [{ id: 'gouka', all: DC('gouka') }],
+  [{ id: 'gouka', all: DC('gouka') }, WEAKEN('osore')],
   [{ id: 'metsubou', all: DC('metsubou') }],
 ];
 const MON_PRIEST = [
@@ -620,13 +624,14 @@ export function enemyPressure(game, B) {
   return wide / hpOf(alive) + melee / hpOf(targets);
 }
 
-// 魔物が使う呪文の候補（使えるいちばん上のレベルから3段階）。治療だけの呪文は、治す相手がいるときだけ候補に入る
+// 魔物が使う呪文の候補（使えるいちばん上のレベルから3段階）。治療だけの呪文は、治す相手がいるときだけ候補に入る。
+// 守りを崩す呪文は重ねない（1度かかったら、その戦闘のあいだ候補から外れる）
 function monsterSpells(m, B) {
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0, pool = [];
   for (let l = Math.max(1, mlv - 2); l <= mlv; l++) if (MON_MAGE[l]) pool.push(...MON_MAGE[l]);
   if (m.flags.miasma) pool.push({ id: 'ishikure', stone: true });
   for (let l = Math.max(1, plv - 2); l <= plv; l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);
-  return pool.filter(sp => sp.heal || !sp.cures || monsterHealTarget(B, sp));
+  return pool.filter(sp => sp.weaken ? !B.weakened : sp.heal || !sp.cures || monsterHealTarget(B, sp));
 }
 
 // 魔物の回復・治療の呪文をかける相手（グループ用の回復は、その相手がいる群れにかける）：別の群れも含めた仲間から選ぶ。いなければ null。
@@ -690,6 +695,15 @@ function* monsterAction(game, B, g, u) {
     else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad'); else game.log('呪文封じは効かなかった。'); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }
     else if (sp.stone) { const hit = []; for (const t of alive) if (t.status !== 'stoned' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'stoned'; hit.push(t); } if (hit.length) logEach(game, hit, 'は石になった！', 'bad'); else game.log('誰も石にならなかった。'); }
+    else if (sp.weaken) {
+      B.partyAC -= sp.weaken; B.weakened = true;
+      game.log(sp.fear ? `パーティに隙ができた（AC+${sp.weaken}）。` : `パーティは闇に包まれた（AC+${sp.weaken}）。`, 'bad', FX(null, alive.map(t => [P(t), 'st'])));
+      if (sp.fear) {   // ACは必ず上がるが、怯えは1人ずつ抵抗できる
+        const hit = alive.filter(t => R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B));
+        for (const t of hit) t._afraid = R.range(2, 3);
+        if (hit.length) logEach(game, hit, 'は怯えた。', 'bad');
+      }
+    }
     else if (sp.stoneOne) { const t = R.pick(alive.filter(x => x.status !== 'stoned')); if (t && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'stoned'; logEach(game, [t], 'は石になった！', 'bad'); } else game.log(t ? `${t.name}は石にならなかった。` : '誰も石にならなかった。'); }
     else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, drainAmount(t.hp)); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }
     else if (sp.heal && sp.group) {
