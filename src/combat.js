@@ -612,7 +612,9 @@ export function enemyPressure(game, B) {
       const p = Math.min(0.95, Math.max(0.05, (21 - need) / 20));
       return p * m.atk.reduce((s, a) => s + diceAvg(a), 0);
     });
-    const spell = ps ? avgOf(monsterSpells(m, B), sp => (sp.kill ? alive.reduce((s, c) => s + c.hp * killChance(sp.id, m, c), 0) / (sp.kill === 'one' ? alive.length : 1) : sp.single ? diceAvg(sp.single) : sp.all ? diceAvg(sp.all) * alive.length : 0)) * cut : 0;
+    const pool = ps ? monsterSpells(m, B) : [];
+    const spellDmg = (sp) => (sp.kill ? alive.reduce((s, c) => s + c.hp * killChance(sp.id, m, c), 0) / (sp.kill === 'one' ? alive.length : 1) : sp.single ? diceAvg(sp.single) : sp.all ? diceAvg(sp.all) * alive.length : 0);
+    const spell = pool.reduce((s, sp) => s + sp.w * spellDmg(sp), 0) / Math.max(1, pool.reduce((s, sp) => s + sp.w, 0)) * cut;
     for (const u of g.units) {
       if (u.hp <= 0 || isBound(u)) continue;
       const act = u.afraid > 0 ? 0.5 : 1;
@@ -626,15 +628,25 @@ export function enemyPressure(game, B) {
   return wide / hpOf(alive) + melee / hpOf(targets);
 }
 
-// 魔物が使う呪文の候補（使えるいちばん上のレベルから3段階）。治療だけの呪文は、治す相手がいるときだけ候補に入る。
-// 守りを崩す呪文は重ねない（1度かかったら、その戦闘のあいだ候補から外れる）
-// 守りの呪文は、まだ誰も唱えていないときだけ（冒険者のAIと同じく、1回の戦闘に1度まで）
-function monsterSpells(m, B) {
-  const mlv = m.flags.mage || 0, plv = m.flags.priest || 0, pool = [];
-  for (let l = Math.max(1, mlv - 2); l <= mlv; l++) if (MON_MAGE[l]) pool.push(...MON_MAGE[l]);
-  if (m.flags.miasma) pool.push({ id: 'ishikure', stone: true });
-  for (let l = Math.max(1, plv - 2); l <= plv; l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);
-  return pool.filter(sp => sp.ac ? !B.monAC : sp.weaken ? !B.weakened : sp.heal || !sp.cures || monsterHealTarget(B, sp));
+// 魔物が使う呪文のレベルの重み：使えるいちばん上のレベルから順に
+export const SPELL_LEVEL_WEIGHTS = [50, 30, 20];
+
+// 魔物が使う呪文の候補（使えるいちばん上のレベルから3段階）。w は選ばれる重みで、レベルの重みを同じレベルの候補で等分する。
+// 使えるレベルが3つより少ないときや、候補のないレベルがあるときは、残ったレベルの重みの比で決まる。
+// 魔術師と僧侶の両方の呪文を使う魔物は、それぞれのいちばん上のレベルから同じ重みを付ける。
+// - 治療だけの呪文は、治す相手がいるときだけ候補に入る
+// - 守りを崩す呪文と、魔物の守りの呪文は、それぞれ1回の戦闘に1度まで
+export function monsterSpells(m, B) {
+  const pool = [];
+  const usable = (sp) => sp.ac ? !B.monAC : sp.weaken ? !B.weakened : sp.heal || !sp.cures || monsterHealTarget(B, sp);
+  for (const [table, top] of [[MON_MAGE, m.flags.mage || 0], [MON_PRIEST, m.flags.priest || 0]]) {
+    for (let l = Math.max(1, top - SPELL_LEVEL_WEIGHTS.length + 1); l <= top; l++) {
+      const spells = table[l].filter(usable);
+      if (table === MON_MAGE && l === top && m.flags.miasma) spells.push({ id: 'ishikure', stone: true });   // 〈石化の瘴気〉は、いちばん上のレベルの候補に加える
+      for (const sp of spells) pool.push({ ...sp, w: SPELL_LEVEL_WEIGHTS[top - l] / spells.length });
+    }
+  }
+  return pool;
 }
 
 // 魔物の回復・治療の呪文をかける相手（グループ用の回復は、その相手がいる群れにかける）：別の群れも含めた仲間から選ぶ。いなければ null。
@@ -685,7 +697,7 @@ function* monsterAction(game, B, g, u) {
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0;
   if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(castRate(m))) {
     const pool = monsterSpells(m, B);
-    let sp = R.pick(pool);
+    let sp = R.weighted(pool, x => x.w);
     if (sp.heal && !monsterHealTarget(B, sp)) sp = pool.find(s => !s.heal && !s.cures) || sp;
     game.log(`${m.name}は〈${SPELL_BY_ID[sp.id].name}〉を唱えた。`, 'bad', FX(G(g)));
     yield 1;

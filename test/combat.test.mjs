@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar } from '../src/combat.js';
+import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells } from '../src/combat.js';
 import { chooseActions, campPlan, RUN } from '../src/ai.js';
 import { SPELL_BY_ID } from '../src/data.js';
 import { MONSTERS } from '../src/monsters.js';
@@ -689,4 +689,19 @@ test('即死の呪文を使う魔物は冒険者の命を奪い、〈死の宣�
   // 使えるレベルが足りない魔物は唱えない
   assert.equal(count(MONSTERS.cultist, '死の宣告').casts, 0);
   assert.equal(count(MONSTERS.necromancer, '死の風').casts, 0);
+});
+
+test('魔物の呪文は、使えるいちばん上のレベルから50・30・20の重みで選ぶ', () => {
+  const share = (id, B = {}) => {
+    const pool = monsterSpells(MONSTERS[id], { groups: [], ...B }), sum = pool.reduce((s, sp) => s + sp.w, 0), out = {};
+    for (const sp of pool) { const { school, lv } = SPELL_BY_ID[sp.id], k = sp.id === 'ishikure' ? 'miasma' : school + lv; out[k] = (out[k] || 0) + sp.w / sum * 100; }
+    return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Math.round(v * 10) / 10]));
+  };
+  assert.deepEqual(share('warlock'), { mage5: 20, mage6: 30, mage7: 50 });
+  assert.deepEqual(share('warlock', { weakened: true }), { mage5: 20, mage6: 30, mage7: 50 });   // 〈恐怖の帳〉が外れても、レベルの割合は変わらない
+  assert.deepEqual(share('sorcerer'), { mage1: 37.5, mage2: 62.5 });
+  assert.deepEqual(share('apprentice'), { mage1: 100 });
+  assert.deepEqual(share('necromancer'), { mage4: 10, mage5: 15, mage6: 25, priest4: 10, priest5: 15, priest6: 25 });
+  const g = share('gorgon', { weakened: true });
+  assert.deepEqual(g, { mage1: 20, mage2: 30, mage3: 25, miasma: 25 });
 });
