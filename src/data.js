@@ -33,16 +33,15 @@ export const CLASSES = {
 export const SPELLS = [
   // 魔術師系
   { id: 'hibana',   name: '火の矢',   school: 'mage', lv: 1, target: 'enemy', effect: 'damage', dice: [1, 8, 0], combat: true, foe: 'common', desc: '敵1体に火の粉を浴びせる' },
-  { id: 'kagemi',   name: '魔力の衣',   school: 'mage', lv: 1, target: 'self', effect: 'ac', amount: 3, combat: true, foe: 'common', desc: '唱えた人のACを3下げる' },
+  { id: 'kagemi',   name: '魔力の衣',   school: 'mage', lv: 1, target: 'self', effect: 'ac', amount: 6, combat: true, foe: 'common', desc: '唱えた人のACを6下げる' },
   { id: 'nemuri',   name: '眠りの調べ',   school: 'mage', lv: 1, target: 'group', effect: 'sleep', combat: true, foe: 'common', desc: '敵1グループを眠らせる' },
-  { id: 'yamikumo', name: '惑わしの闇', school: 'mage', lv: 2, target: 'group', effect: 'debuff', amount: 3, combat: true, foe: 'common', desc: '敵1グループを闇で包み、ACを3上げる' },
+  { id: 'yamikumo', name: '惑わしの闇', school: 'mage', lv: 2, target: 'group', effect: 'debuff', amount: 6, combat: true, foe: 'common', desc: '敵1グループを闇で包み、ACを6上げる' },
   { id: 'tsurara',  name: '氷の刃',   school: 'mage', lv: 2, target: 'enemy', effect: 'damage', dice: [3, 6, 0], combat: true, foe: 'common', desc: '敵1体に氷の刃' },
   { id: 'katame',   name: '魔力の盾',   school: 'mage', lv: 2, target: 'ally', effect: 'ac', amount: 3, combat: true, foe: 'common', desc: '味方1人のACを3下げる' },
   { id: 'nirami',   name: '石化の睨み', school: 'mage', lv: 2, target: 'enemy', effect: 'stone', combat: true, foe: 'common', desc: '敵1体を石に変える' },
   { id: 'homura',   name: '炎の渦',   school: 'mage', lv: 3, target: 'group', effect: 'damage', dice: [4, 6, 0], combat: true, foe: 'common', desc: '敵1グループを炎で包む' },
-  { id: 'hirumi',   name: '恐れの幻影',   school: 'mage', lv: 3, target: 'group', effect: 'fear', amount: 3, combat: true, foe: 'common', desc: '敵1グループを怯ませ、ACを3上げる' },
-  { id: 'kekkai',   name: '魔導の結界', school: 'mage', lv: 3, target: 'party', effect: 'ward', combat: true, foe: 'none', desc: '魔物の呪文のダメージを減らす障壁を張る（重ねがけ可）' },
-  { id: 'ibuki',    name: '息吹の結界', school: 'mage', lv: 3, target: 'party', effect: 'breathWard', combat: true, foe: 'none', desc: '魔物が吐く息（ブレス）のダメージを減らす障壁を張る（重ねがけ可）' },
+  { id: 'hirumi',   name: '恐れの幻影',   school: 'mage', lv: 3, target: 'group', effect: 'fear', amount: 3, combat: true, foe: 'common', desc: '敵1グループを怯えさせて動きとダメージを鈍らせ、ACを3上げる' },
+  { id: 'kekkai',   name: '魔導の結界', school: 'mage', lv: 3, target: 'party', effect: 'ward', combat: true, foe: 'none', desc: '魔物の呪文と息（ブレス）のダメージを減らす障壁を張る（重ねがけ可）' },
   { id: 'hyouga',   name: '氷の嵐', school: 'mage', lv: 4, target: 'group', effect: 'damage', dice: [6, 6, 0], combat: true, foe: 'common', desc: '敵1グループを凍てつかせる' },
   { id: 'tsuranuki', name: '魔力の槍', school: 'mage', lv: 4, target: 'enemy', effect: 'damage', dice: [20, 3, 0], combat: true, foe: 'common', desc: '敵1体を魔力の槍で貫く' },
   { id: 'ukimi',    name: '浮遊',   school: 'mage', lv: 4, target: 'none', effect: 'floatLong', camp: true, foe: 'none', desc: '迷宮にいるあいだパーティが少し浮き、落とし穴にかからない' },
@@ -52,7 +51,7 @@ export const SPELLS = [
   { id: 'shizumari', name: '静寂の帳', school: 'mage', lv: 5, target: 'all', effect: 'silence', combat: true, foe: 'common', desc: '敵全体の呪文を封じる' },
   { id: 'shinigami',name: '死の囁き', school: 'mage', lv: 5, target: 'group', effect: 'death', maxLv: 8, combat: true, foe: 'common', desc: 'Lv8以下の敵1グループを即死させる' },
   { id: 'gouka',    name: '業火',   school: 'mage', lv: 6, target: 'all', effect: 'damage', dice: [6, 6, 0], combat: true, foe: 'common', desc: '敵全体を劫火で焼く' },
-  { id: 'osore',    name: '恐怖の帳',   school: 'mage', lv: 6, target: 'all', effect: 'fear', amount: 3, combat: true, foe: 'common', desc: '敵全体を怯ませ、ACを3上げる' },
+  { id: 'osore',    name: '恐怖の帳',   school: 'mage', lv: 6, target: 'all', effect: 'fear', amount: 3, combat: true, foe: 'common', desc: '敵全体を怯えさせて動きとダメージを鈍らせ、ACを3上げる' },
   { id: 'joubutsu', name: '鎮魂', school: 'mage', lv: 6, target: 'enemy', effect: 'damage', dice: [10, 100, 0], only: 'undead', combat: true, foe: 'none', desc: '不死の敵1体を消し去る' },
   { id: 'teni',     name: '転移の門',   school: 'mage', lv: 6, target: 'none', effect: 'return', camp: true, foe: 'none', desc: '城下町へ転移する' },
   { id: 'shinokaze', name: '死の風', school: 'mage', lv: 7, target: 'all', effect: 'deathAll', combat: true, foe: 'common', desc: '敵全体を即死させる（成功率30%、効かなかった敵は無傷）' },
@@ -73,13 +72,13 @@ export const SPELLS = [
   { id: 'matoi',    name: '守護の聖域',   school: 'priest', lv: 4, target: 'none', effect: 'acLong', amount: 2, camp: true, foe: 'none', desc: '迷宮にいるあいだ、味方全体のACを2下げる' },
   { id: 'harai',    name: '亡者祓い',   school: 'priest', lv: 4, target: 'group', effect: 'dispel', combat: true, foe: 'none', desc: '不死の敵1グループを祓う' },
   { id: 'yomigaeri',name: '蘇生の祈り', school: 'priest', lv: 5, target: 'ally', effect: 'revive', combat: false, camp: true, foe: 'none', desc: '死者を蘇らせる（失敗すると灰になる）' },
-  { id: 'yaburi',   name: '破魔の祈り',   school: 'priest', lv: 5, target: 'all', effect: 'unresist', combat: true, foe: 'none', desc: '敵全体の呪文への抵抗を、もとの1割ずつ下げる（3回まで重なる）' },
+  { id: 'yaburi',   name: '破魔の祈り',   school: 'priest', lv: 5, target: 'all', effect: 'unresist', combat: true, foe: 'none', desc: '敵全体の呪文への抵抗を半分にする（重ならない）' },
   { id: 'shibire',  name: '束縛の戒め',   school: 'priest', lv: 5, target: 'group', effect: 'paralyze', combat: true, foe: 'common', desc: '敵1グループを麻痺させる' },
   { id: 'inochitori', name: '死の宣告', school: 'priest', lv: 5, target: 'enemy', effect: 'deathOne', combat: true, foe: 'common', desc: '敵1体の命を奪う（不死・悪魔・虫・巨像には効きにくい）' },
   { id: 'ikazuchi', name: '神鳴り', school: 'priest', lv: 5, target: 'enemy', effect: 'damage', dice: [6, 8, 0], combat: true, foe: 'common', desc: '敵1体に神の雷' },
   { id: 'kaifuku',  name: '生命の恩寵', school: 'priest', lv: 6, target: 'ally', effect: 'fullheal', combat: true, camp: true, foe: 'common', desc: '味方1人のHPを全快し、毒・麻痺・石化も治す' },
   { id: 'akumabarai', name: '悪魔祓い', school: 'priest', lv: 6, target: 'enemy', effect: 'banish', combat: true, foe: 'none', desc: '悪魔1体を消し去る' },
-  { id: 'suitori',  name: '生命の収奪', school: 'priest', lv: 6, target: 'enemy', effect: 'drain', combat: true, foe: 'common', desc: '敵1体から残りHPの半分までを吸い取り、自分を癒やす' },
+  { id: 'suitori',  name: '生命の収奪', school: 'priest', lv: 6, target: 'enemy', effect: 'drain', combat: true, foe: 'common', desc: '敵1体のHPを1〜8だけ残して吸い取り、自分を癒やす' },
   { id: 'kikan',    name: '帰還の祈り',   school: 'priest', lv: 6, target: 'none', effect: 'return', camp: true, foe: 'none', desc: '城下町へ帰還する' },
   { id: 'mimegumi', name: '癒しの風', school: 'priest', lv: 7, target: 'party', effect: 'heal', dice: [6, 8, 0], combat: true, camp: true, foe: 'common', desc: '味方全体のHPを回復' },
   { id: 'tenbatsu', name: '天の審判', school: 'priest', lv: 7, target: 'all', effect: 'damage', dice: [12, 6, 0], combat: true, foe: 'common', desc: '敵全体に天罰を下す' },
@@ -87,7 +86,7 @@ export const SPELLS = [
   { id: 'tamakaeshi', name: '復活の奇跡', school: 'priest', lv: 7, target: 'ally', effect: 'revive', full: true, ash: true, combat: false, camp: true, foe: 'none', desc: '死者・灰を完全な状態で蘇らせる' },
 ];
 // なくした呪文 → 代わりに入れた呪文（古いセーブを読み込むときに置き換える）
-export const OLD_SPELLS = { shizuka: 'nirami', utatane: 'nemuri' };
+export const OLD_SPELLS = { shizuka: 'nirami', utatane: 'nemuri', ibuki: 'kekkai' };
 export const SPELL_BY_ID = Object.fromEntries(SPELLS.map(s => [s.id, s]));
 
 export const SCHOOL_NAMES = { mage: '魔術', priest: '僧侶' };
