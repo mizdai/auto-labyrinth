@@ -109,5 +109,8 @@
 | 20261227-17-dev-party-petrify-adopted.md | dev | 報告 | 冒険者の石化を増やす変更（カオスビースト・罠〈術者殺し〉・発生率75%）：採用した仕様と、難しさの基準値の更新 |
 | 20261228-01-dev-paralyze-stone-breath-adopted.md | dev | 報告 | 冒険者の麻痺・石化を増やす変更（打撃の麻痺4種、石化の息、メデューサの〈石化の瘴気〉）と〈生命の収奪〉の上限：採用した仕様と、難しさの基準値の更新 |
 | 20261229-01-dev-spell-names-request.md | dev | 依頼 | ACを下げる呪文5つ（僧侶3・魔術師2）の名前を、系統ごとにそろえる検討 |
+| 20261229-02-research-spell-names-reply.md | research | 回答 | 上記への命名案（採用した名前は03・04） |
+| 20261229-03-research-priest-guard-names-decision.md | research | 回答 | 僧侶の3つは〈守護の祈り〉〈守護の祝福〉〈守護の聖域〉に決定 |
+| 20261229-04-research-mage-guard-names-decision.md | research | 回答 | 魔術師の2つは〈魔力の衣〉〈魔力の盾〉に決定 |
 
 一覧は開発担当が更新する。

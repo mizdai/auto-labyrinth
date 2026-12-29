@@ -221,7 +221,7 @@ export class Game {
       // 宝箱と呪文の使い方は設定からなくした（固定）
       settings: { ...DEFAULT_SETTINGS, ...OLD_DEFAULTS, ...d.settings, chest: 'auto', spellUse: 'normal', ...(d.settings && d.settings.dest === 'cycle' ? { dest: 'auto' } : {}) }, stats: { ...g.stats, ...d.stats }, logs: d.logs || [],
     });
-    // 〈守護の天蓋〉（元の名前は〈霧の守り〉。いまは僧侶）と〈魔力の盾〉（元の名前は〈聖なる盾〉。いまは魔術師）の系統を入れ替える前の保存：覚えた呪文も入れ替える。
+    // 〈守護の祝福〉（元の名前は〈霧の守り〉。いまは僧侶）と〈魔力の盾〉（元の名前は〈聖なる盾〉。いまは魔術師）の系統を入れ替える前の保存：覚えた呪文も入れ替える。
     // どちらもLv2なので、系統ごとの呪文の数と回数は変わらない
     if (!d.spellSwap) for (const c of [...g.party, ...g.reserve]) for (const k of ['spells', 'learned']) if (c[k]) c[k] = c[k].map(id => SPELL_SWAP[id] || id);
     // 制覇したあと主を選び直していた頃の保存：最初に倒した主に戻す（いまは1つの冒険の中では変わらない）

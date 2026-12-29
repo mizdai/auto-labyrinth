@@ -32,7 +32,7 @@ export const CLASSES = {
 export const SPELLS = [
   // 魔術師系
   { id: 'hibana',   name: '火の矢',   school: 'mage', lv: 1, target: 'enemy', effect: 'damage', dice: [1, 8, 0], combat: true, desc: '敵1体に火の粉を浴びせる' },
-  { id: 'kagemi',   name: '影の衣',   school: 'mage', lv: 1, target: 'self', effect: 'ac', amount: 3, combat: true, desc: '唱えた人のACを3下げる' },
+  { id: 'kagemi',   name: '魔力の衣',   school: 'mage', lv: 1, target: 'self', effect: 'ac', amount: 3, combat: true, desc: '唱えた人のACを3下げる' },
   { id: 'utatane',  name: '眠りの囁き', school: 'mage', lv: 1, target: 'enemy', effect: 'sleep', combat: true, desc: '敵1体を深い眠りに誘う' },
   { id: 'nemuri',   name: '眠りの調べ',   school: 'mage', lv: 1, target: 'group', effect: 'sleep', combat: true, desc: '敵1グループを眠らせる' },
   { id: 'yamikumo', name: '惑わしの闇', school: 'mage', lv: 2, target: 'group', effect: 'debuff', amount: 3, combat: true, desc: '敵1グループを闇で包み、ACを3上げる' },
@@ -62,7 +62,7 @@ export const SPELLS = [
   { id: 'tsubute',  name: '裁きの礫',   school: 'priest', lv: 1, target: 'enemy', effect: 'damage', dice: [1, 8, 0], combat: true, desc: '敵1体に聖なる礫' },
   { id: 'mamori',   name: '守護の祈り',   school: 'priest', lv: 1, target: 'party', effect: 'ac', amount: 1, combat: true, desc: '味方全体のACを1下げる' },
   { id: 'minuki',   name: '真実の眼',   school: 'priest', lv: 2, target: 'none', effect: 'detectTrap', camp: true, desc: '宝箱の罠を見抜く' },
-  { id: 'kasumi',   name: '守護の天蓋',   school: 'priest', lv: 2, target: 'party', effect: 'ac', amount: 2, combat: true, desc: '味方全体のACを2下げる' },
+  { id: 'kasumi',   name: '守護の祝福',   school: 'priest', lv: 2, target: 'party', effect: 'ac', amount: 2, combat: true, desc: '味方全体のACを2下げる' },
   { id: 'shizume',  name: '沈黙の戒め',   school: 'priest', lv: 2, target: 'group', effect: 'silence', combat: true, desc: '敵1グループの呪文を封じる' },
   { id: 'naoshi',   name: '癒しの光',   school: 'priest', lv: 3, target: 'ally', effect: 'heal', dice: [2, 8, 2], combat: true, camp: true, desc: '味方1人のHPを回復' },
   { id: 'gedoku',   name: '解毒の祈り',   school: 'priest', lv: 3, target: 'ally', effect: 'cure', cures: ['poison'], combat: true, camp: true, desc: '毒を治す' },

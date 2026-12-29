@@ -56,7 +56,7 @@ test('あとから増えた項目がない古い保存も読み込める', () =>
 // この名前を変えると、遊んでいる全員の冒険が最初からになる
 test('保存先の名前は変わっていない', () => assert.equal(SAVE_KEY, 'autoLabyrinth.save.v1'));
 
-test('〈守護の天蓋〉と〈魔力の盾〉の系統を入れ替える前の保存は、覚えた呪文も1度だけ入れ替える', () => {
+test('〈守護の祝福〉と〈魔力の盾〉の系統を入れ替える前の保存は、覚えた呪文も1度だけ入れ替える', () => {
   const old = JSON.parse(fixture());
   const swap = (ids) => ids.map(id => ({ kasumi: 'katame', katame: 'kasumi' })[id] || id);
   const slots = (c) => JSON.stringify(maxSlots(c));
