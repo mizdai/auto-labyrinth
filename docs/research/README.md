@@ -112,5 +112,7 @@
 | 20261229-02-research-spell-names-reply.md | research | 回答 | 上記への命名案（採用した名前は03・04） |
 | 20261229-03-research-priest-guard-names-decision.md | research | 回答 | 僧侶の3つは〈守護の祈り〉〈守護の祝福〉〈守護の聖域〉に決定 |
 | 20261229-04-research-mage-guard-names-decision.md | research | 回答 | 魔術師の2つは〈魔力の衣〉〈魔力の盾〉に決定 |
+| 20261229-05-research-monster-spell-selection-proposal.md | research | 報告 | 魔物の呪文を、先にレベルを均等に選んでから選ぶ方式の提言 |
+| 20261229-06-dev-monster-spell-selection-reply.md | dev | 回答 | 上記への回答：レベルを50・30・20%の重みで選ぶ形で採用。魔物が使う呪文4種類の追加と、比較の結果 |
 
 一覧は開発担当が更新する。
