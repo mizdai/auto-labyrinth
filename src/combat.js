@@ -97,7 +97,7 @@ const SLOW_INIT = 3;
 // 戦闘本体。result: 'win' | 'fled' | 'wipe' を B.result に入れる
 export function* battle(game, groups, opts = {}) {
   const party = game.party;
-  const B = { groups, round: 0, partyAC: game.dungeonAC || 0, baseAC: game.dungeonAC || 0, result: null, exp: 0, gold: 0, boss: !!opts.boss, lair: !!opts.lair, noRun: !!opts.noRun || !!opts.boss, ward: game.dungeonWard || 0 };
+  const B = { groups, round: 0, monAC: 0, partyAC: game.dungeonAC || 0, baseAC: game.dungeonAC || 0, result: null, exp: 0, gold: 0, boss: !!opts.boss, lair: !!opts.lair, noRun: !!opts.noRun || !!opts.boss, ward: game.dungeonWard || 0 };
   game.battle = B;
   B.aliveAtStart = party.filter(isAlive).map(c => c.id);   // 戦闘が始まったときに生きていた仲間（この戦闘で倒れたかを見分ける）
   B.order = game.party.map(c => c.id);   // 戦闘開始時の隊列（倒れた仲間が回復したら、この位置に戻す）
@@ -246,7 +246,7 @@ function* partyAction(game, B, c, act) {
       const slay = !!(w && w.slay && (w.slay === g.mon.type || (w.slay === 'undead' && g.mon.flags.undead) || (w.slay === 'caster' && (g.mon.flags.mage || g.mon.flags.priest))));
       for (let i = 0; i < n && hp > 0; i++) {
         const roll = R.d(20);
-        const need = 15 - hitBonus(c) - g.mon.ac - (g.acMod || 0) - (isBound(tgt) ? 5 : 0);
+        const need = 15 - hitBonus(c) - g.mon.ac - (g.acMod || 0) + (B.monAC || 0) - (isBound(tgt) ? 5 : 0);
         if (roll === 20 || (roll !== 1 && roll >= need)) {
           hits++;
           let d = Math.max(1, R.roll(weaponDice(c)) + strBonus(c));
@@ -579,8 +579,8 @@ const MON_MAGE = [
 ];
 const MON_PRIEST = [
   null,
-  [{ id: 'tsubute', single: DC('tsubute') }, { id: 'iyashi', heal: DC('iyashi') }],
-  [{ id: 'shizume', silence: true }],
+  [{ id: 'tsubute', single: DC('tsubute') }, { id: 'iyashi', heal: DC('iyashi') }, { id: 'mamori', ac: SPELL_BY_ID.mamori.amount }],
+  [{ id: 'shizume', silence: true }, { id: 'kasumi', ac: SPELL_BY_ID.kasumi.amount }],
   [{ id: 'naoshi', heal: DC('naoshi') }, { id: 'hogushi', cures: ['paralyzed'] }],
   [{ id: 'seijin', all: DC('seijin') }, { id: 'ooiyashi', heal: DC('ooiyashi') }],
   [{ id: 'ikazuchi', single: DC('ikazuchi') }, { id: 'shibire', paralyze: true }],
@@ -620,13 +620,14 @@ export function enemyPressure(game, B) {
   return wide / hpOf(alive) + melee / hpOf(targets);
 }
 
-// 魔物が使う呪文の候補（使えるいちばん上のレベルから3段階）。治療だけの呪文は、治す相手がいるときだけ候補に入る
+// 魔物が使う呪文の候補（使えるいちばん上のレベルから3段階）。治療だけの呪文は、治す相手がいるときだけ候補に入る。
+// 守りの呪文は、まだ誰も唱えていないときだけ（冒険者のAIと同じく、1回の戦闘に1度まで）
 function monsterSpells(m, B) {
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0, pool = [];
   for (let l = Math.max(1, mlv - 2); l <= mlv; l++) if (MON_MAGE[l]) pool.push(...MON_MAGE[l]);
   if (m.flags.miasma) pool.push({ id: 'ishikure', stone: true });
   for (let l = Math.max(1, plv - 2); l <= plv; l++) if (MON_PRIEST[l]) pool.push(...MON_PRIEST[l]);
-  return pool.filter(sp => sp.heal || !sp.cures || monsterHealTarget(B, sp));
+  return pool.filter(sp => sp.ac ? !B.monAC : sp.heal || !sp.cures || monsterHealTarget(B, sp));
 }
 
 // 魔物の回復・治療の呪文をかける相手（グループ用の回復は、その相手がいる群れにかける）：別の群れも含めた仲間から選ぶ。いなければ null。
@@ -691,6 +692,7 @@ function* monsterAction(game, B, g, u) {
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }
     else if (sp.stone) { const hit = []; for (const t of alive) if (t.status !== 'stoned' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'stoned'; hit.push(t); } if (hit.length) logEach(game, hit, 'は石になった！', 'bad'); else game.log('誰も石にならなかった。'); }
     else if (sp.stoneOne) { const t = R.pick(alive.filter(x => x.status !== 'stoned')); if (t && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'stoned'; logEach(game, [t], 'は石になった！', 'bad'); } else game.log(t ? `${t.name}は石にならなかった。` : '誰も石にならなかった。'); }
+    else if (sp.ac) { B.monAC = (B.monAC || 0) + sp.ac; game.log(`魔物たちの守りが固くなった（AC-${sp.ac}）。`, 'bad', FX(null, liveGroups(B).map(x => [G(x), 'buff']))); }
     else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, drainAmount(t.hp)); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }
     else if (sp.heal && sp.group) {
       const { g: tg } = monsterHealTarget(B, sp) || { g };
