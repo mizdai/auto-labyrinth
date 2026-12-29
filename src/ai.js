@@ -5,7 +5,7 @@ import { ITEMS, BAG_MAX } from './items.js';
 import { R, diceAvg } from './rng.js';
 import { isAlive, isHealthy, canAct, canCast, mpRatio, maxSlots } from './character.js';
 import { UTILITY, makePlanner } from './utility.js';
-import { enemyPressure, WARD_MAX, meleeYield, spellHitChance } from './combat.js';
+import { enemyPressure, WARD_MAX, WARD_MIN_GAIN, meleeYield, spellHitChance } from './combat.js';
 
 // 方針ごとのパラメータ
 export const POLICIES = {
@@ -64,8 +64,6 @@ function reserveOK(c, sp) {
   if (total === 0) return true;                  // そもそも唱えられる人がいない
   return total - 1 >= 1;                         // 唱えたあとも1回分残るなら使ってよい
 }
-// 〈魔導の結界〉〈息吹の結界〉を重ねるのに必要な、軽減の増え方。上限までの残りがこれより少なければ唱えない
-const WARD_MIN_GAIN = 0.05;
 const usable = (c, sp) => canCast(c, sp) && reserveOK(c, sp);
 
 export function bestHeal(c, need) {
@@ -181,7 +179,8 @@ function chooseActionsInner(game, B) {
     const inFront = idx < 3;
     let strike = null;   // 有用度で選んだ打撃の相手
     // 呪文を封じられているあいだは、呪文を選ばない（打撃・防御・道具だけ）
-    if (!c._silenced) {
+    const healRule = !plan || !UTILITY.heal, guardRule = !plan || !UTILITY.guard;   // 回復・守りと補助を、もとの決まりで選ぶか
+    if (!c._silenced && healRule) {
     // 1. 回復：3人以上が深手なら、味方全体の回復
     const badlyHurt = party.filter(t => isAlive(t) && t.hp < t.maxhp * 0.55);
     if (badlyHurt.length >= 3 && usable(c, SPELL_BY_ID.mimegumi) && !healTargets.has('party')) {
@@ -199,6 +198,8 @@ function chooseActionsInner(game, B) {
     const stone = party.find(t => t.status === 'stoned' && !healTargets.has(t));
     if (stone && usable(c, SPELL_BY_ID.kaifuku) && dg > 0.3) { acts.set(c, { type: 'spell', spell: 'kaifuku', target: stone }); healTargets.add(stone); return; }
 
+    }
+    if (!c._silenced && guardRule) {
     // 2. 攻撃呪文
     if (gate) {
       // 障壁：呪文を使う魔物には〈魔導の結界〉、息を吐く魔物には〈息吹の結界〉を、序盤に張る（重ねるのは、軽減がまだ WARD_MIN_GAIN 以上増えるときだけ）
@@ -218,7 +219,7 @@ function chooseActionsInner(game, B) {
       const act = plan(c, inFront);
       if (act.type === 'spell') { acts.set(c, act); return; }
       if (act.type === 'fight') strike = act.group;
-      if (gate && !c._silenced && B.round <= 2 && defend(c, inFront)) return;
+      if (guardRule && gate && !c._silenced && B.round <= 2 && defend(c, inFront)) return;
     }
     if (!c._silenced && !plan) {
     if (gate) {

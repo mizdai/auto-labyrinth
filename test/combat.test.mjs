@@ -31,6 +31,12 @@ const forcing = (spell, f) => {
   try { return f(); } finally { UTILITY.probe = null; }
 };
 
+// もとの決まり（比較のために残してある）で選ばせる
+const byRules = (f) => {
+  UTILITY.on = false;
+  try { return f(); } finally { UTILITY.on = true; }
+};
+
 function fight(g, groups, opts = {}) {
   const before = { gold: g.gold, battles: g.stats.battles, exp: new Map(g.party.map(c => [c.id, c.exp])), ids: g.party.map(c => c.id).sort() };
   const it = battle(g, groups, opts);
@@ -128,7 +134,7 @@ test('傷つく前に退くと決めたら、失敗しても逃げ続け、相�
   assert.ok(began >= 5, `退くと決めたのが${began}回では、確かめるのに足りない`);
 });
 
-test('〈魔導の結界〉は、軽減が5ポイント以上増えるときだけ重ねる', () => {
+test('もとの決まり：〈魔導の結界〉は、軽減が5ポイント以上増えるときだけ重ねる', () => byRules(() => {
   const casts = (ward) => {
     const g = partyAt(1, 25, 9);
     const B = { groups: [makeGroup(MONSTERS.greaterdemon, 3)], round: 3, partyAC: 0, baseAC: 0, ward,
@@ -140,7 +146,7 @@ test('〈魔導の結界〉は、軽減が5ポイント以上増えるときだ�
   assert.equal(casts(0.125 + 0.125), 1, 'ちょうど5ポイント増えるのに、重ねない');
   assert.equal(casts(0.14 + 0.14), 0, '2ポイントしか増えないのに、重ねた');
   assert.equal(casts(0.3), 0, '上限に届いているのに、重ねた');
-});
+}));
 
 test('逃走は、敵味方の誰よりも先に決まる：成功すればそのまま終わり、失敗すれば敵だけが動く', () => {
   let fled = 0, failed = 0;
@@ -740,7 +746,7 @@ test('〈魔導の結界〉は呪文、〈息吹の結界〉は息のダメー�
   assert.equal(run('archmage', { ward: 0.9, breathWard: 0.9 }).ail, ail, '障壁が状態異常を防いでいる');
 });
 
-test('自動戦闘は、息を吐く魔物に〈息吹の結界〉、呪文を使う魔物に〈魔導の結界〉を張る', () => {
+test('もとの決まり：自動戦闘は、息を吐く魔物に〈息吹の結界〉、呪文を使う魔物に〈魔導の結界〉を張る', () => byRules(() => {
   const walls = (id) => {
     const g = partyAt(1, 25, 9);
     const B = { groups: [makeGroup(MONSTERS[id], 3)], round: 1, partyAC: 0, baseAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
@@ -749,7 +755,7 @@ test('自動戦闘は、息を吐く魔物に〈息吹の結界〉、呪文を�
   assert.deepEqual(walls('poisondragon'), ['ibuki']);
   assert.deepEqual(walls('greaterdemon'), ['kekkai']);
   assert.deepEqual(walls('nightmare'), ['ibuki', 'kekkai']);
-});
+}));
 
 test('魔物ごとに足した呪文は唱え、外した呪文は唱えない。書いていない魔物は共通のリストのまま', () => {
   // 1体の守りの呪文と〈死の囁き〉は相手がいるときだけ候補に入るので、その魔物とLv1の冒険者がいる場面で見る
@@ -843,21 +849,22 @@ test('魔物の〈災厄の嵐〉は、眠り・麻痺・呪文封じ・恐怖�
 });
 
 test('自動戦闘は、同じターンに〈魔力の盾〉を同じ仲間へ重ねず、〈魔力の衣〉を選んだ仲間にもかけない', () => {
-  // 守りの呪文だけを覚えた仲間が、強敵1体と戦う1ターン目
-  const plan = (front, back) => {
-    const g = partyAt(1, 12, 6);
+  // 守りの呪文だけを覚えた仲間が、打撃の強い群れと戦う1ターン目
+  const plan = (front, back, seed) => {
+    const g = partyAt(seed, 12, 6);
     g.party.forEach((c, i) => { c.spells = i < front ? ['kagemi'] : i >= 6 - back ? ['katame'] : []; c.mp.mage = c.mp.mage.map(() => 9); c.hp = c.maxhp; });
-    const B = { groups: [makeGroup(MONSTERS.titan, 2)], round: 1, partyAC: 0, baseAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    const B = { groups: [makeGroup(MONSTERS.minotaur, 3)], round: 1, partyAC: 0, baseAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
     const acts = [...chooseActions(g, B)];
     return { robes: acts.filter(([, a]) => a.spell === 'kagemi').map(([c]) => c), shields: acts.filter(([, a]) => a.spell === 'katame').map(([, a]) => a.target) };
   };
-  const two = plan(0, 2);
-  assert.equal(two.shields.length, 2);
-  assert.equal(new Set(two.shields).size, 2, '同じ仲間に重ねている');
-  const mixed = plan(1, 2);
-  assert.equal(mixed.robes.length, 1);
-  assert.equal(mixed.shields.length, 2);
-  assert.ok(!mixed.shields.includes(mixed.robes[0]), '〈魔力の衣〉と重ねている');
+  let shields = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const two = plan(0, 2, seed), mixed = plan(1, 2, seed);
+    shields += two.shields.length;
+    assert.equal(new Set(two.shields).size, two.shields.length, '同じ仲間に重ねている');
+    assert.ok(!mixed.shields.some(t => mixed.robes.includes(t)), '〈魔力の衣〉と重ねている');
+  }
+  assert.ok(shields >= 10, `盾を${shields}回しか使わず、確かめるのに足りない`);
 });
 
 test('前列の仲間は、打撃の見込みが高いほど、〈石化の睨み〉より打撃を選びやすい', () => {
@@ -933,6 +940,27 @@ test('有用度：先に決めた仲間の行動を差し引くので、同じ1�
     if (acts.get(g.party[4]).target !== acts.get(g.party[5]).target) apart++;
   }
   assert.ok(apart >= 27, `${apart}`);
+});
+
+test('有用度：深手の仲間は癒やし、無傷の仲間には回復を使わない。結界は、軽減が5ポイント以上増えるときだけ重ねる', () => {
+  const run = (seed, spell, tweak) => {
+    const g = partyAt(seed, 15, 9);
+    g.party.forEach((c, j) => { c.spells = j === 5 ? [spell] : []; c.mp.mage.fill(9); c.mp.priest.fill(9); c.hp = c.maxhp; });
+    const B = { groups: [makeGroup(MONSTERS.poisondragon, 2)], round: 1, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    tweak(g, B);
+    return chooseActions(g, B).get(g.party[5]);
+  };
+  let healed = 0, waste = 0, wall = 0;
+  for (let s = 1; s <= 30; s++) {
+    const a = run(s, 'ooiyashi', g => { g.party[1].hp = Math.ceil(g.party[1].maxhp * 0.2); });
+    if (a.spell === 'ooiyashi') { healed++; assert.equal(a.target.hp < a.target.maxhp * 0.5, true); }
+    if (run(s, 'ooiyashi', () => {}).spell) waste++;
+    if (run(s, 'ibuki', () => {}).spell) wall++;
+    assert.notEqual(run(s, 'ibuki', (g, B) => { B.breathWard = 0.28; }).spell, 'ibuki');
+  }
+  assert.ok(healed >= 25, `${healed}`);
+  assert.equal(waste, 0);
+  assert.ok(wall >= 10, `${wall}`);
 });
 
 test('有用度：揺らぎが大きいほど、同じ場面での行動が散らばる', () => {

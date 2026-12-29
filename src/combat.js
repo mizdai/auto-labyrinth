@@ -444,7 +444,7 @@ function* castSpell(game, B, c, sp, target) {
     }
     case 'ward': case 'breathWard': {   // ward は呪文、breathWard は息のダメージだけを減らす
       // 1回で8%＋術者のレベル×0.3%（最大14%）。重ねがけしても WARD_MAX まで
-      const add = Math.min(0.14, 0.08 + c.level * 0.003);
+      const add = wardAdd(c);
       const k = sp.effect;
       B[k] = Math.min(WARD_MAX, (B[k] || 0) + add);
       game.log(`パーティは障壁に包まれた（${k === 'ward' ? '呪文' : '息'}を${Math.round(B[k] * 100)}%軽減）。`, '', FX(null, party.filter(isAlive).map(x => [P(x), 'buff'])));
@@ -662,24 +662,26 @@ export function enemyPressure(game, B) {
 
 // 魔物1体の1行動が味方に与える損失の見込み（有用度で行動を選ぶAIの物差し。単位は「仲間1人の死」＝1）。
 // ダメージは、受けた仲間の残りHPに対する割合で数え、状態異常は LOSS_OF の重みで数える。
+// V は味方の側の見込み（partyAC・ward・breathWard と、仲間ごとの hp・ac の Map）。省くと、いまの状態で見る。
 // 返す値は、魔物の残りHPと呪文封じの確率から損失を出す関数。下の monsterAction の決まりに合わせている
 export const LOSS_OF = { stone: 0.5, paralyze: 0.4, drain: 0.3, sleep: 0.2, silence: 0.15, afraid: 0.1, poison: 0.05, weaken: 0.2, heal: 0.15, guard: 0.05 };
 const BACK_MELEE = 0.5;   // 打撃の届かない後ろの群れ：前が倒れれば出てくるので、打撃を半分に数える
-export function monsterThreat(game, B, g, idx) {
+export function monsterThreat(game, B, g, idx, V = B) {
+  const hpOf = (c) => (V.hp && V.hp.has(c) ? V.hp.get(c) : c.hp), acOf = (c) => V.partyAC + (V.ac && V.ac.has(c) ? V.ac.get(c) : c._acBuff || 0);
   const m = g.mon, F = m.flags, L = LOSS_OF, alive = game.party.filter(isAlive);
   if (!alive.length) return () => 0;
   const targets = front(game.party).filter(isAlive), pb = breathRate(m), ps = castRate(m);
   const res = new Map(alive.map(c => [c, statusResist(c, m.lv)]));
-  const share = (c, d) => Math.min(1, d / Math.max(1, c.hp));
+  const share = (c, d) => Math.min(1, d / Math.max(1, hpOf(c)));
   const melee = (idx > 1 ? BACK_MELEE : 1) * avgOf(targets, t => {
-    const need = 19 - m.lv * MON_HIT_LV - charAC(t, B.partyAC + (t._acBuff || 0));
+    const need = 19 - m.lv * MON_HIT_LV - charAC(t, acOf(t));
     const p = Math.min(0.95, Math.max(0.05, (21 - need) / 20)), any = (1 - (1 - p) ** m.atk.length) * (1 - res.get(t));
     let x = share(t, p * m.atk.reduce((s, a) => s + diceAvg(a), 0));
     if (F.crit) x += any * (m.lv * 2 + 1) / 100;
     for (const k of ['stone', 'paralyze', 'drain', 'poison']) if (F[k]) x += any * specialRate(m, k) * L[k];
     return Math.min(1, x);
   });
-  const sum = (f) => alive.reduce((s, c) => s + f(c), 0), cut = 1 - (B.ward || 0);
+  const sum = (f) => alive.reduce((s, c) => s + f(c), 0), cut = 1 - (V.ward || 0);
   const lossOf = (sp) => {
     const p = (c) => statusChance(sp.id, m.lv, c.level);
     if (sp.kill) return sum(c => killChance(sp.id, m, c)) / (sp.kill === 'one' ? alive.length : 1);
@@ -697,7 +699,7 @@ export function monsterThreat(game, B, g, idx) {
   };
   const pool = ps ? monsterSpells(m, B, alive) : [];
   const spell = pool.reduce((s, sp) => s + sp.w * lossOf(sp), 0) / Math.max(1e-9, pool.reduce((s, sp) => s + sp.w, 0));
-  const bs = (F.breathStone || 0) / 100 * L.stone, k = (1 - (B.breathWard || 0)) / (F.boss ? 4 : 2);
+  const bs = (F.breathStone || 0) / 100 * L.stone, k = (1 - (V.breathWard || 0)) / (F.boss ? 4 : 2);
   return (hp, silenced = 0) => {
     const cast = ps * (1 - silenced);
     const breath = pb ? sum(c => share(c, hp * k * (1 - res.get(c) / 2)) + bs * (1 - res.get(c))) : 0;
@@ -889,6 +891,8 @@ function isResisted(B, g) {
 }
 // 味方の障壁：〈魔導の結界〉は魔物の呪文の、〈息吹の結界〉は息のダメージを減らす。状態異常や即死は防がない
 export const WARD_MAX = 0.3;   // 重ねがけの上限
+export const WARD_MIN_GAIN = 0.05;   // AIは、軽減がこれ以上増えるときだけ重ねる
+export const wardAdd = (c) => Math.min(0.14, 0.08 + c.level * 0.003);   // 1回で増える分
 const wardCut = (B, d) => Math.max(0, Math.round(d * (1 - (B.ward || 0))));
 const breathWardCut = (B, d) => Math.max(0, Math.round(d * (1 - (B.breathWard || 0))));
 
