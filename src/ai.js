@@ -174,7 +174,7 @@ function chooseActionsInner(game, B) {
     if (weakFront) { acts.set(c, { type: 'spell', spell: 'katame', target: weakFront }); guarded.add(weakFront); return true; }
     return false;
   };
-  // 試作：攻撃と足止めを、有用度で選ぶ（utility.js）。回復・守り・補助は、これまでの決まりのまま
+  // 攻撃と足止めを、有用度で選ぶ（utility.js）。回復・守り・補助は、これまでの決まりのまま
   const plan = UTILITY.on ? makePlanner(game, B, groups, { usable, affects, mult: useMult * P.spellThreshold / POLICIES.normal.spellThreshold }) : null;
   party.forEach((c, idx) => {
     if (!canAct(c)) return;
