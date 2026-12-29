@@ -790,7 +790,6 @@ export class Game {
   // ================= 迷宮 =================
   *dungeon() {
     let sinceBattle = 5;
-    let sinceCamp = 0;
     let stuck = 0;
     while (this.location === 'dungeon') {
       const F = this.F;
@@ -798,24 +797,21 @@ export class Game {
       known[this.y * W + this.x] = 1;
       if (!this.party.some(canAct)) { yield* this.wipe(); return; }
 
-      // 野営で回復
-      sinceCamp++;
+      // 野営で回復：手当てが要るかは、毎回すぐに判断する（手立てがなければ、野営は何も起こさずに終わる）
       const cond = partyCondition(this);
-      // HPバーが赤い（3割未満）仲間がいれば、間隔を空けずにすぐ手当てする
+      // HPバーが赤い（3割未満）仲間がいれば、全体の傷が浅くても手当てする
       const someoneRed = this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp * 0.3);
-      const usualCamp = sinceCamp > 3 && (cond.hp < 0.75 || this.party.some(c => c.poison || c.status === 'paralyzed' || c.status === 'dead') || canCureStone(this));
+      const usualCamp = cond.hp < 0.75 || this.party.some(c => c.poison || c.status === 'paralyzed' || c.status === 'dead') || canCureStone(this);
       // 迷宮の主に挑めるレベルで居場所も分かっているのに、傷だけが足りないとき：挑めるHPになるまで手当てしてから向かう
-      if (sinceCamp > 0 && this.mode !== 'return' && this.bossKnown() && this.bossWorthy() && cond.hp <= BOSS_HP) {
+      if (this.mode !== 'return' && this.bossKnown() && this.bossWorthy() && cond.hp <= BOSS_HP) {
         const did = yield* this.camp(1.0, () => !this.bossWorthy() || partyCondition(this).hp > BOSS_HP);
-        sinceCamp = 0;
         if (did) continue;
       }
-      // 倒れた・動けない仲間を呪文で治せるなら、間隔を空けずに治す（先に帰還を決めると、治ったあとも地上へ帰ってしまう）
-      const cureFirst = sinceCamp > 0 && this.mode !== 'return' && canCureFallen(this);
-      if ((someoneRed && sinceCamp > 0) || usualCamp || cureFirst) {
+      // 倒れた・動けない仲間を呪文で治せるなら、帰還を決める前に治す（先に帰還を決めると、治ったあとも地上へ帰ってしまう）
+      const cureFirst = this.mode !== 'return' && canCureFallen(this);
+      if (someoneRed || usualCamp || cureFirst) {
         // 赤い仲間の応急手当だけなら、呪文を温存するためHP5割までにとどめる
         const did = yield* this.camp(usualCamp || cureFirst ? 0.8 : 0.5);
-        sinceCamp = 0;
         if (did) continue;
       }
 
@@ -960,15 +956,13 @@ export class Game {
           const pc = partyCondition(this), last = this.lairsFled.filter(l => l === nlid).length > LAIR_RETRY;
           const spent = last || pc.bad || pc.able < this.party.length || (pc.hasHealer && pc.healMP < LAIR_RETRY_MP) || pc.mageMP < LAIR_RETRY_MP;
           if (spent && (yield* this.castReturn('帰り道はここしかない。'))) return;
-          if (sinceCamp > 0 && this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp)) {
+          if (this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp)) {
             const did = yield* this.camp(1.0);
-            sinceCamp = 0;
             if (did) continue;
           }
           if (pc.hp < LAIR_RETRY_HP && (yield* this.castReturn('帰り道はここしかない。'))) return;
-        } else if (entering && partyCondition(this).hp < 0.8 && sinceCamp > 0) {
+        } else if (entering && partyCondition(this).hp < 0.8) {
           const did = yield* this.camp();
-          sinceCamp = 0;
           if (did) continue;
         }
       }
@@ -1096,12 +1090,11 @@ export class Game {
           yield* this.wipe(bossG ? bossG.mon.name : null);
           return;
         }
-        // 逃げたら1歩前のマスに戻る（向きはそのまま）。前の野営から間がなくても、すぐに手当てが要るかを判断する
-        if (res.result === 'fled') { this.x = px; this.y = py; sinceCamp = Math.max(sinceCamp, 3); yield 1; }
+        // 逃げたら1歩前のマスに戻る（向きはそのまま）
+        if (res.result === 'fled') { this.x = px; this.y = py; yield 1; }
         // 探索中に玄室から逃げたら、まず手当てをする。態勢が整う限り何度でも再挑戦し、整わなければ町へ帰る
         if (fledExploring) {
           yield* this.camp(1.0);
-          sinceCamp = 0;
           const why = this.lairUnready();
           if (why) {
             this.mode = 'return'; this.returnWhy = why;
