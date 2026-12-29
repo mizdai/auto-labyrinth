@@ -114,9 +114,10 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
   function hit(c, sp, v) {
     const g = v.x.g, F = g.mon.flags;
     if (sp.effect === 'debuff' || !affects(sp, g)) return;
-    if (sp.effect === 'damage') {
+    if (sp.dice) {
       const m = spellMean(c, sp, g), k = m / diceAvg(sp.dice);
-      return hurt(v, 1 - resist(g), m, sp.dice[0] * (sp.dice[1] ** 2 - 1) / 12 * k * k);
+      hurt(v, 1 - resist(g), m, sp.dice[0] * (sp.dice[1] ** 2 - 1) / 12 * k * k);
+      if (sp.effect === 'damage' || F.boss) return;
     }
     if (sp.effect === 'drain') return hurt(v, 1 - resist(g), drainMean(v.h), 0);
     const p = spellHitChance(V, sp, c, g);
@@ -234,7 +235,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       for (const xs of sets) {
         let on = xs.flatMap(live);
         if (sp.target === 'enemy' && sp.effect === 'stone' && on.some(v => !v.u.stoned)) on = on.filter(v => !v.u.stoned);
-        cands.push({ act: { type: 'spell', spell: sp.id, target: sp.target === 'all' ? undefined : xs[0].g }, on, one: sp.target === 'enemy', f, ac: acUp, acOn: acUp ? xs : [], W: sp.effect === 'drain' ? drained(c, xs[0].g, on) : null, cost: cost(c, sp) });
+        cands.push({ act: { type: 'spell', spell: sp.id, target: sp.target === 'all' ? undefined : xs[0].g }, on, one: sp.target === 'enemy', f, ac: acUp, acOn: acUp ? xs : [], W: sp.effect === 'drain' ? drained(c, xs[0].g, on) : sp.blind ? { ...V, blind: new Map([...(V.blind || []), ...xs.map(x => [x.g, sp.blind])]) } : null, cost: cost(c, sp) });
       }
     }
     if (B.surprise !== 'party') for (const sp of spells.get(c)) if (HEALING.includes(sp.effect) ? UTILITY.heal : UTILITY.guard) for (const t of alliesFor(sp, c)) {
