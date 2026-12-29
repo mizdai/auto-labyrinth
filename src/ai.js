@@ -428,6 +428,8 @@ export function partyCondition(game) {
   return { hp, healMP, mageMP, bad, able, hasHealer: healers.length > 0 };
 }
 
+// 野営で唱えられる癒やしの呪文がなく、HPの合計がこの割合を切っていたら、地上へ引き返す
+const HEAL_OUT_HP = 0.65;
 export function shouldReturn(game) {
   const P = policy(game);
   const c = partyCondition(game);
@@ -438,6 +440,8 @@ export function shouldReturn(game) {
   const healAvail = game.party.some(x => canAct(x) && bestHeal(x, 1)) || game.bag.some(e => e.identified && ITEMS[e.id].use === 'heal');
   if (!healAvail && game.party.some(x => isAlive(x) && x.hp < x.maxhp * 0.35)) return '瀕死の仲間がいる';
   if (c.hasHealer && c.healMP < 0.15 && c.hp < 0.8) return '回復の呪文が尽きた';
+  // 残りMPには攻撃の呪文なども混ざるので、癒やしの呪文を実際に唱えられるかも見る
+  if (c.hasHealer && c.hp < HEAL_OUT_HP && !canHealInCamp(game)) return '回復の呪文が尽きた';
   if (c.mageMP < 0.1 && game.floor >= 3 && c.hp < 0.9) return '呪文が尽きた';
   // 回復も攻撃も呪文がほぼ空なら、階やHPに関係なく戻る（呪文は宿屋でしか戻らない）
   if (c.hasHealer && c.healMP < 0.15 && c.mageMP < 0.15) return '呪文が尽きた';
@@ -502,6 +506,11 @@ function campPlanInner(game, hurtBelow, atInn) {
     if (last) return [last, SPELL_BY_ID.kaifuku, poisoned[0]];
   }
   return null;
+}
+// 野営で唱えられる癒やしの呪文が残っているか（帰還の呪文に残す1回分と、毒の仲間を治す〈解毒の祈り〉の分は数えない）
+function canHealInCamp(game) {
+  reserveCtx = { game, emergency: false };
+  try { return !!campHeal(game.party, game.party.filter(t => t.poison && isAlive(t)).length); } finally { reserveCtx = null; }
 }
 // 石化した仲間を、野営で治せるか（〈生命の恩寵〉を唱えられる仲間がいるか）
 export const canCureStone = (game) => game.party.some(t => t.status === 'stoned') && game.party.some(c => canCast(c, SPELL_BY_ID.kaifuku));
