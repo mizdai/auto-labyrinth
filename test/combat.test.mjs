@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
 import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, MON_ACT } from '../src/combat.js';
-import { chooseActions, campPlan, RUN } from '../src/ai.js';
+import { chooseActions, campPlan, RUN, strikeChance } from '../src/ai.js';
 import { SPELLS, SPELL_BY_ID } from '../src/data.js';
 import { MONSTERS } from '../src/monsters.js';
 import { MAX_FLOOR } from '../src/dungeon.js';
@@ -851,4 +851,36 @@ test('自動戦闘は、同じターンに〈魔力の盾〉を同じ仲間へ�
   assert.equal(mixed.robes.length, 1);
   assert.equal(mixed.shields.length, 2);
   assert.ok(!mixed.shields.includes(mixed.robes[0]), '〈魔力の衣〉と重ねている');
+});
+
+test('前列の仲間は、打撃の見込みが高いほど、〈石化の睨み〉より打撃を選びやすい', () => {
+  const g = partyAt(1, 15, 9);
+  const c = g.party[0];
+  const B = { monAC: 0, resistCut: 0 };
+  const p = (hp, half = false) => {
+    const grp = makeGroup(MONSTERS.titan, 1);
+    grp.mon = { ...grp.mon, flags: { ...grp.mon.flags, physHalf: half } };
+    grp.units[0].hp = hp;
+    return strikeChance(B, c, grp, grp.units, SPELL_BY_ID.nirami);
+  };
+  assert.ok(p(10) > p(100) && p(100) > p(400), '残りHPが多いほど、打撃を選びにくい');
+  assert.ok(p(100) > p(100, true), '打撃が半減する相手には、打撃を選びにくい');
+  assert.ok(p(400, true) > 0 && p(10) < 1, 'どちらの行動も残る');
+});
+
+test('〈石化の睨み〉を選ぶ場面で、前列は打撃と睨みの両方を使い、後列は睨みだけを使う', () => {
+  const seen = { front: new Set(), back: new Set() };
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = partyAt(seed, 15, 9);
+    for (const c of g.party) { c.mp.mage = c.mp.mage.map(() => 9); c.hp = c.maxhp; }
+    const at = i => {
+      g.party.forEach((c, j) => { c.spells = j === i ? ['nirami'] : []; });
+      const B = { groups: [makeGroup(MONSTERS.titan, 2)], round: 4, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+      const a = chooseActions(g, B).get(g.party[i]);
+      return a.type === 'spell' ? a.spell : a.type;
+    };
+    seen.front.add(at(0)); seen.back.add(at(5));
+  }
+  assert.deepEqual([...seen.front].sort(), ['fight', 'nirami']);
+  assert.deepEqual([...seen.back], ['nirami']);
 });

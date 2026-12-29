@@ -4,7 +4,7 @@ import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { ITEMS, BAG_MAX } from './items.js';
 import { R, diceAvg } from './rng.js';
 import { isAlive, isHealthy, canAct, canCast, mpRatio, maxSlots } from './character.js';
-import { enemyPressure, WARD_MAX } from './combat.js';
+import { enemyPressure, WARD_MAX, meleeYield, spellHitChance } from './combat.js';
 
 // 方針ごとのパラメータ
 export const POLICIES = {
@@ -98,6 +98,13 @@ export function affects(s, g) {
 }
 function damageSpells(c, kinds) {
   return SPELLS.filter(s => s.effect === 'damage' && !s.only && kinds.includes(s.target) && usable(c, s));
+}
+
+// 1体を石にして止める呪文の代わりに、打撃を選ぶ確率。打撃で削れるHPの割合と、呪文が効く確率（止めても倒したことにはならないので、重みは半分）の比で決める
+const STONE_WORTH = 0.5;
+export function strikeChance(B, c, g, units, sp) {
+  const hit = units.reduce((t, u) => t + meleeYield(B, c, g, u), 0) / units.length;
+  return hit / (hit + spellHitChance(B, sp, c, g) * STONE_WORTH);
 }
 
 // 早期撤退を選ぶ確率。動ける仲間が3分の2以下、または複数グループを相手に高位の範囲攻撃を使い切っているときは、危険度を1.2倍に見る
@@ -234,7 +241,13 @@ function chooseActionsInner(game, B) {
       if (bigOne && !bigOne.mon.flags.noStone && !groupSpellsCast.has(bigOne) && usable(c, SPELL_BY_ID.nirami)) {
         const free = liveUnits(bigOne).filter(u => !u.paralyzed && !u.stoned);
         const hit = Math.max(0, ...damageSpells(c, ['enemy', 'group']).map(s => diceAvg(s.dice)));
-        if (free.length && hit < free.reduce((t, u) => t + u.hp, 0) / free.length * 0.8) { acts.set(c, { type: 'spell', spell: 'nirami', target: bigOne }); groupSpellsCast.add(bigOne); return; }
+        if (free.length && hit < free.reduce((t, u) => t + u.hp, 0) / free.length * 0.8) {
+          // 前列で殴れる仲間は、打撃の見込みが高いほど、石化より打撃を選びやすい
+          const strike = inFront && groups.indexOf(bigOne) < 2 && R.chance(strikeChance(B, c, bigOne, free, SPELL_BY_ID.nirami));
+          acts.set(c, strike ? { type: 'fight', group: bigOne } : { type: 'spell', spell: 'nirami', target: bigOne });
+          if (!strike) groupSpellsCast.add(bigOne);
+          return;
+        }
       }
       // HPの多い強敵からは生命力を吸い取る（自分が傷ついているときや、効きにくい相手に）
       if (bigOne && usable(c, SPELL_BY_ID.suitori)) {
