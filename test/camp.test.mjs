@@ -139,6 +139,48 @@ test('倒れた仲間を治す呪文がなければ、寺院へ運ぶために�
   assert.equal(g.mode, 'return');
 });
 
+test('〈解毒の祈り〉が足りなければ、〈生命の恩寵〉を、傷の深い仲間より毒の仲間へ先に使う', () => {
+  const { g, back, hurt } = campParty();
+  const sick = g.party[1];
+  hurt.hp = 50; sick.hp = 90; sick.poison = true;
+  back.mp.priest = [0, 0, 0, 0, 0, 3, 0];
+  assert.deepEqual(planned(g), [back, 'kaifuku', sick]);
+  back.mp.priest[2] = 1;   // 〈解毒の祈り〉で足りるなら、傷の深い仲間へ
+  assert.deepEqual(planned(g), [back, 'kaifuku', hurt]);
+  back.mp.priest[2] = 0; hurt.hp = 20;   // 瀕死の仲間がいれば、そちらが先
+  assert.deepEqual(planned(g), [back, 'kaifuku', hurt]);
+});
+
+test('傷がなくても、〈解毒の祈り〉が尽きていれば〈生命の恩寵〉で毒を治す。ただし帰還の1回分は残す', () => {
+  const { g, back, hurt } = campParty();
+  hurt.poison = true;
+  back.mp.priest = [0, 0, 0, 0, 0, 2, 0];
+  g.location = 'dungeon';
+  assert.deepEqual(planned(g), [back, 'kaifuku', hurt]);
+  back.mp.priest[5] = 1;
+  assert.equal(planned(g), null);
+});
+
+test('毒を治しに帰るときは名前を出し、宿屋に泊まると治療した仲間をまとめて知らせる', () => {
+  const { g, front, back, hurt } = campParty();
+  for (const c of [front, back]) { c.level = 13; c.mp.priest = [9, 9, 0, 9, 9, 0, 9]; }   // 解毒に使える回数だけがない
+  Object.assign(g, { location: 'dungeon', floor: 1, mode: 'explore', lairsCleared: [], lairsFled: [], lairBreak: null, dir: 0, bag: [] });
+  g.x = g.F.up.x; g.y = g.F.up.y;
+  front.poison = hurt.poison = true;
+  const lines = [];
+  g.onLog = (t) => lines.push(t);
+  const names = g.party.filter(c => c.poison).map(c => c.name).join('、');
+  const it = g.dungeon();
+  for (let i = 0; i < 40 && g.mode !== 'return'; i++) it.next();
+  assert.ok(lines.includes(`${names}の毒を治すため、地上へ引き返す。`), lines.join('\n'));
+  assert.equal(g.goalText(), '毒を治すため帰還する');
+  g.location = 'town';
+  for (const _ of g.town());
+  assert.equal(lines.filter(t => t.endsWith('の毒を治療した。')).length, 1, lines.join('\n'));
+  assert.ok(lines.indexOf('大部屋で1週間休んだ。') < lines.findIndex(t => t.endsWith('の毒を治療した。')));
+  assert.ok(![...g.party, ...g.reserve].some(c => c.poison));
+});
+
 test('続いている〈聖域の加護〉と〈浮遊〉を「保護、浮遊」と表示し、城下町に戻ると消える', () => {
   const { g, front } = campParty();
   const cast = (id) => { for (const _ of g.applyCampSpell(front, SPELL_BY_ID[id], null)); };

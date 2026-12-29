@@ -441,11 +441,17 @@ function campPlanInner(game, hurtBelow, atInn) {
   const hurt = party.filter(t => isAlive(t) && t.status !== 'stoned' && t.hp < t.maxhp * hurtBelow).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
   if (hurt) {
     const heal = atInn ? innHeal(party, hurt.maxhp - hurt.hp) : campHeal(party, poisoned.length);
+    // 〈解毒の祈り〉の回数が毒の仲間の人数に足りなければ、毒も治る〈生命の恩寵〉は毒の仲間へ先に回す（瀕死の仲間がいれば、そちらが先）
+    if (heal && !atInn && heal[1] === SPELL_BY_ID.kaifuku && poisoned.length > cureSlots(party) && hurt.hp >= hurt.maxhp * 0.35)
+      return [...heal, [...poisoned].sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0]];
     if (heal) return [...heal, hurt];
   }
   if (poisoned.length) {
     const caster = mostSlots(party, SPELL_BY_ID.gedoku);
     if (caster) return [caster, SPELL_BY_ID.gedoku, poisoned[0]];
+    // 〈解毒の祈り〉が尽きていれば、〈生命の恩寵〉で治す（帰還の呪文の1回分は残す）
+    const last = atInn ? null : mostSlots(party.filter(c => usable(c, SPELL_BY_ID.kaifuku)), SPELL_BY_ID.kaifuku);
+    if (last) return [last, SPELL_BY_ID.kaifuku, poisoned[0]];
   }
   return null;
 }
@@ -462,11 +468,16 @@ function mostSlots(party, sp) {
   for (const c of party) if (canCast(c, sp) && (!best || c.mp[sp.school][sp.lv - 1] > best.mp[sp.school][sp.lv - 1])) best = c;
   return best;
 }
+// 〈解毒の祈り〉を、パーティ全体であと何回唱えられるか
+function cureSlots(party) {
+  const { gedoku } = SPELL_BY_ID;
+  return party.reduce((n, c) => n + (canCast(c, gedoku) ? c.mp.priest[gedoku.lv - 1] : 0), 0);
+}
 // 野営で唱える回復の呪文：高位の呪文は戦闘用に残し、全員の中でいちばん低いレベルから使う。同じレベルなら、残り回数の多い人が唱える。
 // 〈解毒の祈り〉と回数を共有するレベル3は、いま毒を受けている人数分には手をつけない。毒の仲間がいなくても、最後の1回は後回しにする
 function campHeal(party, poisoned) {
   const { gedoku } = SPELL_BY_ID;
-  const cures = party.reduce((n, c) => n + (canCast(c, gedoku) ? c.mp.priest[gedoku.lv - 1] : 0), 0);
+  const cures = cureSlots(party);
   let spare = null;
   for (const sp of HEALS) {
     const shares = (c) => sp.lv === gedoku.lv && canCast(c, gedoku);
