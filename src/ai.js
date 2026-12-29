@@ -63,7 +63,7 @@ function reserveOK(c, sp) {
   if (total === 0) return true;                  // そもそも唱えられる人がいない
   return total - 1 >= 1;                         // 唱えたあとも1回分残るなら使ってよい
 }
-// 〈守りの結界〉を重ねるのに必要な、軽減の増え方。上限までの残りがこれより少なければ唱えない
+// 〈守りの結界〉〈守りの霧〉を重ねるのに必要な、軽減の増え方。上限までの残りがこれより少なければ唱えない
 const WARD_MIN_GAIN = 0.05;
 const usable = (c, sp) => canCast(c, sp) && reserveOK(c, sp);
 
@@ -176,11 +176,11 @@ function chooseActionsInner(game, B) {
 
     // 2. 攻撃呪文
     if (sdg >= spellBar || B.boss || groups.reduce((s, g) => s + liveUnits(g).length, 0) >= 5 && sdg >= spellBar * 0.5) {
-      // 障壁：ブレスや全体呪文を使う魔物がいれば、序盤に張る（重ねるのは、軽減がまだ WARD_MIN_GAIN 以上増えるときだけ）
-      const harsh = groups.some(g => g.mon.flags.breath || (g.mon.flags.mage || 0) >= 3 || (g.mon.flags.priest || 0) >= 4);
-      if ((harsh || B.boss) && B.round <= 3 && WARD_MAX - (B.ward || 0) >= WARD_MIN_GAIN - 1e-9 && !groupSpellsCast.has('ward') && usable(c, SPELL_BY_ID.kekkai)) {
-        acts.set(c, { type: 'spell', spell: 'kekkai' }); groupSpellsCast.add('ward'); return;
-      }
+      // 障壁：呪文を使う魔物には〈守りの結界〉、息を吐く魔物には〈守りの霧〉を、序盤に張る（重ねるのは、軽減がまだ WARD_MIN_GAIN 以上増えるときだけ）
+      const casts = groups.some(g => (g.mon.flags.mage || 0) >= 3 || (g.mon.flags.priest || 0) >= 4), breathes = groups.some(g => g.mon.flags.breath);
+      const wall = B.round <= 3 && [[breathes, 'mist', 'kiri'], [casts, 'ward', 'kekkai']]
+        .find(([on, k, id]) => on && WARD_MAX - (B[k] || 0) >= WARD_MIN_GAIN - 1e-9 && !groupSpellsCast.has(k) && usable(c, SPELL_BY_ID[id]));
+      if (wall) { acts.set(c, { type: 'spell', spell: wall[2] }); groupSpellsCast.add(wall[1]); return; }
       // 抵抗を下げる：いまの無効率が50%以上の敵がいて、その敵に効く呪文を唱えられる仲間がほかにいるとき（3回まで）
       const resistant = (B.resistCut || 0) < RESIST_CUT_MAX && groups.some(g => resistRate(g.mon, B.resistCut) >= 0.5 - 1e-9
         && party.some(t => t !== c && canAct(t) && !t._silenced && SPELLS.some(s => affects(s, g) && usable(t, s))));
@@ -267,9 +267,9 @@ function chooseActionsInner(game, B) {
         const deb = usable(c, SPELL_BY_ID.hirumi) ? 'hirumi' : usable(c, SPELL_BY_ID.yamikumo) ? 'yamikumo' : null;
         if (tgt && deb) { acts.set(c, { type: 'spell', spell: deb, target: tgt }); groupSpellsCast.add(tgt); return; }
       }
-      // 眠りが効く強敵1体には、深い眠り
+      // 眠りが効く強敵1体には、眠り
       const sleeper = groups.find(g => liveUnits(g).length === 1 && !g.mon.flags.noSleep && !g.mon.flags.boss && !liveUnits(g)[0].asleep && g.mon.lv >= c.level * 0.8 && !groupSpellsCast.has(g));
-      if (sleeper && usable(c, SPELL_BY_ID.utatane)) { acts.set(c, { type: 'spell', spell: 'utatane', target: sleeper }); groupSpellsCast.add(sleeper); return; }
+      if (sleeper && usable(c, SPELL_BY_ID.nemuri)) { acts.set(c, { type: 'spell', spell: 'nemuri', target: sleeper }); groupSpellsCast.add(sleeper); return; }
       // 前列に出た呪文使いは、序盤に自分の守りを固める
       if (inFront && B.round <= 2 && !(c._acBuff > 0) && usable(c, SPELL_BY_ID.kagemi)) { acts.set(c, { type: 'spell', spell: 'kagemi' }); return; }
       // 単体攻撃（強敵に）

@@ -705,3 +705,41 @@ test('魔物の呪文は、使えるいちばん上のレベルから50・30・2
   const g = share('gorgon', { weakened: true });
   assert.deepEqual(g, { mage1: 20, mage2: 30, mage3: 25, miasma: 25 });
 });
+
+test('〈守りの結界〉は呪文、〈守りの霧〉は息のダメージだけを減らし、どちらも状態異常は防がない', () => {
+  // 1体の敵と戦い、最初の1ターンに受けるダメージの合計と、麻痺・石化・封じの人数
+  const run = (id, walls) => {
+    let dmg = 0, ail = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      const g = partyAt(seed, 8, 9);
+      for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
+      const grp = makeGroup(MONSTERS[id], 1);
+      grp.units[0].hp = grp.units[0].max = 5000;
+      const it = battle(g, [grp], { noRun: true });
+      it.next(); Object.assign(g.battle, walls);
+      while (!it.next().done && g.battle && g.battle.round <= 1);
+      dmg += g.party.reduce((s, c) => s + c.maxhp - c.hp, 0);
+      ail += g.party.filter(c => c._silenced || c.status !== 'ok').length;
+    }
+    return { dmg, ail };
+  };
+  const ratio = (id, walls) => run(id, walls).dmg / run(id, {}).dmg;
+  assert.ok(ratio('elderdragon', { mist: 0.9 }) < 0.5, '霧が息を減らしていない');
+  assert.equal(ratio('elderdragon', { ward: 0.9 }), 1, '結界が息を減らしている');
+  assert.ok(ratio('archmage', { ward: 0.9 }) < 0.5, '結界が呪文を減らしていない');
+  assert.equal(ratio('archmage', { mist: 0.9 }), 1, '霧が呪文を減らしている');
+  const ail = run('archmage', {}).ail;
+  assert.ok(ail > 0);
+  assert.equal(run('archmage', { ward: 0.9, mist: 0.9 }).ail, ail, '障壁が状態異常を防いでいる');
+});
+
+test('自動戦闘は、息を吐く魔物に〈守りの霧〉、呪文を使う魔物に〈守りの結界〉を張る', () => {
+  const walls = (id) => {
+    const g = partyAt(1, 25, 9);
+    const B = { groups: [makeGroup(MONSTERS[id], 3)], round: 1, partyAC: 0, baseAC: 0, ward: 0, mist: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    return [...chooseActions(g, B).values()].map(a => a.spell).filter(s => s === 'kiri' || s === 'kekkai').sort();
+  };
+  assert.deepEqual(walls('poisondragon'), ['kiri']);
+  assert.deepEqual(walls('greaterdemon'), ['kekkai']);
+  assert.deepEqual(walls('nightmare'), ['kekkai', 'kiri']);
+});
