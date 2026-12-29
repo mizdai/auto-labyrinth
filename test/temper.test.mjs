@@ -93,3 +93,24 @@ test('傷ついたとき、臆病は自分を、献身は仲間を先に癒や�
   const t = self('timid'), d = self('devoted');
   assert.ok(t > 75 && d < 30, `臆病${t} 献身${d}`);
 });
+
+test('見立てのずれは、戦闘のあいだ仲間と魔物の種類ごとに変わらず、別の仲間とは違う', () => {
+  R.s = 3;
+  const g = Game.newGame({}, 5);
+  g.location = 'dungeon'; g.floor = 8;
+  for (const c of g.party) { c.level = 15; c.hp = c.maxhp = 100; }
+  const B = { groups: [makeGroup(MONSTERS.troll, 3)], round: 1, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+  const hp = B.groups[0].units.map(u => u.hp);
+  chooseActions(g, B);
+  const first = JSON.stringify([...B.sight]);
+  chooseActions(g, B);
+  assert.equal(JSON.stringify([...B.sight]), first);
+  assert.equal(new Set([...B.sight.values()].map(z => z.hp)).size, 6);
+  assert.deepEqual(B.groups[0].units.map(u => u.hp), hp, '実際のHPは変わらない');
+});
+
+test('見立てがずれても、まったく効かない相手に、その呪文は使わない', () => {
+  const keep = UTILITY.misread; UTILITY.misread = 1;
+  try { assert.equal(count(picks('wild', ['ishikure'], Object.keys(MONSTERS).find(k => MONSTERS[k].flags.noStone && !MONSTERS[k].flags.boss)), 'stone'), 0); }
+  finally { UTILITY.misread = keep; }
+});

@@ -23,6 +23,7 @@ export const UTILITY = {
   spellShare: 0.5,    // これからのターンに、呪文を使える仲間が攻撃呪文を唱える割合の見積もり
   bindWorth: 0.15,    // 止めることの値打ち（倒せばずっと動けないが、止めるだけでは戦いが長引く）
   sleepKeep: 0.25,    // 眠りはその中でもさらに割り引く（仲間が殴ると覚める）
+  misread: 0.3,       // 見立てのずれの大きさ：仲間は、敵のHPと効きにくさを、ずれた数字で見て選ぶ（0：正確。0.3なら、HPはおよそ0.74〜1.35倍、抵抗70%は56〜81%に見えるのがふつう）
   temper: 1,          // 気質の効きの強さ（0：気質なし、1：temper.js の表のとおり）
   temperAll: null,    // 測定用：全員をこの気質とみなす（temper.js の id）
   horizon: 8,         // 見通す長さの上限（ターン）
@@ -38,6 +39,17 @@ const KIND = {
 };
 const ATTACK = { attack: 1 };
 const temperOf = (c) => UTILITY.temperAll || c.temper;
+// 見立て：仲間が、その種類の魔物を実際よりどれだけタフに（hp：倍率）、どれだけ呪文の効きにくい相手に（tough：ロジットのずれ）見ているか。
+// 戦闘のあいだは変わらず、レベルや気質にもよらない。残りHPの割合（無傷か瀕死か）や、まったく効かない・抵抗のない相手は見誤らない
+const clip = (z) => Math.max(-2, Math.min(2, z));
+const gauss = () => clip(Math.sqrt(-2 * Math.log(1 - R.next())) * Math.cos(2 * Math.PI * R.next()));
+function sightOf(B, c, mon) {
+  const k = `${c.id}:${mon.id}`, all = B.sight ||= new Map();
+  if (!all.has(k)) all.set(k, { hp: gauss(), tough: gauss() });
+  const z = all.get(k);
+  return { hp: Math.exp(z.hp * UTILITY.misread), tough: z.tough * UTILITY.misread * 2 };
+}
+const blur = (p, d) => (d && p > 0 && p < 1 ? 1 / (1 + (1 - p) / p * Math.exp(-d)) : p);   // 確率 p を、ロジットで d だけずらす
 const HEALING = ['heal', 'fullheal', 'cure', 'revive'];
 
 // 標準正規分布の上側確率（ダメージの合計が残りHP以上になる確率に使う）
@@ -59,7 +71,16 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     }));
     U.push(...x.units);
   }
-  const resist = (g) => resistRate(g.mon, V.resistCut);
+  // いま選んでいる仲間の見立て（群れごと）。null なら実際のとおり
+  let sight = null;
+  const resist = (g) => blur(resistRate(g.mon, V.resistCut), sight ? sight.get(g).tough : 0);
+  const chance = (c, sp, g) => blur(spellHitChance(V, sp, c, g), sight ? -sight.get(g).tough : 0);
+  function seeAs(c) {
+    if (sight) for (const v of U) v.h /= sight.get(v.x.g).hp;
+    sight = c && UTILITY.misread ? new Map(G.map(x => [x.g, sightOf(B, c, x.g.mon)])) : null;
+    if (sight) for (const v of U) v.h *= sight.get(v.x.g).hp;
+    for (const x of G) x.rate = new Map();
+  }
   const spellMean = (c, sp, g) => diceAvg(sp.dice) * (1 + statPct(c.stats.iq)) * (g.mon.flags.spellHalf ? 0.5 : 1);
   const spells = new Map(party.map(c => [c, canAct(c) && !c._silenced ? SPELLS.filter(sp => sp.combat && usable(c, sp)) : []]));
 
@@ -130,7 +151,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     };
     if (sp.effect === 'damage') return burn(1 - resist(g));
     if (sp.effect === 'drain') return hurt(v, 1 - resist(g), drainMean(v.h), 0);
-    const p = spellHitChance(V, sp, c, g);
+    const p = chance(c, sp, g);
     switch (sp.effect) {
       case 'sleep': return bind(v, 'asleep', p);
       case 'paralyze': return bind(v, 'paralyzed', p);
@@ -245,7 +266,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
   function sureness(c, sp, g) {
     if (!affects(sp, g)) return 1;   // AC を上げるだけの相手
     if (sp.effect === 'damage' || sp.effect === 'drain') return 1 - resist(g);
-    return spellHitChance(V, sp, c, g) * (sp.effect === 'chaos' ? CHAOS_ODDS.damage : 1);
+    return chance(c, sp, g) * (sp.effect === 'chaos' ? CHAOS_ODDS.damage : 1);
   }
   // 気質の好みを、得（gain）に掛ける。損になる行動は、好みでも得にはならない
   function flavor(c, cands) {
@@ -273,6 +294,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
   }
 
   return function choose(c, inFront) {
+    seeAs(c);
     const cands = [];
     const live = (x) => x.units.filter(v => v.s > 0.02);
     if (inFront) for (const x of G.slice(0, 2)) if (live(x).length) cands.push({ act: { type: 'fight', group: x.g }, on: live(x), one: true, f: strike(meleeOdds(B, c, x.g, x.ac)), cost: 0 });
@@ -293,7 +315,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       if (W) cands.push({ sp, act: { type: 'spell', spell: sp.id, target: t || undefined }, on: [], f: () => {}, W, cost: cost(c, sp) });
     }
     if (!inFront) cands.push({ act: { type: 'parry' }, on: [], f: () => {}, v: 0 });
-    if (!cands.length) return { type: 'parry' };
+    if (!cands.length) { seeAs(null); return { type: 'parry' }; }
     const J0 = loss();
     U.forEach((v, i) => { v.t = T[i]; });
     const V0 = V;
@@ -310,6 +332,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     const best = Math.max(...cands.map(a => a.v)), scale = Math.max(1e-6, Math.abs(best)) * Math.max(1e-6, UTILITY.swing);
     let pick = R.weighted(cands.filter(a => !a.out), a => Math.exp((a.v - best) / scale));
     if (UTILITY.probe) pick = UTILITY.probe(c, cands, pick, B) || pick;   // 測定用：選んだ行動を差し替える
+    seeAs(null);   // 行動の結果は、実際のとおりに見込む
     if (pick.W) lookAs(pick.W);
     commit(pick);
     return pick.act;
