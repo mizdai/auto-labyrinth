@@ -54,6 +54,7 @@ export function autoFormation(seed) {
 // 目標編成の表示（略号は系統。実際の仲間の職業とは別）
 const KIND_ABBR = { W: '戦', P: '僧', T: '盗', M: '魔', B: '司' };
 export const formationText = (settings, seed) => formationOf(settings, seed).slots.map(k => KIND_ABBR[k]).join('・');
+const namesOf = (cs) => cs.map(c => c.name).join('、');
 
 // 設定の項目がない古いセーブは、これまでの初期値のまま続ける
 const OLD_DEFAULTS = { composition: 'standard', alignPolicy: 'auto' };
@@ -283,7 +284,6 @@ export class Game {
     }
     if (this.victoryPending && !this.cleared) yield* this.arriveVictorious();
     else if (this.markPending) yield* this.arriveWithHead();
-    for (const c of this.party) c.poison = false;
     yield 2;
     yield* this.temple();
     yield* this.fillParty();
@@ -474,6 +474,13 @@ export class Game {
     for (let cycle = 0; cycle < 12; cycle++) {
       this.restWeek(INN_ROOMS[0]);
       if (cycle === 0) { this.log(`${INN_ROOMS[0].name}で1週間休んだ。`, '', FXP(this.party.filter(isAlive), 'heal')); yield 1; } else more++;
+      // 毒は、宿屋に泊まれば治る（宿屋には必ず泊まる）。控えに回った仲間の毒も治す
+      const poisoned = [...this.party, ...this.reserve].filter(c => c.poison);
+      if (poisoned.length) {
+        for (const c of poisoned) c.poison = false;
+        this.log(`${namesOf(poisoned)}の毒を治療した。`, 'good', FXP(poisoned.filter(c => this.party.includes(c)), 'heal'));
+        yield 1;
+      }
       yield* this.levelUps();
       let casts = 0;
       const hpBefore = new Map(this.party.map(c => [c, c.hp]));
@@ -819,7 +826,8 @@ export class Game {
         const why = shouldReturn(this);
         if (why) {
           this.mode = 'return'; this.returnWhy = why;
-          this.log(`${why}、地上へ引き返す。`, 'sys');
+          // 毒で帰るときは、だれの毒が残っているのかも伝える
+          this.log(`${why === '毒を治すため' ? `${namesOf(this.party.filter(c => c.poison))}の` : ''}${why}、地上へ引き返す。`, 'sys');
           yield 1;
           if (this.floor >= 3 && (yield* this.castReturn())) return;
         }
