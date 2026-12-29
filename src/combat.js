@@ -248,10 +248,10 @@ function* partyAction(game, B, c, act) {
       const n = numAttacks(c);
       let hits = 0, dmg = 0, hp = tgt.hp, killed = false;   // hp：攻撃のあとの残り。結果の行を出すときに相手に反映する
       const w = c.equip.weapon ? ITEMS[c.equip.weapon.id] : null;
-      const slay = !!(w && w.slay && (w.slay === g.mon.type || (w.slay === 'undead' && g.mon.flags.undead) || (w.slay === 'caster' && (g.mon.flags.mage || g.mon.flags.priest))));
+      const slay = slays(w, g.mon);
       for (let i = 0; i < n && hp > 0; i++) {
         const roll = R.d(20);
-        const need = 15 - hitBonus(c) - g.mon.ac - (g.acMod || 0) + (B.monAC || 0) + (tgt.acBuff || 0) - (isBound(tgt) ? 5 : 0);
+        const need = meleeNeed(B, c, g, tgt);
         if (roll === 20 || (roll !== 1 && roll >= need)) {
           hits++;
           let d = Math.max(1, R.roll(weaponDice(c)) + strBonus(c));
@@ -293,6 +293,22 @@ function* partyAction(game, B, c, act) {
     }
   }
 }
+
+// 冒険者の打撃：1打が当たるのに必要な出目（20面ダイス。20は必ず当たり、1は必ず外れる）
+const meleeNeed = (B, c, g, u) => 15 - hitBonus(c) - g.mon.ac - (g.acMod || 0) + (B.monAC || 0) + (u.acBuff || 0) - (isBound(u) ? 5 : 0);
+// 特攻の武器が、その魔物に効くか
+const slays = (w, m) => !!(w && w.slay && (w.slay === m.type || (w.slay === 'undead' && m.flags.undead) || (w.slay === 'caster' && (m.flags.mage || m.flags.priest))));
+
+// 打撃1回（全部の打数）の成果の見込み：動ける相手1体の残りHPを、平均で何割削れるか（0〜1。急所で倒す見込みも含む）
+export function meleeYield(B, c, g, u) {
+  const w = c.equip.weapon ? ITEMS[c.equip.weapon.id] : null;
+  const n = numAttacks(c), hit = Math.max(1, Math.min(19, 21 - meleeNeed(B, c, g, u))) / 20;
+  const dmg = Math.max(1, diceAvg(weaponDice(c)) + strBonus(c)) * (slays(w, g.mon) ? 2 : 1) * (g.mon.flags.physHalf ? 0.5 : 1);
+  const crit = g.mon.flags.boss ? 0 : 1 - (1 - hit * critChance(c, w)) ** n;
+  return 1 - (1 - Math.min(1, n * hit * dmg / u.hp)) * (1 - crit);
+}
+// 状態異常・即死の呪文が、その魔物1体に効く確率（呪文無効を含む）
+export const spellHitChance = (B, sp, c, g) => (1 - resistRate(g.mon, B.resistCut)) * vsMon(sp, c, g.mon);
 
 // 1打あたりの急所率。忍者は素手なら Lv×2%（上限40%）、武器を持っていても Lv×0.5%（上限10%）。
 // 急所の付いた武器の値とは足さず、高いほうを使う
