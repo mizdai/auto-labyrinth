@@ -741,5 +741,5 @@ test('自動戦闘は、息を吐く魔物に〈息吹の結界〉、呪文を�
   };
   assert.deepEqual(walls('poisondragon'), ['ibuki']);
   assert.deepEqual(walls('greaterdemon'), ['kekkai']);
-  assert.deepEqual(walls('nightmare'), ['kekkai', 'ibuki']);
+  assert.deepEqual(walls('nightmare'), ['ibuki', 'kekkai']);
 });
