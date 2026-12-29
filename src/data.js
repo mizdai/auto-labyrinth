@@ -33,7 +33,7 @@ export const CLASSES = {
 export const SPELLS = [
   // 魔術師系
   { id: 'hibana',   name: '火の矢',   school: 'mage', lv: 1, target: 'enemy', effect: 'damage', dice: [1, 8, 0], combat: true, foe: 'common', desc: '敵1体に火の粉を浴びせる' },
-  { id: 'kagemi',   name: '魔力の衣',   school: 'mage', lv: 1, target: 'self', effect: 'ac', amount: 6, combat: true, foe: 'common', desc: '唱えた人のACを6下げる' },
+  { id: 'kagemi',   name: '魔力の衣',   school: 'mage', lv: 1, target: 'self', effect: 'ac', amount: 3, combat: true, foe: 'common', desc: '唱えた人のACを3下げる' },
   { id: 'nemuri',   name: '眠りの調べ',   school: 'mage', lv: 1, target: 'group', effect: 'sleep', combat: true, foe: 'common', desc: '敵1グループを眠らせる' },
   { id: 'yamikumo', name: '惑わしの闇', school: 'mage', lv: 2, target: 'group', effect: 'debuff', amount: 3, combat: true, foe: 'common', desc: '敵1グループを闇で包み、ACを3上げる' },
   { id: 'tsurara',  name: '氷の刃',   school: 'mage', lv: 2, target: 'enemy', effect: 'damage', dice: [3, 6, 0], combat: true, foe: 'common', desc: '敵1体に氷の刃' },
@@ -50,12 +50,12 @@ export const SPELLS = [
   { id: 'ugachi',   name: '魔力の奔流',   school: 'mage', lv: 5, target: 'enemy', effect: 'damage', dice: [10, 10, 0], combat: true, foe: 'common', desc: '敵1体を魔力の奔流で穿つ' },
   { id: 'shizumari', name: '静寂の帳', school: 'mage', lv: 5, target: 'all', effect: 'silence', combat: true, foe: 'common', desc: '敵全体の呪文を封じる' },
   { id: 'shinigami',name: '死の囁き', school: 'mage', lv: 5, target: 'group', effect: 'death', maxLv: 8, combat: true, foe: 'common', desc: 'Lv8以下の敵1グループを即死させる' },
+  { id: 'midare',   name: '災厄の嵐',   school: 'mage', lv: 5, target: 'group', effect: 'chaos', dice: [10, 15, 0], combat: true, foe: 'common', desc: '敵1グループに、大ダメージ・眠り・麻痺・呪文封じ・恐怖・石化のどれかをランダムに起こす' },
   { id: 'gouka',    name: '業火',   school: 'mage', lv: 6, target: 'all', effect: 'damage', dice: [6, 6, 0], combat: true, foe: 'common', desc: '敵全体を劫火で焼く' },
   { id: 'osore',    name: '恐怖の帳',   school: 'mage', lv: 6, target: 'all', effect: 'fear', amount: 3, combat: true, foe: 'common', desc: '敵全体を怯えさせて動きとダメージを鈍らせ、ACを3上げる' },
   { id: 'joubutsu', name: '鎮魂', school: 'mage', lv: 6, target: 'enemy', effect: 'damage', dice: [10, 100, 0], only: 'undead', combat: true, foe: 'none', desc: '不死の敵1体を消し去る' },
   { id: 'teni',     name: '転移の門',   school: 'mage', lv: 6, target: 'none', effect: 'return', camp: true, foe: 'none', desc: '城下町へ転移する' },
   { id: 'shinokaze', name: '死の風', school: 'mage', lv: 7, target: 'all', effect: 'deathAll', combat: true, foe: 'common', desc: '敵全体を即死させる（成功率30%、効かなかった敵は無傷）' },
-  { id: 'midare',   name: '災厄の嵐',   school: 'mage', lv: 7, target: 'all', effect: 'chaos', dice: [10, 15, 0], combat: true, foe: 'common', desc: '敵全体に、大ダメージ・眠り・麻痺・呪文封じ・恐怖・石化のどれかをランダムに起こす' },
   { id: 'metsubou', name: '滅びの光', school: 'mage', lv: 7, target: 'all', effect: 'damage', dice: [10, 15, 0], combat: true, foe: 'common', desc: '敵全体を滅ぼす光' },
   // 僧侶系
   { id: 'iyashi',   name: '癒しの手',   school: 'priest', lv: 1, target: 'ally', effect: 'heal', dice: [1, 8, 0], combat: true, camp: true, foe: 'common', desc: '味方1人のHPを回復' },

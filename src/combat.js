@@ -505,12 +505,14 @@ function* castSpell(game, B, c, sp, target) {
       yield 1; return;
     }
     case 'chaos': {
-      // 敵1体ごとに、大きなダメージ・眠り・麻痺・呪文封じ・恐怖・石化のどれかをランダムに起こす（ボスには効かない）
+      // 敵1グループの1体ごとに、大きなダメージ・眠り・麻痺・呪文封じ・恐怖・石化のどれかをランダムに起こす（ボスには効かない）
       const burnt = [];
-      const byGroup = new Map();   // グループ → { 結果: 数 }
-      for (const g of liveGroups(B)) for (const u of liveUnits(g)) {
+      const did = {};   // 結果 → 数
+      const g = B.groups.includes(target) && liveUnits(target).length ? target : liveGroups(B)[0];
+      if (!g) return;
+      for (const u of liveUnits(g)) {
         if (g.mon.flags.boss || isResisted(B, g) || !R.chance(vsMon(sp, c, g.mon))) continue;
-        const hit = (k) => { const m = byGroup.get(g) || {}; m[k] = (m[k] || 0) + 1; byGroup.set(g, m); };
+        const hit = (k) => { did[k] = (did[k] || 0) + 1; };
         const kind = chaosKind(R.next());
         if (kind === 'damage') burnt.push([g, u]);
         else if (kind === 'asleep') { if (g.mon.flags.noSleep) continue; bind(u, 'asleep'); hit('を眠らせた'); }
@@ -519,9 +521,9 @@ function* castSpell(game, B, c, sp, target) {
         else if (kind === 'afraid') { u.afraid = R.range(2, 3); hit('を怯えさせた'); }
         else { if (g.mon.flags.noStone) continue; bind(u, 'stoned'); hit('を石にした'); }
       }
-      if (!byGroup.size && !burnt.length) game.log('魔物たちには効かなかった。');
+      if (!Object.keys(did).length && !burnt.length) game.log(`${g.mon.name}には効かなかった。`);
       spellDamage(game, B, c, sp, burnt, true);
-      for (const [g, m] of byGroup) for (const [did, n] of Object.entries(m)) logHits(game, [[g, n]], did, 'st');
+      for (const [k, n] of Object.entries(did)) logHits(game, [[g, n]], k, 'st');
       yield 1; return;
     }
     case 'deathAll': {

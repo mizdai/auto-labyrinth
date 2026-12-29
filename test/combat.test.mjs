@@ -789,7 +789,7 @@ test('〈魔力の衣〉は自分、〈魔力の盾〉は仲間1体の守りを�
   assert.ok(!ids('sorcerer', B, mid).includes('kagemi') && ids('sorcerer', B, mid).includes('katame'));
   front.acBuff = 3;
   assert.ok(!ids('sorcerer', B, back).includes('katame'));
-  // 実際の戦闘でも、1体への守りは1回分だけ（衣6、盾3）
+  // 実際の戦闘でも、1体のACは3までしか下がらない
   let cast = 0;
   for (let seed = 1; seed <= 20; seed++) {
     const g = partyAt(seed, 5, 3);
@@ -798,7 +798,7 @@ test('〈魔力の衣〉は自分、〈魔力の盾〉は仲間1体の守りを�
     for (const u of grp.units) u.hp = u.max = 300;
     const it = battle(g, [grp], { noRun: true });
     for (let i = 0; i < 200 && !it.next().done; i++);
-    for (const u of grp.units) { assert.ok([undefined, 3, 6].includes(u.acBuff)); if (u.acBuff) cast++; }
+    for (const u of grp.units) { assert.ok([undefined, 3].includes(u.acBuff)); if (u.acBuff) cast++; }
   }
   assert.ok(cast > 0);
 });
