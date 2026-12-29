@@ -63,7 +63,7 @@ function reserveOK(c, sp) {
   if (total === 0) return true;                  // そもそも唱えられる人がいない
   return total - 1 >= 1;                         // 唱えたあとも1回分残るなら使ってよい
 }
-// 〈守りの結界〉〈守りの霧〉を重ねるのに必要な、軽減の増え方。上限までの残りがこれより少なければ唱えない
+// 〈魔導の結界〉〈息吹の結界〉を重ねるのに必要な、軽減の増え方。上限までの残りがこれより少なければ唱えない
 const WARD_MIN_GAIN = 0.05;
 const usable = (c, sp) => canCast(c, sp) && reserveOK(c, sp);
 
@@ -176,9 +176,9 @@ function chooseActionsInner(game, B) {
 
     // 2. 攻撃呪文
     if (sdg >= spellBar || B.boss || groups.reduce((s, g) => s + liveUnits(g).length, 0) >= 5 && sdg >= spellBar * 0.5) {
-      // 障壁：呪文を使う魔物には〈守りの結界〉、息を吐く魔物には〈守りの霧〉を、序盤に張る（重ねるのは、軽減がまだ WARD_MIN_GAIN 以上増えるときだけ）
+      // 障壁：呪文を使う魔物には〈魔導の結界〉、息を吐く魔物には〈息吹の結界〉を、序盤に張る（重ねるのは、軽減がまだ WARD_MIN_GAIN 以上増えるときだけ）
       const casts = groups.some(g => (g.mon.flags.mage || 0) >= 3 || (g.mon.flags.priest || 0) >= 4), breathes = groups.some(g => g.mon.flags.breath);
-      const wall = B.round <= 3 && [[breathes, 'mist', 'kiri'], [casts, 'ward', 'kekkai']]
+      const wall = B.round <= 3 && [[breathes, 'breathWard', 'ibuki'], [casts, 'ward', 'kekkai']]
         .find(([on, k, id]) => on && WARD_MAX - (B[k] || 0) >= WARD_MIN_GAIN - 1e-9 && !groupSpellsCast.has(k) && usable(c, SPELL_BY_ID[id]));
       if (wall) { acts.set(c, { type: 'spell', spell: wall[2] }); groupSpellsCast.add(wall[1]); return; }
       // 抵抗を下げる：いまの無効率が50%以上の敵がいて、その敵に効く呪文を唱えられる仲間がほかにいるとき（3回まで）

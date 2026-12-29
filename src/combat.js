@@ -97,7 +97,7 @@ const SLOW_INIT = 3;
 // 戦闘本体。result: 'win' | 'fled' | 'wipe' を B.result に入れる
 export function* battle(game, groups, opts = {}) {
   const party = game.party;
-  const B = { groups, round: 0, monAC: 0, partyAC: game.dungeonAC || 0, baseAC: game.dungeonAC || 0, result: null, exp: 0, gold: 0, boss: !!opts.boss, lair: !!opts.lair, noRun: !!opts.noRun || !!opts.boss, ward: game.dungeonWard || 0, mist: 0 };
+  const B = { groups, round: 0, monAC: 0, partyAC: game.dungeonAC || 0, baseAC: game.dungeonAC || 0, result: null, exp: 0, gold: 0, boss: !!opts.boss, lair: !!opts.lair, noRun: !!opts.noRun || !!opts.boss, ward: game.dungeonWard || 0, breathWard: 0 };
   game.battle = B;
   B.aliveAtStart = party.filter(isAlive).map(c => c.id);   // 戦闘が始まったときに生きていた仲間（この戦闘で倒れたかを見分ける）
   B.order = game.party.map(c => c.id);   // 戦闘開始時の隊列（倒れた仲間が回復したら、この位置に戻す）
@@ -413,12 +413,12 @@ function* castSpell(game, B, c, sp, target) {
       }
       yield 1; return;
     }
-    case 'ward': case 'mist': {   // ward は呪文、mist は息のダメージだけを減らす
+    case 'ward': case 'breathWard': {   // ward は呪文、breathWard は息のダメージだけを減らす
       // 1回で8%＋術者のレベル×0.3%（最大14%）。重ねがけしても WARD_MAX まで
       const add = Math.min(0.14, 0.08 + c.level * 0.003);
       const k = sp.effect;
       B[k] = Math.min(WARD_MAX, (B[k] || 0) + add);
-      game.log(`パーティは${k === 'ward' ? '障壁' : '霧'}に包まれた（${k === 'ward' ? '呪文' : '息'}を${Math.round(B[k] * 100)}%軽減）。`, '', FX(null, party.filter(isAlive).map(x => [P(x), 'buff'])));
+      game.log(`パーティは障壁に包まれた（${k === 'ward' ? '呪文' : '息'}を${Math.round(B[k] * 100)}%軽減）。`, '', FX(null, party.filter(isAlive).map(x => [P(x), 'buff'])));
       yield 1; return;
     }
     case 'unresist': {
@@ -601,7 +601,7 @@ export function enemyPressure(game, B) {
   const alive = game.party.filter(isAlive);
   if (!alive.length) return 0;
   const targets = front(game.party).filter(isAlive);
-  const cut = 1 - (B.ward || 0), breathCut = 1 - (B.mist || 0);
+  const cut = 1 - (B.ward || 0), breathCut = 1 - (B.breathWard || 0);
   let wide = 0, melee = 0;
   B.groups.forEach((g, idx) => {
     const m = g.mon, pb = breathRate(m), ps = castRate(m);
@@ -683,7 +683,7 @@ function* monsterAction(game, B, g, u) {
     const hits = [], poisoned = [], stoned = [];
     for (const c of party) {
       if (!isAlive(c)) continue;
-      hits.push([c, mistCut(B, R.chance(statusResist(c, m.lv)) ? Math.floor(base / 2) : base)]);
+      hits.push([c, breathWardCut(B, R.chance(statusResist(c, m.lv)) ? Math.floor(base / 2) : base)]);
       if (m.flags.poison && R.chance(0.5) && !R.chance(statusResist(c, m.lv)) && !c.poison) { c.poison = true; poisoned.push(c); }
     }
     damageParty(game, hits);
@@ -781,10 +781,10 @@ function isResisted(B, g) {
   const r = resistRate(g.mon, B.resistCut);
   return r > 0 && R.chance(r);
 }
-// 味方の障壁：〈守りの結界〉は魔物の呪文の、〈守りの霧〉は息のダメージを減らす。状態異常や即死は防がない
+// 味方の障壁：〈魔導の結界〉は魔物の呪文の、〈息吹の結界〉は息のダメージを減らす。状態異常や即死は防がない
 export const WARD_MAX = 0.3;   // 重ねがけの上限
 const wardCut = (B, d) => Math.max(0, Math.round(d * (1 - (B.ward || 0))));
-const mistCut = (B, d) => Math.max(0, Math.round(d * (1 - (B.mist || 0))));
+const breathWardCut = (B, d) => Math.max(0, Math.round(d * (1 - (B.breathWard || 0))));
 
 const rangeStr = (ds) => { const lo = Math.min(...ds), hi = Math.max(...ds); return lo === hi ? `${lo}` : `${lo}〜${hi}`; };
 
