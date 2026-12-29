@@ -83,7 +83,7 @@ const front = (party) => party.slice(0, 3);
 function groupLabel(g) { return g.mon.flags.boss ? g.mon.name : `${g.mon.name}${liveUnits(g).length}体`; }
 
 // 知恵（与える攻撃呪文のダメージ）と信仰（受ける攻撃呪文のダメージ）の効き方：10を基準に、1につき2%（18で16%、3で-14%）
-const statPct = (v) => (v - 10) * 0.02;
+export const statPct = (v) => (v - 10) * 0.02;
 
 // 全体に効く呪文の結果を、グループごとに1行ずつ示す（「ウォーロック2体を怯えさせた。」）。hit は Map（グループ → 数）
 const logHits = (game, hit, did, kind) => { for (const [g, n] of hit) game.log(`${g.mon.name}${n}体${did}。`, '', FX(null, [[G(g), kind]])); };
@@ -306,6 +306,16 @@ export function meleeYield(B, c, g, u) {
   const dmg = Math.max(1, diceAvg(weaponDice(c)) + strBonus(c)) * (slays(w, g.mon) ? 2 : 1) * (g.mon.flags.physHalf ? 0.5 : 1);
   const crit = g.mon.flags.boss ? 0 : 1 - (1 - hit * critChance(c, w)) ** n;
   return 1 - (1 - Math.min(1, n * hit * dmg / u.hp)) * (1 - crit);
+}
+// 打撃1回（全部の打数）の見込み：相手の状態（眠り・麻痺・石化）を見ない、素のダメージの平均と分散、急所で倒す確率、1打の命中率
+export function meleeOdds(B, c, g, acMod = 0) {
+  const w = c.equip.weapon ? ITEMS[c.equip.weapon.id] : null, dc = weaponDice(c);
+  const need = meleeNeed(B, c, g, { acBuff: 0 }) - acMod;
+  const n = numAttacks(c), hit = Math.max(1, Math.min(19, 21 - need)) / 20;
+  const mul = (slays(w, g.mon) ? 2 : 1) * (g.mon.flags.physHalf ? 0.5 : 1);
+  const d = Math.max(1, diceAvg(dc) + strBonus(c)) * mul, v = dc[0] * (dc[1] ** 2 - 1) / 12 * mul * mul;
+  const crit = g.mon.flags.boss ? 0 : 1 - (1 - hit * critChance(c, w)) ** n;
+  return { mean: n * hit * d, var: n * (hit * (v + d * d) - (hit * d) ** 2), crit, hit };
 }
 // 状態異常・即死の呪文が、その魔物1体に効く確率（呪文無効を含む）
 export const spellHitChance = (B, sp, c, g) => (1 - resistRate(g.mon, B.resistCut)) * vsMon(sp, c, g.mon);
@@ -555,7 +565,7 @@ function* castSpell(game, B, c, sp, target) {
   }
 }
 // 敵の眠り・麻痺・石化：行動を飛ばす回数。敵の行動順が来るたびに1減り、0になると次から動ける（重ねてかけたら長いほう）
-const BIND_TURNS = { asleep: [1, 2], paralyzed: [2, 3], stoned: [2, 4] };
+export const BIND_TURNS = { asleep: [1, 2], paralyzed: [2, 3], stoned: [2, 4] };
 function bind(u, kind) {
   u[kind] = Math.max(u[kind] || 0, R.range(...BIND_TURNS[kind]));
 }
@@ -648,6 +658,51 @@ export function enemyPressure(game, B) {
   });
   const hpOf = (cs) => Math.max(1, cs.reduce((s, c) => s + c.hp, 0));
   return wide / hpOf(alive) + melee / hpOf(targets);
+}
+
+// 魔物1体の1行動が味方に与える損失の見込み（有用度で行動を選ぶAIの物差し。単位は「仲間1人の死」＝1）。
+// ダメージは、受けた仲間の残りHPに対する割合で数え、状態異常は LOSS_OF の重みで数える。
+// 返す値は、魔物の残りHPと呪文封じの確率から損失を出す関数。下の monsterAction の決まりに合わせている
+export const LOSS_OF = { stone: 0.5, paralyze: 0.4, drain: 0.3, sleep: 0.2, silence: 0.15, afraid: 0.1, poison: 0.05, weaken: 0.2, heal: 0.15, guard: 0.05 };
+const BACK_MELEE = 0.5;   // 打撃の届かない後ろの群れ：前が倒れれば出てくるので、打撃を半分に数える
+export function monsterThreat(game, B, g, idx) {
+  const m = g.mon, F = m.flags, L = LOSS_OF, alive = game.party.filter(isAlive);
+  if (!alive.length) return () => 0;
+  const targets = front(game.party).filter(isAlive), pb = breathRate(m), ps = castRate(m);
+  const res = new Map(alive.map(c => [c, statusResist(c, m.lv)]));
+  const share = (c, d) => Math.min(1, d / Math.max(1, c.hp));
+  const melee = (idx > 1 ? BACK_MELEE : 1) * avgOf(targets, t => {
+    const need = 19 - m.lv * MON_HIT_LV - charAC(t, B.partyAC + (t._acBuff || 0));
+    const p = Math.min(0.95, Math.max(0.05, (21 - need) / 20)), any = (1 - (1 - p) ** m.atk.length) * (1 - res.get(t));
+    let x = share(t, p * m.atk.reduce((s, a) => s + diceAvg(a), 0));
+    if (F.crit) x += any * (m.lv * 2 + 1) / 100;
+    for (const k of ['stone', 'paralyze', 'drain', 'poison']) if (F[k]) x += any * specialRate(m, k) * L[k];
+    return Math.min(1, x);
+  });
+  const sum = (f) => alive.reduce((s, c) => s + f(c), 0), cut = 1 - (B.ward || 0);
+  const lossOf = (sp) => {
+    const p = (c) => statusChance(sp.id, m.lv, c.level);
+    if (sp.kill) return sum(c => killChance(sp.id, m, c)) / (sp.kill === 'one' ? alive.length : 1);
+    if (sp.single) return sum(c => share(c, diceAvg(sp.single) * cut)) / alive.length;
+    if (sp.all) return sum(c => share(c, diceAvg(sp.all) * cut));
+    if (sp.drain) return 0.5 * cut;
+    if (sp.sleep) return sum(p) * L.sleep;
+    if (sp.silence) return sum(c => (c._silenced || !(c.mp.mage.some(v => v > 0) || c.mp.priest.some(v => v > 0)) ? 0 : p(c))) * L.silence;
+    if (sp.paralyze) return sum(p) * L.paralyze;
+    if (sp.stone) return sum(p) * L.stone;
+    if (sp.stoneOne) return sum(p) / alive.length * L.stone;
+    if (sp.chaos) return sum(p) * (0.25 * L.sleep + 0.2 * L.paralyze + 0.25 * L.silence + 0.22 * L.afraid + 0.08 * L.stone);
+    if (sp.weaken) return L.weaken + (sp.fear ? sum(p) * L.afraid : 0);
+    return sp.heal || sp.cures ? L.heal : L.guard;
+  };
+  const pool = ps ? monsterSpells(m, B, alive) : [];
+  const spell = pool.reduce((s, sp) => s + sp.w * lossOf(sp), 0) / Math.max(1e-9, pool.reduce((s, sp) => s + sp.w, 0));
+  const bs = (F.breathStone || 0) / 100 * L.stone, k = (1 - (B.breathWard || 0)) / (F.boss ? 4 : 2);
+  return (hp, silenced = 0) => {
+    const cast = ps * (1 - silenced);
+    const breath = pb ? sum(c => share(c, hp * k * (1 - res.get(c) / 2)) + bs * (1 - res.get(c))) : 0;
+    return pb * breath + (1 - pb) * (cast * spell + (1 - cast) * melee);
+  };
 }
 
 // 魔物が使う呪文のレベルの重み：使えるいちばん上のレベルから順に

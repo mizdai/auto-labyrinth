@@ -4,6 +4,7 @@ import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { ITEMS, BAG_MAX } from './items.js';
 import { R, diceAvg } from './rng.js';
 import { isAlive, isHealthy, canAct, canCast, mpRatio, maxSlots } from './character.js';
+import { UTILITY, makePlanner } from './utility.js';
 import { enemyPressure, WARD_MAX, meleeYield, spellHitChance } from './combat.js';
 
 // 方針ごとのパラメータ
@@ -155,14 +156,30 @@ function chooseActionsInner(game, B) {
   const crisis = avgHp < 0.6 || party.some(c => !isAlive(c) && B.aliveAtStart.includes(c.id));
   const spellBar = P.spellThreshold * useMult * (crisis ? 0.5 : 1) / (groups.some(g => g.mon.flags.physHalf) ? 1.5 : 1);
   const sdg = spellDanger(game, B, dg);
+  const gate = sdg >= spellBar || B.boss || groups.reduce((s, g) => s + liveUnits(g).length, 0) >= 5 && sdg >= spellBar * 0.5;
   const strongest = [...groups].sort((a, b) => groupThreat(b) - groupThreat(a))[0];
   let buffed = B.partyAC > (B.baseAC || 0);
   let groupSpellsCast = new Set();
   const guarded = new Set();   // このターンに〈魔力の衣〉〈魔力の盾〉をかけることにした仲間
 
+  // 有用度で選ぶとき、呪文を選ばなかった仲間の守りの呪文（条件は、下の決まりと同じ）
+  const defend = (c, inFront) => {
+    if (inFront) {
+      if (!(c._acBuff > 0) && usable(c, SPELL_BY_ID.kagemi)) { acts.set(c, { type: 'spell', spell: 'kagemi' }); guarded.add(c); return true; }
+      return false;
+    }
+    const buff = buffed ? null : usable(c, SPELL_BY_ID.kasumi) ? 'kasumi' : usable(c, SPELL_BY_ID.mamori) ? 'mamori' : null;
+    if (buff) { acts.set(c, { type: 'spell', spell: buff }); buffed = true; return true; }
+    const weakFront = usable(c, SPELL_BY_ID.katame) && party.slice(0, 3).filter(t => canAct(t) && !(t._acBuff > 0) && !guarded.has(t)).sort((a, b) => b.hp / b.maxhp - a.hp / a.maxhp)[0];
+    if (weakFront) { acts.set(c, { type: 'spell', spell: 'katame', target: weakFront }); guarded.add(weakFront); return true; }
+    return false;
+  };
+  // 試作：攻撃と足止めを、有用度で選ぶ（utility.js）。回復・守り・補助は、これまでの決まりのまま
+  const plan = UTILITY.on ? makePlanner(game, B, groups, { usable, affects, mult: useMult * P.spellThreshold / POLICIES.normal.spellThreshold }) : null;
   party.forEach((c, idx) => {
     if (!canAct(c)) return;
     const inFront = idx < 3;
+    let strike = null;   // 有用度で選んだ打撃の相手
     // 呪文を封じられているあいだは、呪文を選ばない（打撃・防御・道具だけ）
     if (!c._silenced) {
     // 1. 回復：3人以上が深手なら、味方全体の回復
@@ -183,7 +200,7 @@ function chooseActionsInner(game, B) {
     if (stone && usable(c, SPELL_BY_ID.kaifuku) && dg > 0.3) { acts.set(c, { type: 'spell', spell: 'kaifuku', target: stone }); healTargets.add(stone); return; }
 
     // 2. 攻撃呪文
-    if (sdg >= spellBar || B.boss || groups.reduce((s, g) => s + liveUnits(g).length, 0) >= 5 && sdg >= spellBar * 0.5) {
+    if (gate) {
       // 障壁：呪文を使う魔物には〈魔導の結界〉、息を吐く魔物には〈息吹の結界〉を、序盤に張る（重ねるのは、軽減がまだ WARD_MIN_GAIN 以上増えるときだけ）
       const casts = groups.some(g => (g.mon.flags.mage || 0) >= 3 || (g.mon.flags.priest || 0) >= 4), breathes = groups.some(g => g.mon.flags.breath);
       const wall = B.round <= 3 && [[breathes, 'breathWard', 'ibuki'], [casts, 'ward', 'kekkai']]
@@ -195,6 +212,16 @@ function chooseActionsInner(game, B) {
       if (resistant && B.round <= 3 && !groupSpellsCast.has('unresist') && usable(c, SPELL_BY_ID.yaburi)) {
         acts.set(c, { type: 'spell', spell: 'yaburi' }); groupSpellsCast.add('unresist'); return;
       }
+    }
+    }
+    if (plan) {
+      const act = plan(c, inFront);
+      if (act.type === 'spell') { acts.set(c, act); return; }
+      if (act.type === 'fight') strike = act.group;
+      if (gate && !c._silenced && B.round <= 2 && defend(c, inFront)) return;
+    }
+    if (!c._silenced && !plan) {
+    if (gate) {
       // 不死を祓う
       const und = groups.find(g => g.mon.flags.undead && !groupSpellsCast.has(g) && liveUnits(g).length >= 2);
       if (und && usable(c, SPELL_BY_ID.harai)) { acts.set(c, { type: 'spell', spell: 'harai', target: und }); groupSpellsCast.add(und); return; }
@@ -305,7 +332,7 @@ function chooseActionsInner(game, B) {
     if (inFront) {
       // 前列は最初の2グループのうち、脅威の高い方を狙う
       const reach = groups.slice(0, 2).sort((a, b) => groupThreat(b) / liveUnits(b).length - groupThreat(a) / liveUnits(a).length);
-      acts.set(c, { type: 'fight', group: reach[0] });
+      acts.set(c, { type: 'fight', group: strike || reach[0] });
     } else {
       // 後列：回復役がおらず瀕死の味方がいれば傷薬
       const dying = party.find(t => isAlive(t) && t.hp < t.maxhp * 0.3);
