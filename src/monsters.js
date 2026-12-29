@@ -6,7 +6,8 @@
 //   drainN（レベル吸収。何レベルも一度に失うのは理不尽なので、主も含めてどの魔物も1にそろえる）
 //   breathRateN（息を吐く確率％。指定がなければ30）
 //   breathStoneN（息を浴びた冒険者を1人ずつN%で石化させる。さらに抵抗できる）
-//   miasma（mageN の呪文に加えて〈石化の瘴気〉も唱える）
+//   +呪文のid（data.js で foe が named の呪文を、その魔物も唱える。いちばん上のレベルの候補に加わる）
+//   -呪文のid（foe が common の呪文を、その魔物だけ唱えない）
 //   physHalf（武器のダメージ半減：硬い体・不定形・霊体）spellHalf（攻撃呪文のダメージ半減：竜の鱗）
 //   noStone（石化の呪文が効かない：石や金属の体・石像・自分が石化させる魔物）
 //   swift（素早い：行動順の値に+3。combat.js の SWIFT_INIT）
@@ -87,7 +88,7 @@ const RAW = [
   ['ghostwolf', 'ゴーストウルフ', 6, '6d8', 3, '1d8+2,1d8+2', '2d3', '5-7', 'spirit', 'noSleep resist10 physHalf swift'],
   ['mercenary', 'ソードマン', 6, '6d8', 2, '2d6+4,2d6+4', '1d4', '5-7', 'human', 'flee'],
   ['witchdoctor','呪医',           6, '5d8',  6, '1d6',           '1d3', '5-7', 'caster', 'priest4 mage2 cast70'],
-  ['gorgon',     'メデューサ',     7, '6d8',  4, '1d6',           '1d2', '6-8', 'caster', 'stone mage3 miasma noStone resist20 cast70'],
+  ['gorgon',     'メデューサ',     7, '6d8',  4, '1d6',           '1d2', '6-8', 'caster', 'stone mage3 +ishikure -hibana -tsurara -nirami noStone resist20 cast70'],
   ['manticore',  'マンティコア',         7, '9d8',  3, '1d8+3,1d8+3,1d6+3', '1d3', '6-8', 'beast', 'poison'],
   ['cockatrice', 'コカトリス',     5, '3d8',  4, '1d4+5',         '2d2', '5-7', 'beast', 'stone noStone breath breathStone25'],
   ['icesprite',  '氷の精霊',         7, '7d8',  2, '1d8+5',         '1d3', '6-8', 'spirit', 'breath breathRate40 noSleep resist30'],
@@ -171,8 +172,10 @@ for (const [id, name, lv, hp, ac, atk, grp, fl, type, flags] of RAW) {
     group: parseDice(grp),
     floors: [f1, f2],
     flags: {},
+    addSpells: [], banSpells: [],
   };
   for (const tok of flags.split(/\s+/).filter(Boolean)) {
+    if (tok[0] === '+' || tok[0] === '-') { (tok[0] === '+' ? m.addSpells : m.banSpells).push(tok.slice(1)); continue; }
     const mm = /^([a-zA-Z]+)(\d+)?$/.exec(tok);
     m.flags[mm[1]] = mm[2] ? parseInt(mm[2], 10) : true;
   }

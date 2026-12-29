@@ -1,5 +1,6 @@
 // docs/monster-list.md の「魔物一覧」の表と種別の内訳を、src/monsters.js から書き出し直す
 // 使い方: node tools/monster_list.mjs（魔物を変えたら実行する）
+import { SPELL_BY_ID } from '../src/data.js';
 import fs from 'fs';
 import { MONSTERS, SPECIAL_RATE, breathRate, castRate } from '../src/monsters.js';
 import { BOSSES } from '../src/combat.js';
@@ -13,7 +14,7 @@ const traits = (m) => {
   if (f.boss) o.push('迷宮の主');
   if (f.mage) o.push(`魔術師呪文Lv${f.mage}まで`);
   if (f.priest) o.push(`僧侶呪文Lv${f.priest}まで`);
-  if (f.miasma) o.push('〈石化の瘴気〉');
+  for (const [ids, what] of [[m.addSpells, 'も唱える'], [m.banSpells, 'は唱えない']]) if (ids.length) o.push(ids.map(id => `〈${SPELL_BY_ID[id].name}〉`).join('') + what);
   if (f.mage || f.priest) o.push(`唱える確率${pct(castRate(m))}`);
   if (f.breath) o.push(`息を吐く${pct(breathRate(m))}`);
   if (f.breathStone) o.push(`息で石化${f.breathStone}%`);
@@ -31,7 +32,7 @@ const traits = (m) => {
   if (f.swift) o.push('素早い');
   if (f.slow) o.push('鈍い');
   if (f.flee) o.push('逃げる');
-  const known = ['boss', 'mage', 'priest', 'cast', 'breath', 'breathRate', 'breathStone', 'miasma', 'poison', 'paralyze', 'stone', 'drain', 'poisonRate', 'paralyzeRate', 'stoneRate', 'drainRate', 'crit', 'call', 'regen', 'resist', 'physHalf', 'spellHalf', 'noSleep', 'noStone', 'flee', 'swift', 'slow', 'undead'];
+  const known = ['boss', 'mage', 'priest', 'cast', 'breath', 'breathRate', 'breathStone', 'poison', 'paralyze', 'stone', 'drain', 'poisonRate', 'paralyzeRate', 'stoneRate', 'drainRate', 'crit', 'call', 'regen', 'resist', 'physHalf', 'spellHalf', 'noSleep', 'noStone', 'flee', 'swift', 'slow', 'undead'];
   for (const k of Object.keys(f)) if (!known.includes(k)) throw new Error(`${m.id}: 一覧に書き方のない特徴 ${k}`);
   if (f.boss) o.push(`取り巻き：${BOSSES[m.id].escort.map(([id, n]) => MONSTERS[id].name + (n > 1 ? `×${n}` : '')).join('、')}`);
   return o.join('、') || '―';

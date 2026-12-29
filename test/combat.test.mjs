@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells } from '../src/combat.js';
+import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, MON_ACT } from '../src/combat.js';
 import { chooseActions, campPlan, RUN } from '../src/ai.js';
-import { SPELL_BY_ID } from '../src/data.js';
+import { SPELLS, SPELL_BY_ID } from '../src/data.js';
 import { MONSTERS } from '../src/monsters.js';
 import { MAX_FLOOR } from '../src/dungeon.js';
 import { isAlive, learnSpells, maxSlots, restoreMP, rollMaxHP } from '../src/character.js';
@@ -537,7 +537,7 @@ test('メデューサは〈石化の瘴気〉を唱え、冒険者を石化さ�
   const n = stonedAfter(MONSTERS.gorgon, '〈石化の瘴気〉を唱えた');
   assert.ok(n >= 3, String(n));
   // ほかの魔物は、使えるレベルが足りていても〈石化の瘴気〉を唱えない
-  assert.deepEqual(Object.values(MONSTERS).filter(m => m.flags.miasma).map(m => m.id), ['gorgon']);
+  assert.deepEqual(Object.values(MONSTERS).filter(m => m.addSpells.includes('ishikure')).map(m => m.id), ['gorgon']);
 });
 
 test('打撃で石化させる魔物は、どれも冒険者を石化させ、自分には石化の呪文が効かない', () => {
@@ -703,7 +703,7 @@ test('魔物の呪文は、使えるいちばん上のレベルから50・30・2
   assert.deepEqual(share('apprentice'), { mage1: 100 });
   assert.deepEqual(share('necromancer'), { mage4: 10, mage5: 15, mage6: 25, priest4: 10, priest5: 15, priest6: 25 });
   const g = share('gorgon', { weakened: true });
-  assert.deepEqual(g, { mage1: 20, mage2: 30, mage3: 25, miasma: 25 });
+  assert.deepEqual(g, { mage1: 28.6, mage3: 35.7, miasma: 35.7 });   // 守りを崩す呪文が外れるとLv2が空になり、Lv3とLv1の50：20で割り直す
 });
 
 test('〈魔導の結界〉は呪文、〈息吹の結界〉は息のダメージだけを減らし、どちらも状態異常は防がない', () => {
@@ -742,4 +742,26 @@ test('自動戦闘は、息を吐く魔物に〈息吹の結界〉、呪文を�
   assert.deepEqual(walls('poisondragon'), ['ibuki']);
   assert.deepEqual(walls('greaterdemon'), ['kekkai']);
   assert.deepEqual(walls('nightmare'), ['ibuki', 'kekkai']);
+});
+
+test('魔物ごとに足した呪文は唱え、外した呪文は唱えない。書いていない魔物は共通のリストのまま', () => {
+  const ids = (m) => monsterSpells(m, { groups: [], monAC: 0, weakened: false }).map(sp => sp.id).sort();
+  assert.deepEqual(ids(MONSTERS.gorgon), ['hirumi', 'homura', 'ishikure', 'nemuri', 'yamikumo']);
+  assert.deepEqual(ids(MONSTERS.magician), ['hibana', 'hirumi', 'homura', 'nemuri', 'nirami', 'tsurara', 'yamikumo']);
+  // 「+」に書けるのは foe が named の呪文、「-」に書けるのは、その魔物が唱えるはずだった common の呪文だけ
+  for (const m of Object.values(MONSTERS)) {
+    const common = ids({ ...m, addSpells: [], banSpells: [] });
+    for (const id of m.addSpells) assert.ok(SPELL_BY_ID[id]?.foe === 'named' && m.flags[SPELL_BY_ID[id].school], `${m.name} +${id}：魔物が使わない呪文か、共通の呪文か、使えない系統`);
+    for (const id of m.banSpells) assert.ok(common.includes(id) || (SPELL_BY_ID[id]?.foe === 'common' && MON_ACT[id].cures), `${m.name} -${id}：もともと唱えない呪文`);
+  }
+  assert.ok(Object.values(MONSTERS).some(m => m.addSpells.length));
+});
+
+test('どの呪文にも魔物の使い方の印があり、使う呪文にだけ、魔物が唱えたときの働きがある', () => {
+  for (const s of SPELLS) {
+    assert.ok(['common', 'named', 'none'].includes(s.foe), `${s.name} ${s.foe}`);
+    assert.equal(!!MON_ACT[s.id], s.foe !== 'none', s.name);
+  }
+  // 「指定した魔物だけ」の呪文は、誰かに書いてある
+  for (const s of SPELLS.filter(s => s.foe === 'named')) assert.ok(Object.values(MONSTERS).some(m => m.addSpells.includes(s.id)), s.name);
 });

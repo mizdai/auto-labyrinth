@@ -569,27 +569,29 @@ const drainAmount = (hp) => Math.min(hp - Math.min(hp, R.d(8)), Math.floor(hp / 
 // 魔物の呪文。ダイスは味方が使う同じ呪文（data.js）と同じものを使う
 const DC = (id) => SPELL_BY_ID[id].dice;
 // 守りを崩す呪文：味方が使うときと同じだけACを上げる（魔物が使うと、どれもパーティ全体が相手）
-const WEAKEN = (id) => ({ id, weaken: SPELL_BY_ID[id].amount, fear: SPELL_BY_ID[id].effect === 'fear' });
-const MON_MAGE = [
-  null,
-  [{ id: 'hibana', single: DC('hibana') }, { id: 'nemuri', sleep: true }],
-  [{ id: 'tsurara', single: DC('tsurara') }, { id: 'nirami', stoneOne: true }, WEAKEN('yamikumo')],
-  [{ id: 'homura', all: DC('homura') }, WEAKEN('hirumi')],
-  [{ id: 'hyouga', all: DC('hyouga') }, { id: 'tsuranuki', single: DC('tsuranuki') }],
-  [{ id: 'raimei', all: DC('raimei') }, { id: 'ugachi', single: DC('ugachi') }, { id: 'shizumari', silence: true }],
-  [{ id: 'gouka', all: DC('gouka') }, WEAKEN('osore')],
-  [{ id: 'metsubou', all: DC('metsubou') }, { id: 'shinokaze', kill: 'all' }],
-];
-const MON_PRIEST = [
-  null,
-  [{ id: 'tsubute', single: DC('tsubute') }, { id: 'iyashi', heal: DC('iyashi') }, { id: 'mamori', ac: SPELL_BY_ID.mamori.amount }],
-  [{ id: 'shizume', silence: true }, { id: 'kasumi', ac: SPELL_BY_ID.kasumi.amount }],
-  [{ id: 'naoshi', heal: DC('naoshi') }, { id: 'hogushi', cures: ['paralyzed'] }],
-  [{ id: 'seijin', all: DC('seijin') }, { id: 'ooiyashi', heal: DC('ooiyashi') }],
-  [{ id: 'ikazuchi', single: DC('ikazuchi') }, { id: 'shibire', paralyze: true }, { id: 'inochitori', kill: 'one' }],
-  [{ id: 'suitori', drain: true }, { id: 'kaifuku', heal: 'full', cures: ['stoned', 'paralyzed'] }],
-  [{ id: 'tenbatsu', all: DC('tenbatsu') }, { id: 'mimegumi', heal: DC('mimegumi'), group: true }, { id: 'shinotsukai', kill: 'all' }],
-];
+const WEAKEN = (id) => ({ weaken: SPELL_BY_ID[id].amount, fear: SPELL_BY_ID[id].effect === 'fear' });
+// 魔物が唱えたときの働き。どの魔物が唱えるかは data.js の foe（共通・指定した魔物だけ・使わない）で決まる
+export const MON_ACT = {
+  hibana: { single: DC('hibana') }, nemuri: { sleep: true },
+  tsurara: { single: DC('tsurara') }, nirami: { stoneOne: true }, yamikumo: WEAKEN('yamikumo'),
+  homura: { all: DC('homura') }, hirumi: WEAKEN('hirumi'),
+  hyouga: { all: DC('hyouga') }, tsuranuki: { single: DC('tsuranuki') },
+  raimei: { all: DC('raimei') }, ugachi: { single: DC('ugachi') }, shizumari: { silence: true },
+  gouka: { all: DC('gouka') }, osore: WEAKEN('osore'),
+  metsubou: { all: DC('metsubou') }, shinokaze: { kill: 'all' },
+  tsubute: { single: DC('tsubute') }, iyashi: { heal: DC('iyashi') }, mamori: { ac: SPELL_BY_ID.mamori.amount },
+  shizume: { silence: true }, kasumi: { ac: SPELL_BY_ID.kasumi.amount },
+  naoshi: { heal: DC('naoshi') }, hogushi: { cures: ['paralyzed'] },
+  seijin: { all: DC('seijin') }, ooiyashi: { heal: DC('ooiyashi') },
+  ikazuchi: { single: DC('ikazuchi') }, shibire: { paralyze: true }, inochitori: { kill: 'one' },
+  suitori: { drain: true }, kaifuku: { heal: 'full', cures: ['stoned', 'paralyzed'] },
+  tenbatsu: { all: DC('tenbatsu') }, mimegumi: { heal: DC('mimegumi'), group: true }, shinotsukai: { kill: 'all' },
+  ishikure: { stone: true },
+};
+// 共通のリスト（foe: 'common'）：系統ごとに、呪文のレベル → 呪文
+const actsOf = (foe) => Object.keys(MON_ACT).filter(id => SPELL_BY_ID[id].foe === foe).map(id => ({ id, ...MON_ACT[id] }));
+const levelTable = (school) => [null, 1, 2, 3, 4, 5, 6, 7].map(l => l && actsOf('common').filter(sp => SPELL_BY_ID[sp.id].school === school && SPELL_BY_ID[sp.id].lv === l));
+const MON_SPELLS = { mage: levelTable('mage'), priest: levelTable('priest') };
 // 魔物の即死の呪文が冒険者1人の命を奪う確率。急所攻撃と同じく、成功しても冒険者が抵抗できる
 const killChance = (id, m, t) => statusChance(id, m.lv, t.level) * (1 - statusResist(t, m.lv));
 
@@ -633,15 +635,17 @@ export const SPELL_LEVEL_WEIGHTS = [50, 30, 20];
 // 魔物が使う呪文の候補（使えるいちばん上のレベルから3段階）。w は選ばれる重みで、レベルの重みを同じレベルの候補で等分する。
 // 使えるレベルが3つより少ないときや、候補のないレベルがあるときは、残ったレベルの重みの比で決まる。
 // 魔術師と僧侶の両方の呪文を使う魔物は、それぞれのいちばん上のレベルから同じ重みを付ける。
+// - 魔物ごとに「+id」で足した呪文は、いちばん上のレベルの候補に入り、「-id」で外した呪文は候補に入らない
 // - 治療だけの呪文は、治す相手がいるときだけ候補に入る
 // - 守りを崩す呪文と、魔物の守りの呪文は、それぞれ1回の戦闘に1度まで
 export function monsterSpells(m, B) {
   const pool = [];
   const usable = (sp) => sp.ac ? !B.monAC : sp.weaken ? !B.weakened : sp.heal || !sp.cures || monsterHealTarget(B, sp);
-  for (const [table, top] of [[MON_MAGE, m.flags.mage || 0], [MON_PRIEST, m.flags.priest || 0]]) {
+  for (const school of ['mage', 'priest']) {
+    const top = m.flags[school] || 0;
     for (let l = Math.max(1, top - SPELL_LEVEL_WEIGHTS.length + 1); l <= top; l++) {
-      const spells = table[l].filter(usable);
-      if (table === MON_MAGE && l === top && m.flags.miasma) spells.push({ id: 'ishikure', stone: true });   // 〈石化の瘴気〉は、いちばん上のレベルの候補に加える
+      const own = l === top ? m.addSpells.filter(id => SPELL_BY_ID[id].school === school).map(id => ({ id, ...MON_ACT[id] })) : [];
+      const spells = [...MON_SPELLS[school][l].filter(sp => !m.banSpells.includes(sp.id)), ...own].filter(usable);
       for (const sp of spells) pool.push({ ...sp, w: SPELL_LEVEL_WEIGHTS[top - l] / spells.length });
     }
   }
@@ -694,8 +698,8 @@ function* monsterAction(game, B, g, u) {
   }
   // 呪文
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0;
-  if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(castRate(m))) {
-    const pool = monsterSpells(m, B);
+  let pool;
+  if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(castRate(m)) && (pool = monsterSpells(m, B)).length) {
     let sp = R.weighted(pool, x => x.w);
     if (sp.heal && !monsterHealTarget(B, sp)) sp = pool.find(s => !s.heal && !s.cures) || sp;
     game.log(`${m.name}は〈${SPELL_BY_ID[sp.id].name}〉を唱えた。`, 'bad', FX(G(g)));
