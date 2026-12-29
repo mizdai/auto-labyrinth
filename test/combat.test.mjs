@@ -583,26 +583,27 @@ test('魔術師呪文Lv2を使う魔物は〈石化の睨み〉を唱え、冒�
   assert.equal(stonedAfter(MONSTERS.apprentice, '〈石化の睨み〉を唱えた'), 0);
 });
 
-test('魔物の守りを崩す呪文は、1度の戦闘に1回だけパーティのACを上げ、怯えは戦闘が終わると消える', () => {
-  const SP = { sorcerer: '惑わしの闇', necromancer: '恐怖の帳' };
-  for (const [id, name] of Object.entries(SP)) {
-    let casts = 0, scared = 0;
-    for (let seed = 1; seed <= 20; seed++) {
-      const g = partyAt(seed, 8, 9), lines = [], log = g.log.bind(g);
-      for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
-      g.log = (t, ...a) => { lines.push(t); log(t, ...a); };
-      const grp = makeGroup(MONSTERS[id], 1);
-      grp.units[0].hp = grp.units[0].max = 300;
-      const it = battle(g, [grp], { noRun: true });
-      let low = 0;
-      for (let i = 0; i < 600 && !it.next().done; i++) if (g.battle) { low = Math.min(low, g.battle.partyAC); if (g.party.some(c => c._afraid > 0)) scared++; }
-      const n = lines.filter(t => /^パーティ(は闇に包まれた|に隙ができた)/.test(t)).length;
-      assert.ok(n <= 1, `${n}回重なった`);
-      assert.equal(low, n ? -3 : 0);
-      if (!g.battle) assert.ok(g.party.every(c => !c._afraid));
-      casts += lines.some(t => t.includes(`〈${name}〉を唱えた`));
-    }
-    assert.ok(casts >= 3, `${name} ${casts}`);
-    assert.equal(scared > 0, name === '恐怖の帳');
+test('魔物の守りの呪文は1回の戦闘に1度までで、そのあと魔物全体に打撃が当たりにくくなる', () => {
+  let cast = 0;
+  const swings = { before: [0, 0], after: [0, 0] };   // [振った行動の数, 外れた数]
+  for (let seed = 1; seed <= 120; seed++) {
+    const g = partyAt(seed, 6, 5);
+    for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 9999; }
+    const log = g.log;
+    let n = 0;
+    g.log = function (text, ...rest) {
+      if (/〈守護の(祈り|祝福)〉を唱えた/.test(text)) n++;
+      const m = /はオークを攻撃。(外れた)?/.exec(text);   // 唱えた司祭とは別の群れ
+      if (m) { const k = swings[n ? 'after' : 'before']; k[0]++; if (m[1]) k[1]++; }
+      return log.call(this, text, ...rest);
+    };
+    const orc = makeGroup(MONSTERS.orc, 4);
+    for (const u of orc.units) u.hp = u.max = 300;
+    fight(g, [orc, makeGroup(MONSTERS.cultist, 3)]);
+    assert.ok(n <= 1, `シード${seed} 守りの呪文を${n}回唱えた`);
+    cast += n;
   }
+  assert.ok(cast >= 40, `守りの呪文がほとんど唱えられていない ${cast}`);
+  const miss = ([a, b]) => b / a;
+  assert.ok(miss(swings.after) > miss(swings.before), `守りの呪文のあとも、外れやすくなっていない ${JSON.stringify(swings)}`);
 });
