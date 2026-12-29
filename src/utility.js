@@ -10,7 +10,7 @@ import { diceAvg, R } from './rng.js';
 import { SPELLS } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { canAct, isAlive } from './character.js';
-import { monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, WARD_MAX, WARD_MIN_GAIN, wardAdd } from './combat.js';
+import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, WARD_MAX, WARD_MIN_GAIN, wardAdd } from './combat.js';
 
 export const UTILITY = {
   on: true,           // true：有用度で選ぶ／false：もとの決まりで選ぶ（比較用）
@@ -25,8 +25,9 @@ export const UTILITY = {
   horizon: 8,         // 見通す長さの上限（ターン）
 };
 const avgTurns = (kind) => (BIND_TURNS[kind][0] + BIND_TURNS[kind][1]) / 2;
-const SOFT_MELEE = 1.4, STONE_MELEE = 0.4;   // 眠り・麻痺の相手には打撃が約2.4倍、石の相手には約0.6倍（当たりやすさを含む）
-const FEAR_TURNS = 1;                        // 怯え：2〜3ターン、半分の確率で動けない ≒ 1行動分
+const SOFT_MELEE = 1.4, STONE_MELEE = 0.2;   // 眠り・麻痺の相手には打撃が約2.4倍、石の相手には約1.2倍（当たりやすさを含む）
+const drainMean = (hp) => Math.max(0, hp - 4.5);   // 〈生命の収奪〉は1d8だけ残して吸い取る
+const FEAR_TURNS = 1.9;                      // 怯え：2〜3ターン、半分の確率で動けず、動けてもダメージは半分 ≒ 1.9行動分
 const HEALING = ['heal', 'fullheal', 'cure', 'revive'];
 
 // 標準正規分布の上側確率（ダメージの合計が残りHP以上になる確率に使う）
@@ -37,13 +38,13 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
   const party = game.party, H = UTILITY.horizon;
   // いまの魔物の見込み。s：残っている確率、h：残りHP、bs・bh：動けないターン（眠り・それ以外）、soft・stone：その状態の確率、sil：呪文封じの確率
   // 味方の側の見込み。守りや回復の呪文は、ここを変えて損失を見積もり直す。up：治って動けるようになる仲間
-  let V = { partyAC: B.partyAC, ward: B.ward || 0, breathWard: B.breathWard || 0, resistCut: B.resistCut || 0, hp: new Map(party.map(c => [c, c.hp])), ac: new Map(party.map(c => [c, c._acBuff || 0])), up: new Set() };
+  let V = { partyAC: B.partyAC, ward: B.ward || 0, resistCut: B.resistCut || 0, hp: new Map(party.map(c => [c, c.hp])), ac: new Map(party.map(c => [c, c._acBuff || 0])), up: new Set() };
   const able = (c) => canAct(c) || V.up.has(c);
   const G = groups.map((g, i) => ({ g, i, threat: monsterThreat(game, B, g, i, V), ac: 0, rate: new Map() }));
   const U = [];
   for (const x of G) {
     x.units = x.g.units.filter(u => u.hp > 0).map(u => ({
-      x, u, s: 1, h: u.hp, bs: u.asleep || 0, bh: Math.max(u.paralyzed || 0, u.stoned || 0, u.afraid > 0 ? Math.min(FEAR_TURNS, u.afraid / 2) : 0),
+      x, u, s: 1, h: u.hp, bs: u.asleep || 0, bh: Math.max(u.paralyzed || 0, u.stoned || 0, u.afraid > 0 ? Math.min(FEAR_TURNS, u.afraid * 0.75) : 0),
       soft: u.asleep > 0 || u.paralyzed > 0 ? 1 : 0, stone: u.stoned > 0 ? 1 : 0, sil: u.silenced ? 1 : 0,
     }));
     U.push(...x.units);
@@ -81,7 +82,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       const v = U[i], p = power(v.x);
       T[i] = v.x.threat(v.h, v.sil);
       // 倒すときの余りのダメージのぶん、平均で一撃の半分だけ余計にかかる（残りHPがわずかでも、倒すには1人分の手番が要る）
-      D[i] = (v.h + p.blow / 2) / (p.all * (1 + p.melee * (SOFT_MELEE * v.soft * (1 - v.stone) - STONE_MELEE * v.stone)));
+      D[i] = (v.h + p.blow / 2) / (p.all * (1 + p.melee * (SOFT_MELEE * v.soft * (1 - v.stone) + STONE_MELEE * v.stone)));
       order[i] = i;
     }
     order.length = n;
@@ -113,11 +114,12 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
   function hit(c, sp, v) {
     const g = v.x.g, F = g.mon.flags;
     if (sp.effect === 'debuff' || !affects(sp, g)) return;
-    if (sp.effect === 'damage') {
+    const burn = (p) => {
       const m = spellMean(c, sp, g), k = m / diceAvg(sp.dice);
-      return hurt(v, 1 - resist(g), m, sp.dice[0] * (sp.dice[1] ** 2 - 1) / 12 * k * k);
-    }
-    if (sp.effect === 'drain') return hurt(v, 1 - resist(g), v.h / 2, 0);
+      hurt(v, p, m, sp.dice[0] * (sp.dice[1] ** 2 - 1) / 12 * k * k);
+    };
+    if (sp.effect === 'damage') return burn(1 - resist(g));
+    if (sp.effect === 'drain') return hurt(v, 1 - resist(g), drainMean(v.h), 0);
     const p = spellHitChance(V, sp, c, g);
     switch (sp.effect) {
       case 'sleep': return bind(v, 'asleep', p);
@@ -125,18 +127,22 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       case 'stone': return bind(v, 'stoned', p);
       case 'fear': return scare(v, p);
       case 'silence': v.sil = 1 - (1 - v.sil) * (1 - p); return;
-      case 'chaos':   // combat.js の chaosKind と同じ割合
-        if (!F.noSleep) bind(v, 'asleep', p * 0.25);
-        bind(v, 'paralyzed', p * 0.2);
-        v.sil = 1 - (1 - v.sil) * (1 - p * 0.25);
-        scare(v, p * 0.22);
-        if (!F.noStone) bind(v, 'stoned', p * 0.08);
+      case 'chaos': {
+        const o = CHAOS_ODDS;
+        burn(p * o.damage);
+        kill(v, p * o.dead);
+        if (!F.noSleep) bind(v, 'asleep', p * o.asleep);
+        bind(v, 'paralyzed', p * o.paralyzed);
+        v.sil = 1 - (1 - v.sil) * (1 - p * o.silenced);
+        scare(v, p * o.afraid);
+        if (!F.noStone) bind(v, 'stoned', p * o.stoned);
         return;
+      }
       default: return kill(v, p);   // 即死・祓う呪文
     }
   }
   const strike = (o) => (v) => {
-    const k = (1 + SOFT_MELEE * v.soft * (1 - v.stone)) * (1 - STONE_MELEE * v.stone);
+    const k = (1 + SOFT_MELEE * v.soft * (1 - v.stone)) * (1 + STONE_MELEE * v.stone);
     hurt(v, 1, o.mean * k, o.var * k * k, o.crit);
   };
 
@@ -172,9 +178,9 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
         else if (V.ac.get(t) > 0) return null;   // 1人の守りの呪文は、同じ仲間に重ねない
         else { W.ac = new Map(V.ac); W.ac.set(t, V.ac.get(t) + sp.amount); }
         return W;
-      case 'ward': case 'breathWard':
-        W[sp.effect] = Math.min(WARD_MAX, V[sp.effect] + wardAdd(c));
-        return W[sp.effect] - V[sp.effect] >= WARD_MIN_GAIN - 1e-9 ? W : null;
+      case 'ward':
+        W.ward = Math.min(WARD_MAX, V.ward + wardAdd(c));
+        return W.ward - V.ward >= WARD_MIN_GAIN - 1e-9 ? W : null;
       case 'unresist':
         if (V.resistCut >= RESIST_CUT_MAX || !G.some(x => x.g.mon.flags.resist)) return null;
         W.resistCut++;
@@ -196,6 +202,11 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       }
       default: return null;
     }
+  }
+  // 吸い取ったHPで、術者が癒える見込み（傷がなければ null）
+  function drained(c, g, on) {
+    const gain = Math.min(c.maxhp - V.hp.get(c), (1 - resist(g)) * on.reduce((s, v) => s + drainMean(v.h), 0) / on.length);
+    return gain > 0 ? { ...V, hp: new Map(V.hp).set(c, V.hp.get(c) + gain) } : null;
   }
   // 味方1人への呪文の相手：癒やすなら傷の深い3人、治すなら動けない仲間、守るなら前列
   function alliesFor(sp, c) {
@@ -228,12 +239,12 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       for (const xs of sets) {
         let on = xs.flatMap(live);
         if (sp.target === 'enemy' && sp.effect === 'stone' && on.some(v => !v.u.stoned)) on = on.filter(v => !v.u.stoned);
-        cands.push({ act: { type: 'spell', spell: sp.id, target: sp.target === 'all' ? undefined : xs[0].g }, on, one: sp.target === 'enemy', f, ac: acUp, acOn: acUp ? xs : [], cost: cost(c, sp) });
+        cands.push({ act: { type: 'spell', spell: sp.id, target: sp.target === 'all' ? undefined : xs[0].g }, on, one: sp.target === 'enemy', f, ac: acUp, acOn: acUp ? xs : [], W: sp.effect === 'drain' ? drained(c, xs[0].g, on) : null, cost: cost(c, sp) });
       }
     }
     if (B.surprise !== 'party') for (const sp of spells.get(c)) if (HEALING.includes(sp.effect) ? UTILITY.heal : UTILITY.guard) for (const t of alliesFor(sp, c)) {
       const W = helped(c, sp, t);
-      if (W) cands.push({ act: { type: 'spell', spell: sp.id, target: t || undefined }, W, cost: cost(c, sp) });
+      if (W) cands.push({ act: { type: 'spell', spell: sp.id, target: t || undefined }, on: [], f: () => {}, W, cost: cost(c, sp) });
     }
     if (!inFront) cands.push({ act: { type: 'parry' }, on: [], f: () => {}, v: 0 });
     if (!cands.length) return { type: 'parry' };
@@ -241,15 +252,17 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     const V0 = V;
     for (const a of cands) {
       if (a.v != null) continue;
-      if (a.W) { lookAs(a.W); a.v = J0 - loss() + a.W.keep - a.cost; lookAs(V0); }
-      else a.v = J0 - after(a) - a.cost;
+      if (a.W) lookAs(a.W);
+      a.v = J0 - after(a) + (a.W?.keep || 0) - a.cost;
+      if (a.W) lookAs(V0);
     }
     // 損になる行動は、ほかに得な行動があれば候補から外す（候補が多いと、少しずつでも選ばれてしまうため）
     if ((UTILITY.guard || UTILITY.heal) && cands.some(a => a.v > 0)) for (const a of cands) if (a.v <= 0 && a.act.type === 'spell') a.out = true;
     const best = Math.max(...cands.map(a => a.v)), scale = Math.max(1e-6, Math.abs(best)) * Math.max(1e-6, UTILITY.swing);
     let pick = R.weighted(cands.filter(a => !a.out), a => Math.exp((a.v - best) / scale));
     if (UTILITY.probe) pick = UTILITY.probe(c, cands, pick, B) || pick;   // 測定用：選んだ行動を差し替える
-    if (pick.W) lookAs(pick.W); else commit(pick);
+    if (pick.W) lookAs(pick.W);
+    commit(pick);
     return pick.act;
   };
 }

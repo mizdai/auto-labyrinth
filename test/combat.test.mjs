@@ -142,10 +142,10 @@ test('もとの決まり：〈魔導の結界〉は、軽減が5ポイント以�
     return [...chooseActions(g, B).values()].filter(a => a.spell === 'kekkai').length;
   };
   assert.equal(casts(0), 1, '結界がないのに張らない');
-  assert.equal(casts(0.14), 1, '1回張っただけで、重ねるのをやめた');
-  assert.equal(casts(0.125 + 0.125), 1, 'ちょうど5ポイント増えるのに、重ねない');
-  assert.equal(casts(0.14 + 0.14), 0, '2ポイントしか増えないのに、重ねた');
-  assert.equal(casts(0.3), 0, '上限に届いているのに、重ねた');
+  assert.equal(casts(0.28), 1, '1回張っただけで、重ねるのをやめた');
+  assert.equal(casts(0.45), 1, 'ちょうど5ポイント増えるのに、重ねない');
+  assert.equal(casts(0.48), 0, '2ポイントしか増えないのに、重ねた');
+  assert.equal(casts(0.5), 0, '上限に届いているのに、重ねた');
 }));
 
 test('逃走は、敵味方の誰よりも先に決まる：成功すればそのまま終わり、失敗すれば敵だけが動く', () => {
@@ -471,7 +471,7 @@ test('罠〈術者殺し〉は、呪文を使う仲間だけを麻痺か石化�
   assert.ok(stoned >= 5 && paralyzed >= 5, `作動${sprung} 石化${stoned} 麻痺${paralyzed}`);
 });
 
-test('〈生命の収奪〉は、敵が唱えても味方が唱えても、残りHPの半分までしか吸わない', () => {
+test('〈生命の収奪〉は、敵が唱えても味方が唱えても、HPを1〜8だけ残して吸い取る', () => {
   // 冒険者は〈生命の収奪〉だけを覚え、敵は邪教の大神官が唱える
   let ours = 0, theirs = 0;
   for (let seed = 1; seed <= 40; seed++) {
@@ -487,10 +487,10 @@ test('〈生命の収奪〉は、敵が唱えても味方が唱えても、残�
       const from = logs.length;
       if (it.next().done) break;
       const m = logs.slice(from).join('').match(/生命力を(\d+)吸い取った/);
-      if (m) { ours++; const [, was] = units.find(([u, h]) => h - u.hp === +m[1]); assert.ok(+m[1] <= was / 2, `${was}から${m[1]}`); }
+      if (m && +m[1]) { ours++; const [, was] = units.find(([u, h]) => h - u.hp === +m[1]); assert.ok(was - +m[1] >= 1 && was - +m[1] <= 8, `${was}から${m[1]}`); }
       if (logs.slice(0, from).at(-1)?.includes('大神官は〈生命の収奪〉')) {
         const hit = party.find(([c, h]) => c.hp < h);
-        if (hit) { theirs++; assert.ok(hit[1] - hit[0].hp <= hit[1] / 2, `${hit[1]}から${hit[0].hp}`); }
+        if (hit) { theirs++; assert.ok(hit[0].hp >= 1 && hit[0].hp <= 8, `${hit[1]}から${hit[0].hp}`); }
       }
     }
   }
@@ -719,7 +719,7 @@ test('魔物の呪文は、使えるいちばん上のレベルから50・30・2
   assert.deepEqual(g, { mage1: 28.6, mage3: 35.7, miasma: 35.7 });   // 守りを崩す呪文が外れるとLv2が空になり、Lv3とLv1の50：20で割り直す
 });
 
-test('〈魔導の結界〉は呪文、〈息吹の結界〉は息のダメージだけを減らし、どちらも状態異常は防がない', () => {
+test('〈魔導の結界〉は呪文と息のダメージを減らし、状態異常は防がない', () => {
   // 1体の敵と戦い、最初の1ターンに受けるダメージの合計と、麻痺・石化・封じの人数
   const run = (id, walls) => {
     let dmg = 0, ail = 0;
@@ -737,24 +737,22 @@ test('〈魔導の結界〉は呪文、〈息吹の結界〉は息のダメー�
     return { dmg, ail };
   };
   const ratio = (id, walls) => run(id, walls).dmg / run(id, {}).dmg;
-  assert.ok(ratio('elderdragon', { breathWard: 0.9 }) < 0.5, '〈息吹の結界〉が息を減らしていない');
-  assert.equal(ratio('elderdragon', { ward: 0.9 }), 1, '〈魔導の結界〉が息を減らしている');
-  assert.ok(ratio('archmage', { ward: 0.9 }) < 0.5, '〈魔導の結界〉が呪文を減らしていない');
-  assert.equal(ratio('archmage', { breathWard: 0.9 }), 1, '〈息吹の結界〉が呪文を減らしている');
+  assert.ok(ratio('elderdragon', { ward: 0.9 }) < 0.5, '息を減らしていない');
+  assert.ok(ratio('archmage', { ward: 0.9 }) < 0.5, '呪文を減らしていない');
   const ail = run('archmage', {}).ail;
   assert.ok(ail > 0);
-  assert.equal(run('archmage', { ward: 0.9, breathWard: 0.9 }).ail, ail, '障壁が状態異常を防いでいる');
+  assert.equal(run('archmage', { ward: 0.9 }).ail, ail, '障壁が状態異常を防いでいる');
 });
 
-test('もとの決まり：自動戦闘は、息を吐く魔物に〈息吹の結界〉、呪文を使う魔物に〈魔導の結界〉を張る', () => byRules(() => {
+test('もとの決まり：自動戦闘は、息を吐く魔物と呪文を使う魔物に〈魔導の結界〉を1ターンに1回張る', () => byRules(() => {
   const walls = (id) => {
     const g = partyAt(1, 25, 9);
-    const B = { groups: [makeGroup(MONSTERS[id], 3)], round: 1, partyAC: 0, baseAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
-    return [...chooseActions(g, B).values()].map(a => a.spell).filter(s => s === 'ibuki' || s === 'kekkai').sort();
+    const B = { groups: [makeGroup(MONSTERS[id], 3)], round: 1, partyAC: 0, baseAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    return [...chooseActions(g, B).values()].map(a => a.spell).filter(s => s === 'kekkai');
   };
-  assert.deepEqual(walls('poisondragon'), ['ibuki']);
+  assert.deepEqual(walls('poisondragon'), ['kekkai']);
   assert.deepEqual(walls('greaterdemon'), ['kekkai']);
-  assert.deepEqual(walls('nightmare'), ['ibuki', 'kekkai']);
+  assert.deepEqual(walls('nightmare'), ['kekkai']);
 }));
 
 test('魔物ごとに足した呪文は唱え、外した呪文は唱えない。書いていない魔物は共通のリストのまま', () => {
@@ -853,7 +851,7 @@ test('自動戦闘は、同じターンに〈魔力の盾〉を同じ仲間へ�
   const plan = (front, back, seed) => {
     const g = partyAt(seed, 12, 6);
     g.party.forEach((c, i) => { c.spells = i < front ? ['kagemi'] : i >= 6 - back ? ['katame'] : []; c.mp.mage = c.mp.mage.map(() => 9); c.hp = c.maxhp; });
-    const B = { groups: [makeGroup(MONSTERS.minotaur, 3)], round: 1, partyAC: 0, baseAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    const B = { groups: [makeGroup(MONSTERS.minotaur, 3)], round: 1, partyAC: 0, baseAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
     const acts = [...chooseActions(g, B)];
     return { robes: acts.filter(([, a]) => a.spell === 'kagemi').map(([c]) => c), shields: acts.filter(([, a]) => a.spell === 'katame').map(([, a]) => a.target) };
   };
@@ -891,7 +889,7 @@ test('もとの決まり：〈石化の睨み〉を選ぶ場面で、前列は�
     for (const c of g.party) { c.mp.mage = c.mp.mage.map(() => 9); c.hp = c.maxhp; }
     const at = i => {
       g.party.forEach((c, j) => { c.spells = j === i ? ['nirami'] : []; });
-      const B = { groups: [makeGroup(MONSTERS.titan, 2)], round: 4, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+      const B = { groups: [makeGroup(MONSTERS.titan, 2)], round: 4, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
       const a = chooseActions(g, B).get(g.party[i]);
       return a.type === 'spell' ? a.spell : a.type;
     };
@@ -911,7 +909,7 @@ function picks(mon, n, spells, who, { hp = null, level = 15, tweak = () => {} } 
     const grp = makeGroup(MONSTERS[mon], n);
     if (hp) for (const u of grp.units) u.hp = u.max = hp;
     tweak(grp);
-    const B = { groups: [grp], round: 4, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    const B = { groups: [grp], round: 4, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
     const acts = chooseActions(g, B);
     out.push(who.map(j => { const a = acts.get(g.party[j]); return a.spell || a.type; }));
   }
@@ -935,7 +933,7 @@ test('有用度：先に決めた仲間の行動を差し引くので、同じ1�
     const g = partyAt(seed, 15, 9);
     g.party.forEach((c, j) => { c.spells = j >= 4 ? ['inochitori'] : []; c.mp.priest.fill(9); c.hp = c.maxhp; });
     const mon = { ...MONSTERS.elderdragon, flags: { ...MONSTERS.elderdragon.flags, resist: 0 } };
-    const B = { groups: [makeGroup(mon, 1), makeGroup(mon, 1)], round: 4, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    const B = { groups: [makeGroup(mon, 1), makeGroup(mon, 1)], round: 4, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
     const acts = chooseActions(g, B);
     if (acts.get(g.party[4]).target !== acts.get(g.party[5]).target) apart++;
   }
@@ -946,7 +944,7 @@ test('有用度：深手の仲間は癒やし、無傷の仲間には回復を�
   const run = (seed, spell, tweak) => {
     const g = partyAt(seed, 15, 9);
     g.party.forEach((c, j) => { c.spells = j === 5 ? [spell] : []; c.mp.mage.fill(9); c.mp.priest.fill(9); c.hp = c.maxhp; });
-    const B = { groups: [makeGroup(MONSTERS.poisondragon, 2)], round: 1, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, breathWard: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    const B = { groups: [makeGroup(MONSTERS.poisondragon, 2)], round: 1, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
     tweak(g, B);
     return chooseActions(g, B).get(g.party[5]);
   };
@@ -955,8 +953,8 @@ test('有用度：深手の仲間は癒やし、無傷の仲間には回復を�
     const a = run(s, 'ooiyashi', g => { g.party[1].hp = Math.ceil(g.party[1].maxhp * 0.2); });
     if (a.spell === 'ooiyashi') { healed++; assert.equal(a.target.hp < a.target.maxhp * 0.5, true); }
     if (run(s, 'ooiyashi', () => {}).spell) waste++;
-    if (run(s, 'ibuki', () => {}).spell) wall++;
-    assert.notEqual(run(s, 'ibuki', (g, B) => { B.breathWard = 0.28; }).spell, 'ibuki');
+    if (run(s, 'kekkai', () => {}).spell) wall++;
+    assert.notEqual(run(s, 'kekkai', (g, B) => { B.ward = 0.48; }).spell, 'kekkai');
   }
   assert.ok(healed >= 25, `${healed}`);
   assert.equal(waste, 0);
@@ -969,4 +967,94 @@ test('有用度：揺らぎが大きいほど、同じ場面での行動が散�
     try { return new Set(picks('troll', 4, ['homura', 'hyouga', 'raimei', 'ishikure', 'shinigami'], [5]).flat()).size; } finally { UTILITY.swing = keep; }
   };
   assert.ok(kinds(0.5) > kinds(0.01));
+});
+
+// 呪文を持たないLv25のパーティと、HPが hp の魔物2体（prep で手を加える）
+const duel = (seed, id, hp, prep = () => {}) => {
+  const g = partyAt(seed, 25, 9);
+  g.party.forEach((c, j) => { c.spells = []; c.hp = c.maxhp = 99999; if (j < 3) c.equip.weapon = null; });
+  const grp = makeGroup(MONSTERS[id], 2);
+  for (const u of grp.units) u.hp = u.max = hp;
+  prep(g, grp);
+  return { g, grp };
+};
+
+test('石化した敵への打撃は、半減しない', () => {
+  const dealt = (stoned) => {
+    let sum = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const { g, grp } = duel(seed, 'ogre', 99999, (g, grp) => { for (const u of grp.units) if (stoned) u.stoned = 99; });
+      const it = battle(g, [grp], { noRun: true });
+      while (!it.next().done && g.battle.round <= 1);
+      sum += grp.units.reduce((s, u) => s + 99999 - u.hp, 0);
+    }
+    return sum;
+  };
+  assert.ok(dealt(true) >= dealt(false) * 0.95);
+});
+
+test('怯えた者が与えるダメージは、敵も味方も半分になる', () => {
+  const run = (who) => {
+    let ours = 0, theirs = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      const { g, grp } = duel(seed, 'ogre', 99999);
+      const it = battle(g, [grp], { noRun: true });
+      it.next();
+      for (let i = 0; i < 400; i++) {
+        if (who === 'foe') for (const u of grp.units) u.afraid = 9;
+        if (who === 'party') for (const c of g.party) c._afraid = 9;
+        if (it.next().done || g.battle.round > 3) break;
+      }
+      ours += grp.units.reduce((s, u) => s + 99999 - u.hp, 0);
+      theirs += g.party.reduce((s, c) => s + 99999 - c.hp, 0);
+    }
+    return { ours, theirs };
+  };
+  // 半分の確率で動けず、動けてもダメージは半分：合わせて約4分の1
+  const base = run(), foe = run('foe'), party = run('party');
+  assert.ok(foe.theirs < base.theirs * 0.35 && foe.theirs > base.theirs * 0.15, `敵 ${foe.theirs / base.theirs}`);
+  assert.ok(party.ours < base.ours * 0.35 && party.ours > base.ours * 0.15, `味方 ${party.ours / base.ours}`);
+});
+
+test('〈災厄の嵐〉は、大ダメージ・即死・状態異常から2つまでを、1体ごとに起こす。敵が唱えたときも同じ', () => {
+  const dice = SPELL_BY_ID.midare.dice;
+  let cast = 0, slain = 0, burnt = 0, ail = 0, both = 0;
+  forcing('midare', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const { g, grp } = duel(seed, 'ogre', 5000, g => g.party.forEach((c, j) => { c.spells = j === 5 ? ['midare'] : []; c.mp.mage.fill(9); }));
+      const it = battle(g, [grp], { noRun: true });
+      const said = () => g.logs.at(-1)?.text.includes('〈災厄の嵐〉を唱えた');
+      for (let i = 0; i < 200 && !said() && !it.next().done; i++);
+      if (!said()) continue;
+      const bad = (u) => [u.asleep, u.paralyzed, u.silenced, u.afraid, u.stoned].map(x => +x || 0);
+      const was = grp.units.map(u => [u.hp, bad(u)]);
+      it.next();
+      cast++;
+      grp.units.forEach((u, i) => {
+        if (was[i][0] <= 0) return;
+        const d = was[i][0] - u.hp, now = bad(u), changed = now.filter((x, k) => x > was[i][1][k]).length;
+        assert.ok(changed <= 2, `${changed}`);
+        if (u.hp <= 0) { slain++; assert.equal(changed, 0); return; }
+        if (d) { burnt++; assert.ok(d >= dice[0] * 0.5 && d <= dice[0] * dice[1] * 2, `${d}`); assert.ok(changed <= 1); }
+        if (changed) ail++;
+        if (changed && d) both++;
+      });
+    }
+  });
+  assert.ok(cast >= 40 && slain >= 5 && burnt >= 8 && ail > burnt && both > 0, `唱えた${cast} 即死${slain} ダメージ${burnt} 異常${ail} 両方${both}`);
+  let hurt = 0, dead = 0, calm = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const { g } = duel(seed, 'ogre', 5000);
+    for (const c of g.party) c.hp = c.maxhp = 99999;
+    const lich = makeGroup(MONSTERS.lich, 1); lich.units[0].hp = lich.units[0].max = 9999;
+    const it = battle(g, [lich], { noRun: true });
+    for (let i = 0; i < 100; i++) {
+      const cast = g.logs.at(-1)?.text.startsWith('リッチは〈災厄の嵐〉'), was = g.party.map(c => [c.hp, c.status]);
+      if (it.next().done) break;
+      if (!cast) continue;
+      const lost = g.party.filter((c, j) => c.status === 'dead' && was[j][1] !== 'dead').length, n = g.party.filter((c, j) => c.hp > 0 && c.hp < was[j][0]).length;
+      dead += lost; if (n) hurt++; else if (!lost) calm++;
+    }
+  }
+  assert.ok(hurt > 0 && dead > 0 && calm > 0, `ダメージあり${hurt} 即死${dead} なし${calm}`);
 });
