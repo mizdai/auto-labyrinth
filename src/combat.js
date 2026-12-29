@@ -575,7 +575,7 @@ const MON_MAGE = [
   [{ id: 'hyouga', all: DC('hyouga') }, { id: 'tsuranuki', single: DC('tsuranuki') }],
   [{ id: 'raimei', all: DC('raimei') }, { id: 'ugachi', single: DC('ugachi') }],
   [{ id: 'gouka', all: DC('gouka') }],
-  [{ id: 'metsubou', all: DC('metsubou') }],
+  [{ id: 'metsubou', all: DC('metsubou') }, { id: 'shinokaze', kill: 'all' }],
 ];
 const MON_PRIEST = [
   null,
@@ -583,10 +583,12 @@ const MON_PRIEST = [
   [{ id: 'shizume', silence: true }],
   [{ id: 'naoshi', heal: DC('naoshi') }, { id: 'hogushi', cures: ['paralyzed'] }],
   [{ id: 'seijin', all: DC('seijin') }, { id: 'ooiyashi', heal: DC('ooiyashi') }],
-  [{ id: 'ikazuchi', single: DC('ikazuchi') }, { id: 'shibire', paralyze: true }],
+  [{ id: 'ikazuchi', single: DC('ikazuchi') }, { id: 'shibire', paralyze: true }, { id: 'inochitori', kill: 'one' }],
   [{ id: 'suitori', drain: true }, { id: 'kaifuku', heal: 'full', cures: ['stoned', 'paralyzed'] }],
-  [{ id: 'tenbatsu', all: DC('tenbatsu') }, { id: 'mimegumi', heal: DC('mimegumi'), group: true }],
+  [{ id: 'tenbatsu', all: DC('tenbatsu') }, { id: 'mimegumi', heal: DC('mimegumi'), group: true }, { id: 'shinotsukai', kill: 'all' }],
 ];
+// 魔物の即死の呪文が冒険者1人の命を奪う確率（〈守りの結界〉の前）。急所攻撃と同じく、成功しても冒険者が抵抗できる
+const killChance = (id, m, t) => statusChance(id, m.lv, t.level) * (1 - statusResist(t, m.lv));
 
 // 敵の攻撃の見積もり：いまの敵が1ターンに与えるダメージの期待値を、味方の残りHPに対する割合で返す（AIが呪文の使いどころを決めるのに使う）。
 // 息と呪文は全員の残りHPと、打撃は狙われる前列の残りHPと比べる。眠り・麻痺・石化で動けない敵は数えない。
@@ -606,7 +608,7 @@ export function enemyPressure(game, B) {
       const p = Math.min(0.95, Math.max(0.05, (21 - need) / 20));
       return p * m.atk.reduce((s, a) => s + diceAvg(a), 0);
     });
-    const spell = ps ? avgOf(monsterSpells(m, B), sp => (sp.single ? diceAvg(sp.single) : sp.all ? diceAvg(sp.all) * alive.length : 0)) * cut : 0;
+    const spell = ps ? avgOf(monsterSpells(m, B), sp => (sp.kill ? alive.reduce((s, c) => s + c.hp * killChance(sp.id, m, c), 0) / (sp.kill === 'one' ? alive.length : 1) : sp.single ? diceAvg(sp.single) : sp.all ? diceAvg(sp.all) * alive.length : 0)) * cut : 0;
     for (const u of g.units) {
       if (u.hp <= 0 || isBound(u)) continue;
       const act = u.afraid > 0 ? 0.5 : 1;
@@ -691,6 +693,11 @@ function* monsterAction(game, B, g, u) {
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }
     else if (sp.stone) { const hit = []; for (const t of alive) if (t.status !== 'stoned' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'stoned'; hit.push(t); } if (hit.length) logEach(game, hit, 'は石になった！', 'bad'); else game.log('誰も石にならなかった。'); }
     else if (sp.stoneOne) { const t = R.pick(alive.filter(x => x.status !== 'stoned')); if (t && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'stoned'; logEach(game, [t], 'は石になった！', 'bad'); } else game.log(t ? `${t.name}は石にならなかった。` : '誰も石にならなかった。'); }
+    else if (sp.kill) {
+      const hit = (sp.kill === 'one' ? [R.pick(alive)] : alive).filter(t => R.chance(killChance(sp.id, m, t)) && !wardBlocks(B));
+      for (const t of hit) { t.hp = 0; t.status = 'dead'; t.poison = false; game.log(`${t.name}は死んだ…`, 'bad', FX(null, [[P(t), 'dmg']])); }
+      if (!hit.length) game.log('誰の命も奪えなかった。');
+    }
     else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, drainAmount(t.hp)); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }
     else if (sp.heal && sp.group) {
       const { g: tg } = monsterHealTarget(B, sp) || { g };

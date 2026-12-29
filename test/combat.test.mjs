@@ -582,3 +582,39 @@ test('魔術師呪文Lv2を使う魔物は〈石化の睨み〉を唱え、冒�
   assert.ok(stonedAfter(MONSTERS.sorcerer, '〈石化の睨み〉を唱えた') >= 3);
   assert.equal(stonedAfter(MONSTERS.apprentice, '〈石化の睨み〉を唱えた'), 0);
 });
+
+test('即死の呪文を使う魔物は冒険者の命を奪い、〈死の宣告〉で倒れるのは1回に1人だけ', () => {
+  // 呪文ごとに [唱えた回数, 倒れた人数, 1回で倒れた最大の人数]
+  const count = (m, spell, luk = 0) => {
+    let casts = 0, deaths = 0, most = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const g = partyAt(seed, 12, 9);
+      for (const c of g.party) { c.spells = []; c.stats.str = 1; c.stats.luk = luk; c.equip = { weapon: null }; c.hp = c.maxhp = 99999; }
+      const group = makeGroup(m, 1);
+      group.units[0].hp = group.units[0].max = 9999;
+      const log = g.log.bind(g);
+      let on = false, n = 0;
+      g.log = (t, ...a) => {
+        if (t.startsWith(m.name)) { on = t.includes(`〈${spell}〉を唱えた`); n = 0; if (on) casts++; }
+        else if (on && t.endsWith('は死んだ…')) { deaths++; most = Math.max(most, ++n); }
+        log(t, ...a);
+      };
+      const it = battle(g, [group], { noRun: true });
+      for (let i = 0; i < 300 && !it.next().done; i++);
+      for (const c of g.party) if (c.status === 'dead') assert.equal(c.hp, 0);
+    }
+    return { casts, deaths, most };
+  };
+  const one = count(MONSTERS.darkpriest, '死の宣告');
+  assert.ok(one.deaths > 0 && one.most === 1, JSON.stringify(one));
+  // 冒険者の抵抗（運など）が高いほど助かりやすい
+  const lucky = count(MONSTERS.darkpriest, '死の宣告', 70);
+  assert.ok(lucky.deaths / lucky.casts < one.deaths / one.casts * 0.5, JSON.stringify([one, lucky]));
+  for (const [m, spell] of [[MONSTERS.highpriest, '葬送の鐘'], [MONSTERS.lich, '死の風']]) {
+    const r = count(m, spell);
+    assert.ok(r.most >= 2, `${spell} ${JSON.stringify(r)}`);
+  }
+  // 使えるレベルが足りない魔物は唱えない
+  assert.equal(count(MONSTERS.cultist, '死の宣告').casts, 0);
+  assert.equal(count(MONSTERS.necromancer, '死の風').casts, 0);
+});
