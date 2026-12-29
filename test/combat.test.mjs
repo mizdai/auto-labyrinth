@@ -582,3 +582,26 @@ test('魔術師呪文Lv2を使う魔物は〈石化の睨み〉を唱え、冒�
   assert.ok(stonedAfter(MONSTERS.sorcerer, '〈石化の睨み〉を唱えた') >= 3);
   assert.equal(stonedAfter(MONSTERS.apprentice, '〈石化の睨み〉を唱えた'), 0);
 });
+
+test('魔術師呪文Lv5を使う魔物は〈静寂の帳〉を唱え、封じられた冒険者は戦闘が終わると元に戻る', () => {
+  const run = (id) => {
+    let casts = 0, sealed = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = partyAt(seed, 8, 9), lines = [], log = g.log.bind(g);
+      for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
+      g.log = (t, ...a) => { lines.push(t); log(t, ...a); };
+      const grp = makeGroup(MONSTERS[id], 1);
+      grp.units[0].hp = grp.units[0].max = 300;
+      const it = battle(g, [grp], { noRun: true });
+      let hit = false;
+      for (let i = 0; i < 600 && !it.next().done; i++) if (g.battle && g.party.some(c => c._silenced)) hit = true;
+      if (!g.battle) assert.ok(g.party.every(c => !c._silenced));
+      casts += lines.some(t => t.includes('〈静寂の帳〉を唱えた'));
+      sealed += hit;
+    }
+    return { casts, sealed };
+  };
+  const mage5 = run('archmage'), mage4 = run('banshee');
+  assert.ok(mage5.casts >= 3 && mage5.sealed >= 3, JSON.stringify(mage5));
+  assert.equal(mage4.casts, 0);
+});

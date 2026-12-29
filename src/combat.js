@@ -573,7 +573,7 @@ const MON_MAGE = [
   [{ id: 'tsurara', single: DC('tsurara') }, { id: 'nirami', stoneOne: true }],
   [{ id: 'homura', all: DC('homura') }],
   [{ id: 'hyouga', all: DC('hyouga') }, { id: 'tsuranuki', single: DC('tsuranuki') }],
-  [{ id: 'raimei', all: DC('raimei') }, { id: 'ugachi', single: DC('ugachi') }],
+  [{ id: 'raimei', all: DC('raimei') }, { id: 'ugachi', single: DC('ugachi') }, { id: 'shizumari', silence: true }],
   [{ id: 'gouka', all: DC('gouka') }],
   [{ id: 'metsubou', all: DC('metsubou') }],
 ];
