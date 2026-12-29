@@ -232,6 +232,9 @@ function* tryRun(game, B) {
   yield 1;
 }
 
+// 〈災厄の嵐〉で起きること（敵も味方も同じ割合）
+const chaosKind = (r) => (r < 0.25 ? 'asleep' : r < 0.45 ? 'paralyzed' : r < 0.7 ? 'silenced' : r < 0.92 ? 'afraid' : 'stoned');
+
 function* partyAction(game, B, c, act) {
   const party = game.party;
   if (c._afraid > 0 && R.chance(0.5)) { game.log(`${c.name}は怯えて動けない。`, 'bad', FX(P(c))); yield 1; return; }   // 魔物の怯えと同じ
@@ -248,7 +251,7 @@ function* partyAction(game, B, c, act) {
       const slay = !!(w && w.slay && (w.slay === g.mon.type || (w.slay === 'undead' && g.mon.flags.undead) || (w.slay === 'caster' && (g.mon.flags.mage || g.mon.flags.priest))));
       for (let i = 0; i < n && hp > 0; i++) {
         const roll = R.d(20);
-        const need = 15 - hitBonus(c) - g.mon.ac - (g.acMod || 0) + (B.monAC || 0) - (isBound(tgt) ? 5 : 0);
+        const need = 15 - hitBonus(c) - g.mon.ac - (g.acMod || 0) + (B.monAC || 0) + (tgt.acBuff || 0) - (isBound(tgt) ? 5 : 0);
         if (roll === 20 || (roll !== 1 && roll >= need)) {
           hits++;
           let d = Math.max(1, R.roll(weaponDice(c)) + strBonus(c));
@@ -474,12 +477,12 @@ function* castSpell(game, B, c, sp, target) {
       const byGroup = new Map();   // グループ → { 結果: 数 }
       for (const g of liveGroups(B)) for (const u of liveUnits(g)) {
         if (g.mon.flags.boss || isResisted(B, g) || !R.chance(vsMon(sp, c, g.mon))) continue;
-        const r = R.next();
         const hit = (k) => { const m = byGroup.get(g) || {}; m[k] = (m[k] || 0) + 1; byGroup.set(g, m); };
-        if (r < 0.25) { if (g.mon.flags.noSleep) continue; bind(u, 'asleep'); hit('を眠らせた'); }
-        else if (r < 0.45) { bind(u, 'paralyzed'); hit('を麻痺させた'); }
-        else if (r < 0.7) { u.silenced = true; hit('の呪文を封じた'); }
-        else if (r < 0.92) { u.afraid = R.range(2, 3); hit('を怯えさせた'); }
+        const kind = chaosKind(R.next());
+        if (kind === 'asleep') { if (g.mon.flags.noSleep) continue; bind(u, 'asleep'); hit('を眠らせた'); }
+        else if (kind === 'paralyzed') { bind(u, 'paralyzed'); hit('を麻痺させた'); }
+        else if (kind === 'silenced') { u.silenced = true; hit('の呪文を封じた'); }
+        else if (kind === 'afraid') { u.afraid = R.range(2, 3); hit('を怯えさせた'); }
         else { if (g.mon.flags.noStone) continue; bind(u, 'stoned'); hit('を石にした'); }
       }
       if (!byGroup.size) game.log('魔物たちには効かなかった。');
@@ -587,13 +590,15 @@ export const MON_ACT = {
   suitori: { drain: true }, kaifuku: { heal: 'full', cures: ['stoned', 'paralyzed'] },
   tenbatsu: { all: DC('tenbatsu') }, mimegumi: { heal: DC('mimegumi'), group: true }, shinotsukai: { kill: 'all' },
   ishikure: { stone: true },
+  kagemi: { guard: SPELL_BY_ID.kagemi.amount, self: true }, katame: { guard: SPELL_BY_ID.katame.amount },
+  shinigami: { kill: 'all', maxLv: SPELL_BY_ID.shinigami.maxLv }, midare: { chaos: true },
 };
 // 共通のリスト（foe: 'common'）：系統ごとに、呪文のレベル → 呪文
 const actsOf = (foe) => Object.keys(MON_ACT).filter(id => SPELL_BY_ID[id].foe === foe).map(id => ({ id, ...MON_ACT[id] }));
 const levelTable = (school) => [null, 1, 2, 3, 4, 5, 6, 7].map(l => l && actsOf('common').filter(sp => SPELL_BY_ID[sp.id].school === school && SPELL_BY_ID[sp.id].lv === l));
 const MON_SPELLS = { mage: levelTable('mage'), priest: levelTable('priest') };
 // 魔物の即死の呪文が冒険者1人の命を奪う確率。急所攻撃と同じく、成功しても冒険者が抵抗できる
-const killChance = (id, m, t) => statusChance(id, m.lv, t.level) * (1 - statusResist(t, m.lv));
+const killChance = (id, m, t) => (t.level > (MON_ACT[id].maxLv ?? Infinity) ? 0 : statusChance(id, m.lv, t.level) * (1 - statusResist(t, m.lv)));
 
 // 敵の攻撃の見積もり：いまの敵が1ターンに与えるダメージの期待値を、味方の残りHPに対する割合で返す（AIが呪文の使いどころを決めるのに使う）。
 // 息と呪文は全員の残りHPと、打撃は狙われる前列の残りHPと比べる。眠り・麻痺・石化で動けない敵は数えない。
@@ -613,7 +618,7 @@ export function enemyPressure(game, B) {
       const p = Math.min(0.95, Math.max(0.05, (21 - need) / 20));
       return p * m.atk.reduce((s, a) => s + diceAvg(a), 0);
     });
-    const pool = ps ? monsterSpells(m, B) : [];
+    const pool = ps ? monsterSpells(m, B, alive) : [];
     const spellDmg = (sp) => (sp.kill ? alive.reduce((s, c) => s + c.hp * killChance(sp.id, m, c), 0) / (sp.kill === 'one' ? alive.length : 1) : sp.single ? diceAvg(sp.single) : sp.all ? diceAvg(sp.all) * alive.length : 0);
     const spell = pool.reduce((s, sp) => s + sp.w * spellDmg(sp), 0) / Math.max(1, pool.reduce((s, sp) => s + sp.w, 0)) * cut;
     for (const u of g.units) {
@@ -637,10 +642,12 @@ export const SPELL_LEVEL_WEIGHTS = [50, 30, 20];
 // 魔術師と僧侶の両方の呪文を使う魔物は、それぞれのいちばん上のレベルから同じ重みを付ける。
 // - 魔物ごとに「+id」で足した呪文は、いちばん上のレベルの候補に入り、「-id」で外した呪文は候補に入らない
 // - 治療だけの呪文は、治す相手がいるときだけ候補に入る
-// - 守りを崩す呪文と、魔物の守りの呪文は、それぞれ1回の戦闘に1度まで
-export function monsterSpells(m, B) {
+// - 守りを崩す呪文と、魔物全体の守りの呪文は、それぞれ1回の戦闘に1度まで。1体の守りの呪文は、打撃の届く相手（前の2グループ）に1体1度まで
+// - 相手のLvに上限のある即死の呪文は、そのLv以下の冒険者がいるときだけ候補に入る
+// party は冒険者、u は唱える魔物（省くと、その魔物の種類の誰か1体が唱えられるかで見る）
+export function monsterSpells(m, B, party = [], u = null) {
   const pool = [];
-  const usable = (sp) => sp.ac ? !B.monAC : sp.weaken ? !B.weakened : sp.heal || !sp.cures || monsterHealTarget(B, sp);
+  const usable = (sp) => sp.guard ? !!monsterGuardTarget(B, sp, m, u) : sp.maxLv ? party.some(c => isAlive(c) && c.level <= sp.maxLv) : sp.ac ? !B.monAC : sp.weaken ? !B.weakened : sp.heal || !sp.cures || monsterHealTarget(B, sp);
   for (const school of ['mage', 'priest']) {
     const top = m.flags[school] || 0;
     for (let l = Math.max(1, top - SPELL_LEVEL_WEIGHTS.length + 1); l <= top; l++) {
@@ -650,6 +657,14 @@ export function monsterSpells(m, B) {
     }
   }
   return pool;
+}
+
+// 魔物が1体の守りを固める呪文をかける相手：打撃の届く前の2グループの、まだかかっていない仲間のうち、Lvの高いほう、同じならHPの多いほう。
+// 自分用（self）は、唱える魔物だけが相手。いなければ null
+function monsterGuardTarget(B, sp, m, u) {
+  const all = liveGroups(B).slice(0, 2).flatMap(g => liveUnits(g).map(x => ({ g, u: x }))).filter(x => !x.u.acBuff);
+  if (sp.self) return all.find(x => (u ? x.u === u : x.g.mon === m)) || null;
+  return all.sort((a, b) => b.g.mon.lv - a.g.mon.lv || b.u.hp - a.u.hp)[0] || null;
 }
 
 // 魔物の回復・治療の呪文をかける相手（グループ用の回復は、その相手がいる群れにかける）：別の群れも含めた仲間から選ぶ。いなければ null。
@@ -699,7 +714,7 @@ function* monsterAction(game, B, g, u) {
   // 呪文
   const mlv = m.flags.mage || 0, plv = m.flags.priest || 0;
   let pool;
-  if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(castRate(m)) && (pool = monsterSpells(m, B)).length) {
+  if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(castRate(m)) && (pool = monsterSpells(m, B, party, u)).length) {
     let sp = R.weighted(pool, x => x.w);
     if (sp.heal && !monsterHealTarget(B, sp)) sp = pool.find(s => !s.heal && !s.cures) || sp;
     game.log(`${m.name}は〈${SPELL_BY_ID[sp.id].name}〉を唱えた。`, 'bad', FX(G(g)));
@@ -724,6 +739,22 @@ function* monsterAction(game, B, g, u) {
     }
     else if (sp.stoneOne) { const t = R.pick(alive.filter(x => x.status !== 'stoned')); if (t && R.chance(statusChance(sp.id, m.lv, t.level))) { t.status = 'stoned'; logEach(game, [t], 'は石になった！', 'bad'); } else game.log(t ? `${t.name}は石にならなかった。` : '誰も石にならなかった。'); }
     else if (sp.ac) { B.monAC = (B.monAC || 0) + sp.ac; game.log(`魔物たちの守りが固くなった（AC-${sp.ac}）。`, 'bad', FX(null, liveGroups(B).map(x => [G(x), 'buff']))); }
+    else if (sp.guard) { const { g: tg, u: t } = monsterGuardTarget(B, sp, m, u); t.acBuff = sp.guard; game.log(`${tg.mon.name}の守りが固くなった（AC-${sp.guard}）。`, 'bad', FX(null, [[G(tg), 'buff']])); }
+    else if (sp.chaos) {   // 起きることと割合は、冒険者が唱えたときと同じ
+      const hits = { asleep: [], paralyzed: [], silenced: [], afraid: [], stoned: [] };
+      for (const t of alive) {
+        if (!R.chance(statusChance(sp.id, m.lv, t.level))) continue;
+        const kind = chaosKind(R.next());
+        if (kind === 'silenced') t._silenced = true;
+        else if (kind === 'afraid') t._afraid = R.range(2, 3);
+        else if (kind === 'stoned' ? t.status !== 'stoned' : t.status === 'ok') t.status = kind;
+        else continue;
+        hits[kind].push(t);
+      }
+      const DID = { asleep: 'は眠ってしまった。', paralyzed: 'は麻痺した！', silenced: 'は呪文を封じられた。', afraid: 'は怯えた。', stoned: 'は石になった！' };
+      for (const [k, who] of Object.entries(hits)) if (who.length) logEach(game, who, DID[k], 'bad');
+      if (!Object.values(hits).some(x => x.length)) game.log('誰にも効かなかった。');
+    }
     else if (sp.kill) {
       const hit = (sp.kill === 'one' ? [R.pick(alive)] : alive).filter(t => R.chance(killChance(sp.id, m, t)));
       for (const t of hit) { t.hp = 0; t.status = 'dead'; t.poison = false; game.log(`${t.name}は死んだ…`, 'bad', FX(null, [[P(t), 'dmg']])); }
