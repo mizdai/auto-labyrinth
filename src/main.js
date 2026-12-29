@@ -1,4 +1,5 @@
 // 画面・入力・メインループ
+import { TEMPERS } from './temper.js';
 import { floorName } from './floorname.js';
 import { Game, SAVE_KEY, FORMATIONS, formationKey, formationText, ALIGN_POLICIES, FRIENDLY_POLICIES, RESERVE_MAX } from './game.js';
 import { POLICIES, SPELL_USE, partyLevel, targetFloor, goalOf, goalReachable } from './ai.js';
@@ -538,7 +539,7 @@ function logReport() {
   const head = [
     `${$('#locFloor').textContent.trim()}　${$('#locName').textContent.trim()}　目標：${$('#infoGoal').textContent.trim()}`,
     `所持金 ${game.gold}G　持ち物 ${game.bag.length}/${BAG_MAX}　平均Lv ${partyLevel(game).toFixed(1)}　作戦：${(POLICIES[game.settings.policy] || {}).name || game.settings.policy}`,
-    ...game.party.map(c => `${c.name}　${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})　Lv${c.level}　AC${charAC(c)}　HP${c.hp}/${c.maxhp}　${STATUS_NAMES[c.status] || ''}`.trimEnd()),
+    ...game.party.map(c => `${c.name}　${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})　Lv${c.level}　AC${charAC(c)}　HP${c.hp}/${c.maxhp}　${TEMPERS[c.temper].name}　${STATUS_NAMES[c.status] || ''}`.trimEnd()),
   ];
   return [...head, '', ...game.logs.map(l => l.text)].join('\n');
 }
@@ -651,6 +652,7 @@ function openChar(c, back = null) {
   }).join('');
   openModal(`<div class="sheetScroll"><h2>${c.name}${markHtml(c)}</h2>
   <div>${RACES[c.race].name}・${ALIGN_NAMES[c.align]}・${cl.name}　Lv${c.level}　${c.age}歳</div>
+  <div>気質 ${TEMPERS[c.temper].name}</div>
   <div>HP ${c.hp}/${c.maxhp}　AC ${charAC(c)}　${STATUS_NAMES[c.status] || '健康'}${c.poison ? '・毒' : ''}</div>
   <div>経験値 ${c.exp.toLocaleString()}（次まで ${Math.max(0, expNext(c) - c.exp).toLocaleString()}）　倒した数 ${c.kills || 0}</div>
   ${goalRow(c)}

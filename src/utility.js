@@ -10,6 +10,7 @@ import { diceAvg, R } from './rng.js';
 import { SPELLS } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { canAct, isAlive } from './character.js';
+import { taste } from './temper.js';
 import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, WARD_MAX, WARD_MIN_GAIN, wardAdd } from './combat.js';
 
 export const UTILITY = {
@@ -22,12 +23,21 @@ export const UTILITY = {
   spellShare: 0.5,    // これからのターンに、呪文を使える仲間が攻撃呪文を唱える割合の見積もり
   bindWorth: 0.15,    // 止めることの値打ち（倒せばずっと動けないが、止めるだけでは戦いが長引く）
   sleepKeep: 0.25,    // 眠りはその中でもさらに割り引く（仲間が殴ると覚める）
+  temper: 1,          // 気質の効きの強さ（0：気質なし、1：temper.js の表のとおり）
+  temperAll: null,    // 測定用：全員をこの気質とみなす（temper.js の id）
   horizon: 8,         // 見通す長さの上限（ターン）
 };
 const avgTurns = (kind) => (BIND_TURNS[kind][0] + BIND_TURNS[kind][1]) / 2;
 const SOFT_MELEE = 1.4, STONE_MELEE = 0.2;   // 眠り・麻痺の相手には打撃が約2.4倍、石の相手には約1.2倍（当たりやすさを含む）
 const drainMean = (hp) => Math.max(0, hp - 4.5);   // 〈生命の収奪〉は1d8だけ残して吸い取る
 const FEAR_TURNS = 1.9;                      // 怯え：2〜3ターン、半分の確率で動けず、動けてもダメージは半分 ≒ 1.9行動分
+// 行動の種類が、気質の好み（temper.js）のどれに当てはまるか。書いていない効果（攻撃・即死・祓う呪文）と打撃は attack
+const KIND = {
+  sleep: { bind: 1 }, paralyze: { bind: 1 }, stone: { bind: 1 }, silence: { bind: 1 }, fear: { bind: 1 }, debuff: { bind: 0.5 },
+  chaos: { attack: 0.5, bind: 0.5 }, ac: { guard: 1 }, ward: { guard: 1 }, unresist: {}, heal: { heal: 1 }, fullheal: { heal: 1 }, cure: { heal: 1 },
+};
+const ATTACK = { attack: 1 };
+const temperOf = (c) => UTILITY.temperAll || c.temper;
 const HEALING = ['heal', 'fullheal', 'cure', 'revive'];
 
 // 標準正規分布の上側確率（ダメージの合計が残りHP以上になる確率に使う）
@@ -153,8 +163,11 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     const m = save(a.on);
     for (const x of a.acOn || []) x.ac += a.ac;
     let J = 0;
-    if (a.one) for (const v of a.on) { a.f(v); J += loss() / a.on.length; restore([v], [m[a.on.indexOf(v)]]); }
-    else { for (const v of a.on) a.f(v); J = loss(); restore(a.on, m); }
+    const s0 = a.on.reduce((t, v) => t + v.s, 0);
+    let s1 = 0;
+    if (a.one) for (const v of a.on) { a.f(v); J += loss() / a.on.length; s1 += v.s; restore([v], [m[a.on.indexOf(v)]]); }
+    else { for (const v of a.on) a.f(v); J = loss(); s1 = a.on.reduce((t, v) => t + v.s, 0); restore(a.on, m); }
+    a.finish = s0 > 0 ? 1 - s1 / s0 : 0;   // 仕留められる見込み
     for (const x of a.acOn || []) x.ac -= a.ac;
     return J;
   }
@@ -217,6 +230,8 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     const sick = alive.filter(t => t.status === 'stoned' || t.status === 'paralyzed');
     if (sp.effect === 'cure') return sick;
     const hurt = alive.filter(t => V.hp.get(t) < t.maxhp * 0.8).sort((a, b) => V.hp.get(a) / a.maxhp - V.hp.get(b) / b.maxhp).slice(0, 3);
+    // 自分を大事にする気質なら、もっと傷の深い仲間が3人いても、自分も候補に入れる
+    if (V.hp.get(c) < c.maxhp * 0.8 && !hurt.includes(c) && taste(temperOf(c), { self: 1 }, UTILITY.temper) > 1) hurt.push(c);
     return sp.effect === 'fullheal' ? [...new Set([...hurt, ...sick])] : hurt;
   }
   // 呪文1回の値打ち：残り回数が少ないほど、レベルが高いほど高い。同じ回数を回復にも使えるなら、その分も高く見る
@@ -224,6 +239,37 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     const left = c.mp[sp.school][sp.lv - 1];
     const heals = !HEALING.includes(sp.effect) && SPELLS.some(o => o.school === sp.school && o.lv === sp.lv && HEALING.includes(o.effect) && usable(c, o));
     return UTILITY.mpCost * mult * (0.4 + 0.1 * sp.lv) * 2 / (1 + left) * (heals ? 1.5 : 1);
+  }
+
+  // 呪文が、その相手に狙いどおり効く確率（打撃や守りは1とみなす）。〈災厄の嵐〉は、大ダメージが出る確率
+  function sureness(c, sp, g) {
+    if (!affects(sp, g)) return 1;   // AC を上げるだけの相手
+    if (sp.effect === 'damage' || sp.effect === 'drain') return 1 - resist(g);
+    return spellHitChance(V, sp, c, g) * (sp.effect === 'chaos' ? CHAOS_ODDS.damage : 1);
+  }
+  // 気質の好みを、得（gain）に掛ける。損になる行動は、好みでも得にはならない
+  function flavor(c, cands) {
+    if (!UTILITY.temper) return;
+    const top = Math.max(1e-9, ...U.map(v => v.t));
+    const each = (a, f) => a.on.reduce((s, v) => s + f(v), 0) / a.on.length;
+    const mine = cands.filter(a => a.gain > 0);
+    for (const a of mine) {
+      a.sure = a.sp && a.on.length ? each(a, v => sureness(c, a.sp, v.x.g)) : 1;
+      a.prize = a.gain / Math.max(0.05, a.sure);   // 当たったときの得
+    }
+    const prize = Math.max(...mine.map(a => a.prize));
+    for (const a of mine) {
+      const f = { ...(a.sp ? KIND[a.sp.effect] || ATTACK : ATTACK) };
+      if (a.on.length) {
+        f.gamble = (1 - a.sure) * a.prize / prize;
+        f.finish = a.finish;
+        f.danger = each(a, v => v.t) / top;
+        if (a.W) f.self = 0.5;   // 吸い取って、自分も癒える
+      } else if (a.act.target) f[a.act.target === c ? 'self' : 'ally'] = 1;
+      else if (a.sp.target === 'self') f.self = 1;
+      else f.self = f.ally = 0.5;
+      a.gain *= taste(temperOf(c), f, UTILITY.temper);
+    }
   }
 
   return function choose(c, inFront) {
@@ -239,23 +285,26 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       for (const xs of sets) {
         let on = xs.flatMap(live);
         if (sp.target === 'enemy' && sp.effect === 'stone' && on.some(v => !v.u.stoned)) on = on.filter(v => !v.u.stoned);
-        cands.push({ act: { type: 'spell', spell: sp.id, target: sp.target === 'all' ? undefined : xs[0].g }, on, one: sp.target === 'enemy', f, ac: acUp, acOn: acUp ? xs : [], W: sp.effect === 'drain' ? drained(c, xs[0].g, on) : null, cost: cost(c, sp) });
+        cands.push({ sp, act: { type: 'spell', spell: sp.id, target: sp.target === 'all' ? undefined : xs[0].g }, on, one: sp.target === 'enemy', f, ac: acUp, acOn: acUp ? xs : [], W: sp.effect === 'drain' ? drained(c, xs[0].g, on) : null, cost: cost(c, sp) });
       }
     }
     if (B.surprise !== 'party') for (const sp of spells.get(c)) if (HEALING.includes(sp.effect) ? UTILITY.heal : UTILITY.guard) for (const t of alliesFor(sp, c)) {
       const W = helped(c, sp, t);
-      if (W) cands.push({ act: { type: 'spell', spell: sp.id, target: t || undefined }, on: [], f: () => {}, W, cost: cost(c, sp) });
+      if (W) cands.push({ sp, act: { type: 'spell', spell: sp.id, target: t || undefined }, on: [], f: () => {}, W, cost: cost(c, sp) });
     }
     if (!inFront) cands.push({ act: { type: 'parry' }, on: [], f: () => {}, v: 0 });
     if (!cands.length) return { type: 'parry' };
     const J0 = loss();
+    U.forEach((v, i) => { v.t = T[i]; });
     const V0 = V;
     for (const a of cands) {
       if (a.v != null) continue;
       if (a.W) lookAs(a.W);
-      a.v = J0 - after(a) + (a.W?.keep || 0) - a.cost;
+      a.gain = J0 - after(a) + (a.W?.keep || 0);
       if (a.W) lookAs(V0);
     }
+    flavor(c, cands);
+    for (const a of cands) a.v ??= a.gain - a.cost;
     // 損になる行動は、ほかに得な行動があれば候補から外す（候補が多いと、少しずつでも選ばれてしまうため）
     if ((UTILITY.guard || UTILITY.heal) && cands.some(a => a.v > 0)) for (const a of cands) if (a.v <= 0 && a.act.type === 'spell') a.out = true;
     const best = Math.max(...cands.map(a => a.v)), scale = Math.max(1e-6, Math.abs(best)) * Math.max(1e-6, UTILITY.swing);

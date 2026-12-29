@@ -1,4 +1,5 @@
 // ゲーム全体の状態と進行（AIによる自動進行）
+import { temperFor } from './temper.js';
 import { floorName } from './floorname.js';
 import { townNames } from './townname.js';
 import { Rng, R, diceAvg } from './rng.js';
@@ -238,6 +239,7 @@ export class Game {
     // どちらもLv2なので、系統ごとの呪文の数と回数は変わらない
     if (!d.spellSwap) for (const c of [...g.party, ...g.reserve]) for (const k of ['spells', 'learned']) if (c[k]) c[k] = c[k].map(id => SPELL_SWAP[id] || id);
     for (const c of [...g.party, ...g.reserve]) replaceOldSpells(c);
+    for (const c of [...g.party, ...g.reserve]) c.temper ||= temperFor(g.seed, c.id);   // 気質ができる前の保存
     // 制覇したあと主を選び直していた頃の保存：最初に倒した主に戻す（いまは1つの冒険の中では変わらない）
     if (g.cleared && !d.bossFixed) g.bossId = firstBeatenBoss(d) || g.bossId;
     if (d.mapVersion === MAP_VERSION) {
