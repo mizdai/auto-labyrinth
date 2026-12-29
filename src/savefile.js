@@ -10,6 +10,7 @@ import { R } from './rng.js';
 import { getNextId, setNextId } from './character.js';
 import { CLASSES, RACES, ALIGN_NAMES, STATS, STATUS_NAMES, SPELL_BY_ID, OLD_SPELLS } from './data.js';
 import { ITEMS, SLOTS } from './items.js';
+import { TEMPERS } from './temper.js';
 import { W, H, MAX_FLOOR, MAP_VERSION, THEME_VERSION } from './dungeon.js';
 
 export const APP_ID = 'auto-labyrinth';
@@ -155,6 +156,7 @@ function isSettings(s) {
 function isChar(c) {
   return isObj(c) && isInt(c.id) && typeof c.name === 'string' && c.name !== ''
     && own(RACES, c.race) && own(CLASSES, c.cls) && own(ALIGN_NAMES, c.align) && own(STATUS_NAMES, c.status)
+    && opt(c.temper, k => own(TEMPERS, k))
     && isInt(c.level, 1, 9999) && ['exp', 'age', 'hp', 'maxhp'].every(k => isNum(c[k]))
     && ['weeks', 'kills', 'bonus', 'bossKills'].every(k => opt(c[k], isNum))
     && isObj(c.stats) && STATS.every(k => isNum(c.stats[k]))

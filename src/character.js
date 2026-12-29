@@ -2,6 +2,7 @@
 import { R, diceAvg } from './rng.js';
 import { RACES, CLASSES, STATS, STAT_NAMES, SPELLS, SPELL_BY_ID, NAME_SYLLABLES, NAME_SYLLABLES_SMALL, NAME_ENDINGS } from './data.js';
 import { ITEMS, SLOTS } from './items.js';
+import { TEMPER_IDS } from './temper.js';
 
 let nextId = 1;
 export function setNextId(n) { nextId = n; }
@@ -156,6 +157,7 @@ export function createCharacter(cls, opts = {}) {
   ch.maxhp = Math.max(3, c.hd + R.int(Math.ceil(c.hd * 0.5)) + vitBonus(ch));
   ch.hp = ch.maxhp;
   ch.spells = [];
+  ch.temper = R.pick(TEMPER_IDS);   // 気質（ずっと変わらない）
   learnSpells(ch);
   restoreMP(ch);
   return ch;
@@ -281,6 +283,7 @@ export function createRecruit(kind, alignOf, used = new Set()) {
   ch.maxhp = Math.max(3, c.hd + R.int(Math.ceil(c.hd * 0.5)) + vitBonus(ch));
   ch.hp = ch.maxhp;
   ch.spells = [];
+  ch.temper = R.pick(TEMPER_IDS);   // 気質（ずっと変わらない）
   learnSpells(ch);
   restoreMP(ch);
   return ch;
