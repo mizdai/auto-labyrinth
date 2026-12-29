@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { campPlan } from '../src/ai.js';
+import { campPlan, shouldReturn, partyCondition } from '../src/ai.js';
 import { SPELLS, SPELL_BY_ID } from '../src/data.js';
 import { knowsSpell } from '../src/character.js';
 
@@ -211,4 +211,22 @@ test('続いている〈聖域の加護〉と〈浮遊〉を「保護、浮遊�
   assert.equal(g.buffText(), '保護、浮遊');
   g.town().next();
   assert.equal(g.buffText(), '');
+});
+
+test('癒やしの呪文が尽きて傷が残れば、攻撃の呪文が残っていても引き返す。帰還の1回分は数えない', () => {
+  const { g, back } = campParty();
+  g.location = 'dungeon'; g.floor = 10; g.bag = [];
+  // 実際にあった場面のHP（合計62%。いちばん傷ついた仲間は35%をわずかに上回る）
+  const hp = [[130, 147], [59, 167], [85, 146], [121, 161], [79, 137], [75, 123]];
+  g.party.forEach((c, i) => { [c.hp, c.maxhp] = hp[i]; c.level = 17; c.exp = 0; c.mp.mage = [9, 9, 9, 9, 9, 0, 0]; });
+  back.mp.priest = [0, 9, 0, 0, 9, 1, 0];
+  assert.equal(campPlan(g), null, '野営で唱えられる癒やしの呪文が残っている');
+  assert.ok(partyCondition(g).healMP >= 0.15, 'MPの割合だけで帰る場面になっている');
+  assert.equal(shouldReturn(g), '回復の呪文が尽きた');
+  // 癒やしの呪文が残っているか、傷が浅ければ、探索を続ける
+  back.mp.priest[0] = 1;
+  assert.equal(shouldReturn(g), null);
+  back.mp.priest[0] = 0;
+  for (const c of g.party) c.hp = Math.ceil(c.maxhp * 0.7);
+  assert.equal(shouldReturn(g), null);
 });
