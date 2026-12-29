@@ -88,7 +88,7 @@ const RAW = [
   ['ghostwolf', 'ゴーストウルフ', 6, '6d8', 3, '1d8+2,1d8+2', '2d3', '5-7', 'spirit', 'noSleep resist10 physHalf swift'],
   ['mercenary', 'ソードマン', 6, '6d8', 2, '2d6+4,2d6+4', '1d4', '5-7', 'human', 'flee'],
   ['witchdoctor','呪医',           6, '5d8',  6, '1d6',           '1d3', '5-7', 'caster', 'priest4 mage2 cast70'],
-  ['gorgon',     'メデューサ',     7, '6d8',  4, '1d6',           '1d2', '6-8', 'caster', 'stone mage3 +ishikure -hibana -tsurara -nirami noStone resist20 cast70'],
+  ['gorgon',     'メデューサ',     7, '6d8',  4, '1d6',           '1d2', '6-8', 'caster', 'stone mage3 +ishikure -hibana -tsurara -nirami -kagemi -katame noStone resist20 cast70'],
   ['manticore',  'マンティコア',         7, '9d8',  3, '1d8+3,1d8+3,1d6+3', '1d3', '6-8', 'beast', 'poison'],
   ['cockatrice', 'コカトリス',     5, '3d8',  4, '1d4+5',         '2d2', '5-7', 'beast', 'stone noStone breath breathStone25'],
   ['icesprite',  '氷の精霊',         7, '7d8',  2, '1d8+5',         '1d3', '6-8', 'spirit', 'breath breathRate40 noSleep resist30'],

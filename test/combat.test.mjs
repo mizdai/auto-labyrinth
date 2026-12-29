@@ -712,7 +712,7 @@ test('〈魔導の結界〉は呪文、〈息吹の結界〉は息のダメー�
     let dmg = 0, ail = 0;
     for (let seed = 1; seed <= 150; seed++) {
       const g = partyAt(seed, 8, 9);
-      for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
+      for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; c.level = 9; }   // Lv9：〈死の囁き〉はLv8以下にだけ効く
       const grp = makeGroup(MONSTERS[id], 1);
       grp.units[0].hp = grp.units[0].max = 5000;
       const it = battle(g, [grp], { noRun: true });
@@ -745,9 +745,11 @@ test('自動戦闘は、息を吐く魔物に〈息吹の結界〉、呪文を�
 });
 
 test('魔物ごとに足した呪文は唱え、外した呪文は唱えない。書いていない魔物は共通のリストのまま', () => {
-  const ids = (m) => monsterSpells(m, { groups: [], monAC: 0, weakened: false }).map(sp => sp.id).sort();
+  // 1体の守りの呪文と〈死の囁き〉は相手がいるときだけ候補に入るので、その魔物とLv1の冒険者がいる場面で見る
+  const low = [{ hp: 1, status: 'ok', level: 1 }];
+  const ids = (m) => monsterSpells(m, { groups: [makeGroup(m, 1)], monAC: 0, weakened: false }, low).map(sp => sp.id).sort();
   assert.deepEqual(ids(MONSTERS.gorgon), ['hirumi', 'homura', 'ishikure', 'nemuri', 'yamikumo']);
-  assert.deepEqual(ids(MONSTERS.magician), ['hibana', 'hirumi', 'homura', 'nemuri', 'nirami', 'tsurara', 'yamikumo']);
+  assert.deepEqual(ids(MONSTERS.magician), ['hibana', 'hirumi', 'homura', 'kagemi', 'katame', 'nemuri', 'nirami', 'tsurara', 'yamikumo']);
   // 「+」に書けるのは foe が named の呪文、「-」に書けるのは、その魔物が唱えるはずだった common の呪文だけ
   for (const m of Object.values(MONSTERS)) {
     const common = ids({ ...m, addSpells: [], banSpells: [] });
@@ -764,4 +766,71 @@ test('どの呪文にも魔物の使い方の印があり、使う呪文にだ�
   }
   // 「指定した魔物だけ」の呪文は、誰かに書いてある
   for (const s of SPELLS.filter(s => s.foe === 'named')) assert.ok(Object.values(MONSTERS).some(m => m.addSpells.includes(s.id)), s.name);
+});
+
+test('〈魔力の衣〉は自分、〈魔力の盾〉は仲間1体の守りを、前の2グループの1体に1度だけ固める', () => {
+  const ids = (id, B, u) => monsterSpells(MONSTERS[id], B, [], u).map(sp => sp.id);
+  const B = { groups: [makeGroup(MONSTERS.orc, 1), makeGroup(MONSTERS.sorcerer, 1), makeGroup(MONSTERS.sorcerer, 1)] };
+  const [front, mid, back] = B.groups.map(g => g.units[0]);
+  assert.ok(ids('sorcerer', B, mid).includes('kagemi') && ids('sorcerer', B, mid).includes('katame'));
+  assert.ok(!ids('sorcerer', B, back).includes('kagemi') && ids('sorcerer', B, back).includes('katame'));   // 後ろの魔物は、自分には打撃が届かない
+  mid.acBuff = 3;
+  assert.ok(!ids('sorcerer', B, mid).includes('kagemi') && ids('sorcerer', B, mid).includes('katame'));
+  front.acBuff = 3;
+  assert.ok(!ids('sorcerer', B, back).includes('katame'));
+  // 実際の戦闘でも、1体のACは3までしか下がらない
+  let cast = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const g = partyAt(seed, 5, 3);
+    for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; c.equip = { weapon: null }; }
+    const grp = makeGroup(MONSTERS.sorcerer, 2);
+    for (const u of grp.units) u.hp = u.max = 300;
+    const it = battle(g, [grp], { noRun: true });
+    for (let i = 0; i < 200 && !it.next().done; i++);
+    for (const u of grp.units) { assert.ok([undefined, 3].includes(u.acBuff)); if (u.acBuff) cast++; }
+  }
+  assert.ok(cast > 0);
+});
+
+test('〈死の囁き〉はLv8以下の冒険者だけの命を奪い、いなければ唱えない', () => {
+  const ids = (party) => monsterSpells(MONSTERS.archmage, { groups: [] }, party).map(sp => sp.id);
+  const g = partyAt(1, 9, 8);
+  assert.ok(!ids(g.party).includes('shinigami'));
+  g.party[4].level = 8;
+  assert.ok(ids(g.party).includes('shinigami'));
+  g.party[4].status = 'dead'; g.party[4].hp = 0;
+  assert.ok(!ids(g.party).includes('shinigami'));
+  let low = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = partyAt(seed, 12, 8), weak = g.party[4];
+    weak.level = 6;
+    for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
+    const log = g.log.bind(g);
+    let on = false;
+    g.log = (t, ...a) => {
+      if (/を唱えた。$/.test(t)) on = t.includes('〈死の囁き〉');
+      else if (on && t.endsWith('は死んだ…')) { assert.equal(t, `${weak.name}は死んだ…`); low++; on = false; }
+      log(t, ...a);
+    };
+    const grp = makeGroup(MONSTERS.archmage, 1); grp.units[0].hp = grp.units[0].max = 9999;
+    const it = battle(g, [grp], { noRun: true });
+    for (let i = 0; i < 100 && !it.next().done; i++);
+  }
+  assert.ok(low > 0);
+});
+
+test('魔物の〈災厄の嵐〉は、眠り・麻痺・呪文封じ・恐怖・石化のどれかを冒険者にかける', () => {
+  const seen = new Set();
+  const DID = ['眠ってしまった', '麻痺した', '呪文を封じられた', '怯えた', '石になった'];
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = partyAt(seed, 12, 9);
+    for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
+    const log = g.log.bind(g);
+    let on = false;
+    g.log = (t, ...a) => { if (t.startsWith('リッチ')) on = t.includes('〈災厄の嵐〉'); else if (on) for (const d of DID) if (t.includes(d)) seen.add(d); log(t, ...a); };
+    const grp = makeGroup(MONSTERS.lich, 1); grp.units[0].hp = grp.units[0].max = 9999;
+    const it = battle(g, [grp], { noRun: true });
+    for (let i = 0; i < 100 && !it.next().done; i++);
+  }
+  assert.equal(seen.size, 5, [...seen].join());
 });
