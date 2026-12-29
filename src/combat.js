@@ -441,8 +441,9 @@ function* castSpell(game, B, c, sp, target) {
     case 'paralyze': {
       const g = B.groups.includes(target) && liveUnits(target).length ? target : liveGroups(B)[0];
       if (!g) return;
-      let n = 0;
-      for (const u of liveUnits(g)) {
+      let n = 0, units = liveUnits(g);
+      if (sp.target === 'enemy') { const free = units.filter(u => !u.stoned); units = [R.pick(free.length ? free : units)]; }   // 1体用は、まだ石になっていない相手を狙う
+      for (const u of units) {
         if (g.mon.flags.boss || (sp.effect === 'stone' && g.mon.flags.noStone) || (isResisted(B, g))) continue;
         if (!R.chance(vsMon(sp, c, g.mon))) continue;
         n++;
@@ -551,7 +552,7 @@ function onKill(B, g, u, killer) {
 // --- 魔物の行動 ---
 // 魔物が唱える呪文（名前は呪文の定義から引くので、名前を変えると連動する）
 // 状態異常の呪文の成功率（敵味方共通）：基本成功率 ＋（術者Lv − 対象Lv）× 3 ＋ 弱点補正。5〜95%
-const STATUS_BASE = { utatane: 50, nemuri: 50, shizume: 50, shizuka: 50, shizumari: 50, shibire: 50, ishikure: 45, hirumi: 50, osore: 50, midare: 60, shinokaze: 30, inochitori: 95, shinotsukai: 40, shinigami: 70, harai: 80, akumabarai: 90 };
+const STATUS_BASE = { utatane: 50, nemuri: 50, shizume: 50, shizumari: 50, shibire: 50, nirami: 40, ishikure: 45, hirumi: 50, osore: 50, midare: 60, shinokaze: 30, inochitori: 95, shinotsukai: 40, shinigami: 70, harai: 80, akumabarai: 90 };
 // 弱点補正：即死の呪文は、不死・悪魔・虫・巨像に効きにくい
 const TOUGH_KIND = (mon) => ['undead', 'demon', 'insect', 'golem'].includes(mon.type) || !!mon.flags.undead;
 const WEAK = { inochitori: (mon) => TOUGH_KIND(mon) ? -60 : 0, shinotsukai: (mon) => TOUGH_KIND(mon) ? -25 : 0 };
@@ -569,7 +570,7 @@ const DC = (id) => SPELL_BY_ID[id].dice;
 const MON_MAGE = [
   null,
   [{ id: 'hibana', single: DC('hibana') }, { id: 'nemuri', sleep: true }],
-  [{ id: 'tsurara', single: DC('tsurara') }],
+  [{ id: 'tsurara', single: DC('tsurara') }, { id: 'nirami', stoneOne: true }],
   [{ id: 'homura', all: DC('homura') }],
   [{ id: 'hyouga', all: DC('hyouga') }, { id: 'tsuranuki', single: DC('tsuranuki') }],
   [{ id: 'raimei', all: DC('raimei') }, { id: 'ugachi', single: DC('ugachi') }],
@@ -689,6 +690,7 @@ function* monsterAction(game, B, g, u) {
     else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t._silenced = true; hit.push(t); } if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad'); else game.log('呪文封じは効かなかった。'); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'paralyzed'; hit.push(t); } if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad'); else game.log('誰も麻痺しなかった。'); }
     else if (sp.stone) { const hit = []; for (const t of alive) if (t.status !== 'stoned' && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'stoned'; hit.push(t); } if (hit.length) logEach(game, hit, 'は石になった！', 'bad'); else game.log('誰も石にならなかった。'); }
+    else if (sp.stoneOne) { const t = R.pick(alive.filter(x => x.status !== 'stoned')); if (t && R.chance(statusChance(sp.id, m.lv, t.level)) && !wardBlocks(B)) { t.status = 'stoned'; logEach(game, [t], 'は石になった！', 'bad'); } else game.log(t ? `${t.name}は石にならなかった。` : '誰も石にならなかった。'); }
     else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, drainAmount(t.hp)); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }
     else if (sp.heal && sp.group) {
       const { g: tg } = monsterHealTarget(B, sp) || { g };

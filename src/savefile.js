@@ -8,7 +8,7 @@ import { Game, ALIGN_POLICIES, FRIENDLY_POLICIES } from './game.js';
 import { POLICIES } from './ai.js';
 import { R } from './rng.js';
 import { getNextId, setNextId } from './character.js';
-import { CLASSES, RACES, ALIGN_NAMES, STATS, STATUS_NAMES, SPELL_BY_ID } from './data.js';
+import { CLASSES, RACES, ALIGN_NAMES, STATS, STATUS_NAMES, SPELL_BY_ID, OLD_SPELLS } from './data.js';
 import { ITEMS, SLOTS } from './items.js';
 import { W, H, MAX_FLOOR, MAP_VERSION, THEME_VERSION } from './dungeon.js';
 
@@ -160,7 +160,7 @@ function isChar(c) {
     && isObj(c.stats) && STATS.every(k => isNum(c.stats[k]))
     && isObj(c.equip) && SLOTS.every(s => opt(c.equip[s], isEntry)) && opt(c.heldWeapon, isEntry)
     && isObj(c.mp) && ['mage', 'priest'].every(s => listOf(c.mp[s], isNum) && c.mp[s].length === 7)
-    && opt(c.spells, v => listOf(v, id => own(SPELL_BY_ID, id))) && opt(c.learned, v => listOf(v, id => typeof id === 'string'))
+    && opt(c.spells, v => listOf(v, id => own(SPELL_BY_ID, id) || own(OLD_SPELLS, id))) && opt(c.learned, v => listOf(v, id => typeof id === 'string'))
     && opt(c.history, v => listOf(v, k => own(CLASSES, k))) && opt(c.goal, v => typeof v === 'string')
     && opt(c.bio, v => listOf(v, b => isObj(b) && isNum(b.age) && typeof b.text === 'string'));
 }
