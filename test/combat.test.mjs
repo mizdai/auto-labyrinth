@@ -583,27 +583,25 @@ test('魔術師呪文Lv2を使う魔物は〈石化の睨み〉を唱え、冒�
   assert.equal(stonedAfter(MONSTERS.apprentice, '〈石化の睨み〉を唱えた'), 0);
 });
 
-test('魔物の守りの呪文は1回の戦闘に1度までで、そのあと魔物全体に打撃が当たりにくくなる', () => {
-  let cast = 0;
-  const swings = { before: [0, 0], after: [0, 0] };   // [振った行動の数, 外れた数]
-  for (let seed = 1; seed <= 120; seed++) {
-    const g = partyAt(seed, 6, 5);
-    for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 9999; }
-    const log = g.log;
-    let n = 0;
-    g.log = function (text, ...rest) {
-      if (/〈守護の(祈り|祝福)〉を唱えた/.test(text)) n++;
-      const m = /はオークを攻撃。(外れた)?/.exec(text);   // 唱えた司祭とは別の群れ
-      if (m) { const k = swings[n ? 'after' : 'before']; k[0]++; if (m[1]) k[1]++; }
-      return log.call(this, text, ...rest);
-    };
-    const orc = makeGroup(MONSTERS.orc, 4);
-    for (const u of orc.units) u.hp = u.max = 300;
-    fight(g, [orc, makeGroup(MONSTERS.cultist, 3)]);
-    assert.ok(n <= 1, `シード${seed} 守りの呪文を${n}回唱えた`);
-    cast += n;
-  }
-  assert.ok(cast >= 40, `守りの呪文がほとんど唱えられていない ${cast}`);
-  const miss = ([a, b]) => b / a;
-  assert.ok(miss(swings.after) > miss(swings.before), `守りの呪文のあとも、外れやすくなっていない ${JSON.stringify(swings)}`);
+test('魔術師呪文Lv5を使う魔物は〈静寂の帳〉を唱え、封じられた冒険者は戦闘が終わると元に戻る', () => {
+  const run = (id) => {
+    let casts = 0, sealed = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = partyAt(seed, 8, 9), lines = [], log = g.log.bind(g);
+      for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
+      g.log = (t, ...a) => { lines.push(t); log(t, ...a); };
+      const grp = makeGroup(MONSTERS[id], 1);
+      grp.units[0].hp = grp.units[0].max = 300;
+      const it = battle(g, [grp], { noRun: true });
+      let hit = false;
+      for (let i = 0; i < 600 && !it.next().done; i++) if (g.battle && g.party.some(c => c._silenced)) hit = true;
+      if (!g.battle) assert.ok(g.party.every(c => !c._silenced));
+      casts += lines.some(t => t.includes('〈静寂の帳〉を唱えた'));
+      sealed += hit;
+    }
+    return { casts, sealed };
+  };
+  const mage5 = run('archmage'), mage4 = run('banshee');
+  assert.ok(mage5.casts >= 3 && mage5.sealed >= 3, JSON.stringify(mage5));
+  assert.equal(mage4.casts, 0);
 });
