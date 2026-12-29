@@ -10,7 +10,7 @@ import { diceAvg, R } from './rng.js';
 import { SPELLS } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { canAct, isAlive } from './character.js';
-import { monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, WARD_MAX, WARD_MIN_GAIN, wardAdd } from './combat.js';
+import { CHAOS_DAMAGE, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, WARD_MAX, WARD_MIN_GAIN, wardAdd } from './combat.js';
 
 export const UTILITY = {
   on: true,           // true：有用度で選ぶ／false：もとの決まりで選ぶ（比較用）
@@ -114,11 +114,11 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
   function hit(c, sp, v) {
     const g = v.x.g, F = g.mon.flags;
     if (sp.effect === 'debuff' || !affects(sp, g)) return;
-    if (sp.dice) {
+    const burn = (p) => {
       const m = spellMean(c, sp, g), k = m / diceAvg(sp.dice);
-      hurt(v, 1 - resist(g), m, sp.dice[0] * (sp.dice[1] ** 2 - 1) / 12 * k * k);
-      if (sp.effect === 'damage' || F.boss) return;
-    }
+      hurt(v, p, m, sp.dice[0] * (sp.dice[1] ** 2 - 1) / 12 * k * k);
+    };
+    if (sp.effect === 'damage') return burn(1 - resist(g));
     if (sp.effect === 'drain') return hurt(v, 1 - resist(g), drainMean(v.h), 0);
     const p = spellHitChance(V, sp, c, g);
     switch (sp.effect) {
@@ -127,13 +127,16 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       case 'stone': return bind(v, 'stoned', p);
       case 'fear': return scare(v, p);
       case 'silence': v.sil = 1 - (1 - v.sil) * (1 - p); return;
-      case 'chaos':   // combat.js の chaosKind と同じ割合
-        if (!F.noSleep) bind(v, 'asleep', p * 0.25);
-        bind(v, 'paralyzed', p * 0.2);
-        v.sil = 1 - (1 - v.sil) * (1 - p * 0.25);
-        scare(v, p * 0.22);
-        if (!F.noStone) bind(v, 'stoned', p * 0.08);
+      case 'chaos': {   // combat.js の chaosKind と同じ割合
+        const q = p * (1 - CHAOS_DAMAGE);
+        burn(p * CHAOS_DAMAGE);
+        if (!F.noSleep) bind(v, 'asleep', q * 0.25);
+        bind(v, 'paralyzed', q * 0.2);
+        v.sil = 1 - (1 - v.sil) * (1 - q * 0.25);
+        scare(v, q * 0.22);
+        if (!F.noStone) bind(v, 'stoned', q * 0.08);
         return;
+      }
       default: return kill(v, p);   // 即死・祓う呪文
     }
   }
@@ -235,7 +238,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       for (const xs of sets) {
         let on = xs.flatMap(live);
         if (sp.target === 'enemy' && sp.effect === 'stone' && on.some(v => !v.u.stoned)) on = on.filter(v => !v.u.stoned);
-        cands.push({ act: { type: 'spell', spell: sp.id, target: sp.target === 'all' ? undefined : xs[0].g }, on, one: sp.target === 'enemy', f, ac: acUp, acOn: acUp ? xs : [], W: sp.effect === 'drain' ? drained(c, xs[0].g, on) : sp.blind ? { ...V, blind: new Map([...(V.blind || []), ...xs.map(x => [x.g, sp.blind])]) } : null, cost: cost(c, sp) });
+        cands.push({ act: { type: 'spell', spell: sp.id, target: sp.target === 'all' ? undefined : xs[0].g }, on, one: sp.target === 'enemy', f, ac: acUp, acOn: acUp ? xs : [], W: sp.effect === 'drain' ? drained(c, xs[0].g, on) : null, cost: cost(c, sp) });
       }
     }
     if (B.surprise !== 'party') for (const sp of spells.get(c)) if (HEALING.includes(sp.effect) ? UTILITY.heal : UTILITY.guard) for (const t of alliesFor(sp, c)) {

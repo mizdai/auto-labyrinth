@@ -85,14 +85,13 @@ export function affects(s, g) {
   const f = g.mon.flags;
   switch (s.effect) {
     case 'damage': return !s.only || !!f.undead;
-    case 'chaos': return true;   // ダメージはボスにも効く
     case 'silence': return !!(f.mage || f.priest) && liveUnits(g).some(u => !u.silenced);
     case 'sleep': return !f.boss && !f.noSleep;
     case 'stone': return !f.boss && !f.noStone;
     case 'death': return !f.boss && g.mon.lv <= s.maxLv;
     case 'dispel': return !f.boss && !!f.undead;
     case 'banish': return !f.boss && g.mon.type === 'demon';
-    case 'paralyze': case 'fear': case 'deathOne': case 'deathGroup': case 'deathAll': case 'drain': return !f.boss;
+    case 'paralyze': case 'fear': case 'deathOne': case 'deathGroup': case 'deathAll': case 'chaos': case 'drain': return !f.boss;
     default: return false;
   }
 }

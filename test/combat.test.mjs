@@ -789,7 +789,7 @@ test('〈魔力の衣〉は自分、〈魔力の盾〉は仲間1体の守りを�
   assert.ok(!ids('sorcerer', B, mid).includes('kagemi') && ids('sorcerer', B, mid).includes('katame'));
   front.acBuff = 3;
   assert.ok(!ids('sorcerer', B, back).includes('katame'));
-  // 実際の戦闘でも、1体のACは6までしか下がらない
+  // 実際の戦闘でも、1体への守りは1回分だけ（衣6、盾3）
   let cast = 0;
   for (let seed = 1; seed <= 20; seed++) {
     const g = partyAt(seed, 5, 3);
@@ -798,7 +798,7 @@ test('〈魔力の衣〉は自分、〈魔力の盾〉は仲間1体の守りを�
     for (const u of grp.units) u.hp = u.max = 300;
     const it = battle(g, [grp], { noRun: true });
     for (let i = 0; i < 200 && !it.next().done; i++);
-    for (const u of grp.units) { assert.ok([undefined, 6].includes(u.acBuff)); if (u.acBuff) cast++; }
+    for (const u of grp.units) { assert.ok([undefined, 3, 6].includes(u.acBuff)); if (u.acBuff) cast++; }
   }
   assert.ok(cast > 0);
 });
@@ -1016,37 +1016,39 @@ test('怯えた者が与えるダメージは、敵も味方も半分になる',
   assert.ok(party.ours < base.ours * 0.35 && party.ours > base.ours * 0.15, `味方 ${party.ours / base.ours}`);
 });
 
-test('〈災厄の嵐〉は、敵にダメージを与え、立っている相手に状態異常をかける', () => forcing('midare', () => {
+test('〈災厄の嵐〉は、一部の相手に大きなダメージ、ほかの相手に状態異常を与える。敵が唱えたときも同じ', () => {
   const dice = SPELL_BY_ID.midare.dice;
-  let cast = 0, ail = 0;
-  for (let seed = 1; seed <= 30; seed++) {
-    const { g, grp } = duel(seed, 'ogre', 5000, g => g.party.forEach((c, j) => { c.spells = j === 5 ? ['midare'] : []; c.mp.mage.fill(9); }));
-    const it = battle(g, [grp], { noRun: true });
-    const said = () => g.logs.at(-1)?.text.includes('〈災厄の嵐〉を唱えた');
-    for (let i = 0; i < 200 && !said() && !it.next().done; i++);
-    if (!said()) continue;
-    const was = grp.units.map(u => u.hp);
-    it.next();
-    grp.units.forEach((u, i) => assert.ok(was[i] - u.hp >= dice[0] * 0.5 && was[i] - u.hp <= dice[0] * dice[1] * 2, `${was[i] - u.hp}`));
-    cast++;
-    it.next();
-    if (grp.units.some(u => u.asleep || u.paralyzed || u.silenced || u.afraid || u.stoned)) ail++;
-  }
-  assert.ok(cast >= 20 && ail >= 10, `唱えた${cast} 異常${ail}`);
-}));
-
-test('〈惑わしの闇〉に包まれた群れの打撃は、当たりにくくなる', () => {
-  const taken = (blind) => {
-    let sum = 0;
-    for (let seed = 1; seed <= 80; seed++) {
-      const { g, grp } = duel(seed, 'ogre', 99999);
-      grp.blind = blind;
+  let cast = 0, burnt = 0, ail = 0, both = 0;
+  forcing('midare', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const { g, grp } = duel(seed, 'ogre', 5000, g => g.party.forEach((c, j) => { c.spells = j === 5 ? ['midare'] : []; c.mp.mage.fill(9); }));
       const it = battle(g, [grp], { noRun: true });
-      while (!it.next().done && g.battle.round <= 3);
-      sum += g.party.reduce((s, c) => s + 99999 - c.hp, 0);
+      const said = () => g.logs.at(-1)?.text.includes('〈災厄の嵐〉を唱えた');
+      for (let i = 0; i < 200 && !said() && !it.next().done; i++);
+      if (!said()) continue;
+      const bad = (u) => [u.asleep, u.paralyzed, u.silenced, u.afraid, u.stoned].join();
+      const was = grp.units.map(u => [u.hp, bad(u)]);
+      it.next();
+      cast++;
+      grp.units.forEach((u, i) => {
+        const d = was[i][0] - u.hp, changed = bad(u) !== was[i][1];
+        if (d) { burnt++; assert.ok(d >= dice[0] * 0.5 && d <= dice[0] * dice[1] * 2, `${d}`); }
+        if (changed) ail++;
+        if (d && changed && !was[i][1].match(/[1-9]/)) both++;
+      });
     }
-    return sum;
-  };
-  assert.ok(SPELL_BY_ID.yamikumo.blind > 0);
-  assert.ok(taken(SPELL_BY_ID.yamikumo.blind) < taken(0) * 0.95);
+  });
+  assert.ok(cast >= 40 && burnt >= 8 && ail > burnt && !both, `唱えた${cast} ダメージ${burnt} 異常${ail} 両方${both}`);
+  let hurt = 0, calm = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const { g } = duel(seed, 'ogre', 5000);
+    const lich = makeGroup(MONSTERS.lich, 1); lich.units[0].hp = lich.units[0].max = 9999;
+    const it = battle(g, [lich], { noRun: true });
+    for (let i = 0; i < 100; i++) {
+      const cast = g.logs.at(-1)?.text.startsWith('リッチは〈災厄の嵐〉'), hp = g.party.map(c => c.hp);
+      if (it.next().done) break;
+      if (cast) { const n = g.party.filter((c, j) => c.hp < hp[j]).length; assert.ok(n < 6); if (n) hurt++; else calm++; }
+    }
+  }
+  assert.ok(hurt > 0 && calm > 0, `ダメージあり${hurt} なし${calm}`);
 });
