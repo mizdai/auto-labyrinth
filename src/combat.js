@@ -115,7 +115,6 @@ const addHit = (hit, g, u) => hit.set(g, [...(hit.get(g) || []), u]);
 
 // 呪文封じ（敵も味方も）：ターンの終わりに、この確率で解ける（平均4ターン）
 export const SILENCE_END = 0.25;
-const hasSpells = (c) => Object.values(maxSlots(c)).some(l => l.some(v => v > 0));
 
 // 「素早い」魔物（swift）の、行動順の補正
 const SWIFT_INIT = 3;
@@ -214,8 +213,8 @@ export function* battle(game, groups, opts = {}) {
     logEach(game, woke.filter(c => c.status === 'asleep'), 'は目を覚ました。', '', c => { c.status = 'ok'; }, 'heal');
     // 倒れたり眠ったりしている仲間の恐怖は、何も言わずに消える
     for (const c of calmed) if (c.status === 'ok') logEach(game, [c], 'は恐怖から立ち直った。', '', () => { c._afraid = 0; }, 'heal'); else c._afraid = 0;
-    // 呪文封じが解けたことは、呪文を使える者だけ伝える。動けない仲間の分は、恐怖と同じく何も言わずに消える
-    for (const c of voiced) if (c.status === 'ok' && hasSpells(c)) logEach(game, [c], 'は呪文を唱えられるようになった。', '', () => { c._silenced = false; }, 'heal'); else c._silenced = false;
+    // 呪文封じが解けたことは、封じられたときと同じく、仲間なら誰の分も伝える（状態欄と行をそろえる）。動けない仲間と、呪文を使わない魔物の分は、何も言わずに消える
+    for (const c of voiced) if (c.status === 'ok') logEach(game, [c], 'は呪文を唱えられるようになった。', '', () => { c._silenced = false; }, 'heal'); else c._silenced = false;
     for (const g of B.groups) {
       const us = liveUnits(g).filter(u => u.voiced);
       for (const u of g.units) u.voiced = false;

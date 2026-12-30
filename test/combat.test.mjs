@@ -1375,8 +1375,8 @@ test('自然に治ったことをログで伝え、状態欄と「動ける数�
         assert.ok(x === `${n}は目を覚ました。` || x === `${n}は恐怖から立ち直った。` || /楽になった|完全に回復/.test(x)
           || prev.get(n) === '睡眠' && (x === `${n}は${/は(\d+)の/.exec(x)?.[1]}のダメージを受けた。` || /^パーティは.*ダメージを受けた|^\d+回ヒット/.test(x)), `「${x}」で、${n}が${prev.get(n)}→${v}`);
       }
-      // 呪文を使える仲間の沈黙は、解けたことを伝える行と同時に消える
-      for (const [n, v] of row) if (prev.get(n) === '沈黙' && ['', '毒'].includes(v) && Object.values(maxSlots(g.party.find(c => c.name === n))).flat().some(k => k > 0)) {
+      // 沈黙は、解けたことを伝える行と同時に消える
+      for (const [n, v] of row) if (prev.get(n) === '沈黙' && ['', '毒'].includes(v)) {
         assert.equal(x, `${n}は呪文を唱えられるようになった。`); seen.沈++;
       }
       if (/目を覚ました/.test(x)) seen.目++;
@@ -1461,7 +1461,7 @@ test('冒険者の眠りは、自分の番を1〜2回休むと覚め、ダメー
   assert.ok(slept >= 10 && rested >= 3 && hurtAwake >= 3, JSON.stringify({ slept, rested, hurtAwake }));
 });
 
-test('呪文封じは、敵も味方も、ターンの終わりに25%で解け、呪文を使える者だけログに出る', () => {
+test('呪文封じは、敵も味方も、ターンの終わりに25%で解け、呪文を使わない魔物の分だけはログに出さない', () => {
   const freed = { p: 0, m: 0 }, seen = { p: 0, m: 0 }, lines = [];
   for (let seed = 1; seed <= 60; seed++) {
     const g = partyAt(seed, 8, 5), log = g.log.bind(g);
