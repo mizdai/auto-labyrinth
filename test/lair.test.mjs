@@ -12,7 +12,7 @@ test('探索中に玄室から逃げたら、再挑戦するか町へ帰るか�
     R.s = seed;
     const g = Game.newGame({}, seed * 31 + 7);
     let waiting = false;   // 玄室から逃げて、まだどうするか決めていない
-    let inLair = false, cleared = 0, tripHome = null;
+    let inLair = false, cleared = 0, floor = g.floor, tripHome = null;
     g.onLog = (text) => {
       const at = `シード${seed}：${text}`;
       if (text === '玄室に入った。' || text.startsWith('帰り道はここしかない。')) {
@@ -40,6 +40,7 @@ test('探索中に玄室から逃げたら、再挑戦するか町へ帰るか�
     const it = g.run();
     for (let t = 0; t < 30_000 && !g.cleared; t++) {
       it.next();
+      if (g.floor !== floor) { floor = g.floor; inLair = false; }   // 階を移ると倒した玄室の記録も消えるので、下の数え方だけでは、済んだ玄室を見落とす
       if (g.lairsCleared.length !== cleared) { cleared = g.lairsCleared.length; inLair = false; }   // 勝ったか、戦わずに済んだ
       if (tripHome === g.stats.trips && g.location === 'dungeon') assert.equal(g.mode, 'return', '町へ帰ると決めたあとに探索へ戻った');
     }

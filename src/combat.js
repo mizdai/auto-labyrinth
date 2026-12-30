@@ -1,6 +1,6 @@
 // 戦闘処理（ジェネレーター。yield ごとに1メッセージ分の時間が進む）
 import { R, diceAvg } from './rng.js';
-import { MONSTERS, monstersForFloor, MON_HIT_LV, specialRate, breathRate, castRate, resistRate, RESIST_CUT_MAX } from './monsters.js';
+import { MONSTERS, monstersForFloor, MON_HIT_LV, specialRate, breathRate, castRate, resistRate, RESIST_CUT, RESIST_CUT_MAX } from './monsters.js';
 import { SPELLS, SPELL_BY_ID, CLASSES, ALIGN_NAMES } from './data.js';
 import { ITEMS } from './items.js';
 import {
@@ -470,7 +470,7 @@ function* castSpell(game, B, c, sp, target) {
     }
     case 'unresist': {
       B.resistCut = Math.min(RESIST_CUT_MAX, (B.resistCut || 0) + 1);
-      game.log(`魔物たちの守りの力が弱まった（呪文への抵抗が半分に）。`, '', FX(null, liveGroups(B).map(g => [G(g), 'st'])));
+      game.log(`魔物たちの守りの力が弱まった（呪文への抵抗を${Math.round(RESIST_CUT * 10)}割減）。`, '', FX(null, liveGroups(B).map(g => [G(g), 'st'])));
       yield 1; return;
     }
     case 'debuff':

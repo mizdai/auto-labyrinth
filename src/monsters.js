@@ -240,6 +240,7 @@ export function monstersForFloor(floor, seed) {
   return chosen;
 }
 
-// 呪文無効率：〈破魔の祈り〉1回ごとに、もとの値の1割ずつ下がる（パーティ全体で3回まで。戦闘が終わるまで続く）
-export const RESIST_CUT_MAX = 1;
-export const resistRate = (m, cut = 0) => (m.flags.resist || 0) * (cut ? 0.5 : 1);
+// 呪文無効率：〈破魔の祈り〉を唱えると、もとの値の4割が減る（70%なら42%。重ならない。戦闘が終わるまで続く）
+export const RESIST_CUT = 0.4;
+export const RESIST_CUT_MAX = 1;   // 効く回数
+export const resistRate = (m, cut = 0) => (m.flags.resist || 0) * (cut ? 1 - RESIST_CUT : 1);

@@ -7,7 +7,7 @@ import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance
 import { chooseActions, campPlan, RUN, strikeChance } from '../src/ai.js';
 import { UTILITY } from '../src/utility.js';
 import { SPELLS, SPELL_BY_ID } from '../src/data.js';
-import { MONSTERS } from '../src/monsters.js';
+import { MONSTERS, resistRate } from '../src/monsters.js';
 import { MAX_FLOOR } from '../src/dungeon.js';
 import { isAlive, learnSpells, maxSlots, numAttacks, restoreMP, rollMaxHP } from '../src/character.js';
 import { checkGame } from './lib/check.mjs';
@@ -1150,4 +1150,20 @@ test('自動戦闘は、同じターンに〈疾風の剣〉を同じ仲間へ�
     assert.ok(targets.every(t => g.party.indexOf(t) < 3), '後列にかけている');
   }
   assert.ok(casts >= 10, `〈疾風の剣〉を${casts}回しか使わず、確かめるのに足りない`);
+});
+
+test('〈破魔の祈り〉は、敵の呪文への抵抗を4割減らし、2回唱えても重ならない', () => {
+  const g = partyAt(1, 15, 10), m = MONSTERS.golem, cuts = [];
+  for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
+  const priest = g.party[5];
+  priest.spells = ['yaburi']; priest.mp.priest.fill(9);
+  const grp = makeGroup(m, 1); grp.units[0].hp = grp.units[0].max = 1e6;
+  const log = g.log.bind(g);
+  g.log = (t, ...r) => { if (/呪文への抵抗を4割減/.test(t)) cuts.push(resistRate(m, g.battle.resistCut)); return log(t, ...r); };
+  const it = battle(g, [grp], { noRun: true });
+  UTILITY.probe = (c, cands, pick) => c === priest ? { ...pick, act: { type: 'spell', spell: 'yaburi' } } : pick;
+  try { while (!it.next().done && g.battle && g.battle.round <= 12 && cuts.length < 2); } finally { UTILITY.probe = null; }
+  assert.equal(resistRate(m), 0.5);
+  assert.equal(cuts.length, 2);
+  for (const r of cuts) assert.ok(Math.abs(r - 0.3) < 1e-9, `${r}`);
 });
