@@ -74,9 +74,9 @@ function markHtml(c, compact) {
   const t = !compact && n >= 2 ? `✦${n}` : '✦';
   return `<span class="bossMark">${t}</span>`;
 }
-// パーティ欄と控えの表の「職」：性格-種族-職業(何職目か)-気質。どれも頭の1文字で表す（気質の6つは頭文字がすべて違う）
+// パーティ欄・控えの表・制覇の記録・コピーするログの「職」：種族-職業(何職目か)-性格-気質。人柄を表す性格と気質を並べる。どれも頭の1文字で表す（気質の6つは頭文字がすべて違う）
 function clsLabel(c) {
-  return `${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})-${TEMPERS[c.temper].name[0]}`;
+  return `${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})-${ALIGN_NAMES[c.align][0]}-${TEMPERS[c.temper].name[0]}`;
 }
 function save() {
   if (leaving || !game || game.battle || game.chestView) return;
@@ -543,7 +543,7 @@ function logReport() {
   const head = [
     `${$('#locFloor').textContent.trim()}　${$('#locName').textContent.trim()}　目標：${$('#infoGoal').textContent.trim()}`,
     `所持金 ${game.gold}G　持ち物 ${game.bag.length}/${BAG_MAX}　平均Lv ${partyLevel(game).toFixed(1)}　作戦：${(POLICIES[game.settings.policy] || {}).name || game.settings.policy}`,
-    ...game.party.map(c => `${c.name}　${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})　Lv${c.level}　AC${charAC(c)}　HP${c.hp}/${c.maxhp}　${TEMPERS[c.temper].name}　${STATUS_NAMES[c.status] || ''}`.trimEnd()),
+    ...game.party.map(c => `${c.name}　${clsLabel(c)}　Lv${c.level}　AC${charAC(c)}　HP${c.hp}/${c.maxhp}　${STATUS_NAMES[c.status] || ''}`.trimEnd()),
   ];
   return [...head, '', ...game.logs.map(l => l.text)].join('\n');
 }
@@ -569,7 +569,7 @@ async function copyText(text) {
 // 迷宮制覇：進行を止めて、記録を表示する
 function openVictory() {
   const st = game.stats;
-  const members = game.party.map(c => `<tr><td>${c.name}${markHtml(c, true)}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>Lv${c.level}</td></tr>`).join('');
+  const members = game.party.map(c => `<tr><td>${c.name}${markHtml(c, true)}</td><td>${clsLabel(c)}</td><td>Lv${c.level}</td></tr>`).join('');
   openModal(`<div class="sheetScroll"><h2 class="congrats">＊ おめでとう！ ＊</h2>
   <p>${game.lastBossName || '迷宮の主'}の首は寺院に封印され、国を覆っていた瘴気は晴れた。</p>
   <p>勇気ある者たちには、勲章が授けられた。</p>
@@ -655,8 +655,8 @@ function openChar(c, back = null) {
     return `<tr><td colspan="3" class="school">${SPELL_HEAD[sc]}</td></tr>${rows || '<tr><td colspan="3" class="spells">まだ使えない</td></tr>'}`;
   }).join('');
   openModal(`<div class="sheetScroll"><h2>${c.name}${markHtml(c)}</h2>
-  <div>${RACES[c.race].name}・${ALIGN_NAMES[c.align]}・${cl.name}　Lv${c.level}　${c.age}歳</div>
-  <div>気質 ${TEMPERS[c.temper].name}</div>
+  <div>${RACES[c.race].name}・${cl.name}　Lv${c.level}　${c.age}歳</div>
+  <div>性格 ${ALIGN_NAMES[c.align]}　気質 ${TEMPERS[c.temper].name}</div>
   <div>HP ${c.hp}/${c.maxhp}　AC ${charAC(c)}　${STATUS_NAMES[c.status] || '健康'}${c.poison ? '・毒' : ''}</div>
   <div>経験値 ${c.exp.toLocaleString()}（次まで ${Math.max(0, expNext(c) - c.exp).toLocaleString()}）　倒した数 ${c.kills || 0}</div>
   ${goalRow(c)}
