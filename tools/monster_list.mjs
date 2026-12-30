@@ -17,6 +17,7 @@ const traits = (m) => {
   for (const [ids, what] of [[m.addSpells, 'も唱える'], [m.banSpells, 'は唱えない']]) if (ids.length) o.push(ids.map(id => `〈${SPELL_BY_ID[id].name}〉`).join('') + what);
   if (f.mage || f.priest) o.push(`唱える確率${pct(castRate(m))}`);
   if (f.breath) o.push(`息を吐く${pct(breathRate(m))}`);
+  if (f.breathShare) o.push(`息の威力は残りHPの${f.breathShare}%`);
   if (f.breathStone) o.push(`息で石化${f.breathStone}%`);
   for (const [k, n] of [['poison', '毒'], ['paralyze', '麻痺'], ['stone', '石化'], ['drain', 'レベル吸収']]) {
     if (f[k]) o.push(n + (k === 'drain' ? f.drain : '') + (f[k + 'Rate'] != null && f[k + 'Rate'] / 100 !== SPECIAL_RATE[k] ? `（発生率${f[k + 'Rate']}%）` : ''));
@@ -32,7 +33,7 @@ const traits = (m) => {
   if (f.swift) o.push('素早い');
   if (f.slow) o.push('鈍い');
   if (f.flee) o.push('逃げる');
-  const known = ['boss', 'mage', 'priest', 'cast', 'breath', 'breathRate', 'breathStone', 'poison', 'paralyze', 'stone', 'drain', 'poisonRate', 'paralyzeRate', 'stoneRate', 'drainRate', 'crit', 'call', 'regen', 'resist', 'physHalf', 'spellHalf', 'noSleep', 'noStone', 'flee', 'swift', 'slow', 'undead'];
+  const known = ['boss', 'mage', 'priest', 'cast', 'breath', 'breathRate', 'breathStone', 'breathShare', 'poison', 'paralyze', 'stone', 'drain', 'poisonRate', 'paralyzeRate', 'stoneRate', 'drainRate', 'crit', 'call', 'regen', 'resist', 'physHalf', 'spellHalf', 'noSleep', 'noStone', 'flee', 'swift', 'slow', 'undead'];
   for (const k of Object.keys(f)) if (!known.includes(k)) throw new Error(`${m.id}: 一覧に書き方のない特徴 ${k}`);
   if (f.boss) o.push(`取り巻き：${BOSSES[m.id].escort.map(([id, n]) => MONSTERS[id].name + (n > 1 ? `×${n}` : '')).join('、')}`);
   return o.join('、') || '―';

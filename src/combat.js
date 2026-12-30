@@ -63,9 +63,9 @@ export function makeGroup(m, n) {
 export const BOSSES = {
   abysslord: { escort: [['greaterdemon', 2], ['deathknight', 2], ['lich', 1]],
     intro: ['禍々しい気配が満ちている…。', '「よくぞここまで来た。だがお前たちの旅はここで終わる」'] },
-  ancientdragon: { escort: [['elderdragon', 2], ['firedrake', 2], ['titan', 1]],
+  ancientdragon: { escort: [['elderdragon', 3], ['firedrake', 3], ['titan', 1]],
     intro: ['熱を帯びた風が吹きつけてくる…。', '巨大な影が身を起こし、地の底を揺るがす咆哮が響いた！'] },
-  undeadking: { escort: [['deathknight', 3], ['banshee', 4], ['lich', 3]],
+  undeadking: { escort: [['phantom', 4], ['deathknight', 4], ['lich', 4]],
     intro: ['凍てつくような死の気配が満ちている…。', '「また生者が来たか。その命、我が列に加えてやろう」'] },
 };
 export const BOSS_IDS = Object.keys(BOSSES);
@@ -513,7 +513,7 @@ function* castSpell(game, B, c, sp, target) {
       for (const g of liveGroups(B)) for (const u of liveUnits(g)) if (!g.mon.flags.boss && !isResisted(B, g) && R.chance(vsMon(sp, c, g.mon))) struck.push([g, u, chaosKinds()]);
       const did = new Map();   // 結果 → グループ → 数
       const hit = (g, k) => { if (!did.has(k)) did.set(k, new Map()); addHit(did.get(k), g); };
-      for (const [g, u, ks] of struck) if (ks.has('dead')) { onKill(B, g, u, c); hit(g, 'の命を奪った'); }
+      for (const [g, u, ks] of struck) if (ks.has('dead') && !R.chance(killResist(g.mon))) { onKill(B, g, u, c); hit(g, 'の命を奪った'); }
       const burnt = struck.filter(([, u, ks]) => u.hp > 0 && ks.has('damage')).map(([g, u]) => [g, u]);
       spellDamage(game, B, c, sp, burnt, true);
       for (const [g, u, ks] of struck) {
@@ -603,7 +603,10 @@ export function statusChance(spellId, casterLv, targetLv, weak = 0) {
   const p = (STATUS_BASE[spellId] ?? 50) + (casterLv - targetLv) * 3 + weak;
   return Math.max(5, Math.min(95, p)) / 100;
 }
-const vsMon = (sp, c, mon) => statusChance(sp.id, c.level, mon.lv, WEAK[sp.id] ? WEAK[sp.id](mon) : 0);
+// 命を奪う・祓う呪文には、効いたあとに魔物も抵抗できる（冒険者の statusResist と同じ役目。HPに関係なく倒せるので、強い魔物ほど効きにくくする）
+const KILLS = ['death', 'deathOne', 'deathGroup', 'deathAll', 'banish', 'dispel'];
+export const killResist = (mon) => mon.lv * 0.02;
+const vsMon = (sp, c, mon) => statusChance(sp.id, c.level, mon.lv, WEAK[sp.id] ? WEAK[sp.id](mon) : 0) * (KILLS.includes(sp.effect) ? 1 - killResist(mon) : 1);
 
 // 〈生命の収奪〉が吸い取るHP（敵も味方も同じ）：1d8だけ残して、すべて
 const drainAmount = (hp) => hp - Math.min(hp, R.d(8));

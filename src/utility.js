@@ -11,7 +11,7 @@ import { SPELLS } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { canAct, isAlive } from './character.js';
 import { taste } from './temper.js';
-import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, WARD_MAX, WARD_MIN_GAIN, wardAdd } from './combat.js';
+import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, WARD_MAX, WARD_MIN_GAIN, wardAdd, killResist } from './combat.js';
 
 export const UTILITY = {
   on: true,           // true：有用度で選ぶ／false：もとの決まりで選ぶ（比較用）
@@ -162,7 +162,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       case 'chaos': {
         const o = CHAOS_ODDS;
         burn(p * o.damage);
-        kill(v, p * o.dead);
+        kill(v, p * o.dead * (1 - killResist(g.mon)));
         if (!F.noSleep) bind(v, 'asleep', p * o.asleep);
         bind(v, 'paralyzed', p * o.paralyzed);
         v.sil = 1 - (1 - v.sil) * (1 - p * o.silenced);
