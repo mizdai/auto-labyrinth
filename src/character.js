@@ -500,8 +500,8 @@ export function itemScore(c, item) {
     if (item.slay) s += 2;
     return s;
   }
-  if (item.type === 'acc') return (item.ac || 0) * 3 + (item.regen ? 8 : 0) + (item.save ? 4 : 0);
-  return item.ac * 3 + (item.save ? 4 : 0);
+  // 防具と装身具：AC1につき3点、抵抗1%につき0.4点、毎ターンの回復は8点
+  return item.ac * 3 + Math.round((item.save || 0) * 100) * 0.4 + (item.regen ? 8 : 0);
 }
 // 魔物の状態異常の攻撃（毒・麻痺・石化・吸収・急所）とブレス（成功でダメージ半分）への抵抗率：20 ＋（自分のLv − 魔物のLv）× 2 ＋ 運（%）＋ 装飾品。5〜95%
 export function statusResist(c, monLv) {
