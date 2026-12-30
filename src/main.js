@@ -5,6 +5,7 @@ import { Game, SAVE_KEY, FORMATIONS, formationKey, formationText, ALIGN_POLICIES
 import { POLICIES, SPELL_USE, partyLevel, targetFloor, goalOf, goalReachable } from './ai.js';
 import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest, preloadTown } from './render.js';
 import { MONSTERS } from './monsters.js';
+import { untoldUnits } from './combat.js';
 import { loadNameOverrides } from './names.js';
 import { CLASSES, RACES, ALIGN_NAMES, STAT_NAMES, STATS, STATUS_NAMES } from './data.js';
 import { ITEMS, SLOTS, SLOT_NAMES, itemName, BAG_MAX, rareNames } from './items.js';
@@ -188,7 +189,7 @@ function render() {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const w = Math.round(rect.width * dpr), h = Math.round(rect.height * dpr);
   if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
-  if (game.battle) drawBattle(vctx, game, w, h, dpr);
+  if (game.battle) drawBattle(vctx, game, w, h, dpr, untoldUnits(logQueue.map(([, , , fx]) => fx)));
   else if (game.chestView) drawChest(vctx, game, w, h, dpr);
   else drawView(vctx, game, w, updateCam(performance.now()), h);
 
