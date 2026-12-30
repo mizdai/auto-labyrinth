@@ -9,7 +9,7 @@ import { untoldUnits } from './combat.js';
 import { loadNameOverrides } from './names.js';
 import { CLASSES, RACES, ALIGN_NAMES, STAT_NAMES, STATS, STATUS_NAMES } from './data.js';
 import { ITEMS, SLOTS, SLOT_NAMES, itemName, BAG_MAX, rareNames } from './items.js';
-import { charAC, rowOf, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './character.js';
+import { charAC, rowOf, needsCure, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './character.js';
 import { diceStr } from './rng.js';
 import { exportSave, importSave, SaveFileError } from './savefile.js';
 
@@ -232,11 +232,11 @@ function render() {
   const rows = (shownParty || partyRows()).map(r => ({ ...r, ...game.fx?.looks.get(r.c.id) }));   // レベルアップと転職は、行ごとに決めた値で見せる
   for (const r of rows) {
     const fxc = partyFx(r.c);
-    const cls = [!isAlive(r) ? 'dead' : (r.st ? 'bad' : ''), fxc.act ? 'act' : '', fxc.hit ? 'hit-' + fxc.hit : ''].filter(Boolean).join(' ');
+    const cls = [isAlive(r) ? '' : 'dead', fxc.act ? 'act' : '', fxc.hit ? 'hit-' + fxc.hit : ''].filter(Boolean).join(' ');
     const pct = r.maxhp ? Math.max(0, r.hp / r.maxhp) : 0;
     const tone = (x) => (x < 0.3 ? 'low' : x < 0.6 ? 'mid' : 'ok');
     html += `<tr class="${cls}" data-i="${r.c.id}"><td>${r.c.name}${markHtml(r.c, true)}</td><td>${clsLabel(r)}</td><td>${r.level}</td><td>${r.ac}</td>`
-      + `<td class="hp ${tone(pct)}">${r.hp}/${r.maxhp}</td><td class="mp ${tone(r.mp ?? 0)}">${r.mp === null ? '' : Math.round(r.mp * 100) + '%'}</td><td>${r.st}</td></tr>`;
+      + `<td class="hp ${tone(pct)}">${r.hp}/${r.maxhp}</td><td class="mp ${tone(r.mp ?? 0)}">${r.mp === null ? '' : Math.round(r.mp * 100) + '%'}</td><td class="${needsCure(r.st) ? 'ill' : ''}">${r.st}</td></tr>`;
   }
   // 6人に満たないときも空の行で埋めて、パーティ欄（とメッセージ欄）の高さを変えない
   for (let i = rows.length; i < 6; i++) html += '<tr class="empty"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
@@ -508,7 +508,7 @@ function openInfo(scroll = 0) {
   const bag = game.bag.map(e => rareHTML(itemName(e))).join('、') || 'なし';
   // 控えの冒険者：パーティ欄と同じ形の表（名前・職・Lv・状態）。行を押すとステータス画面
   const reserve = game.reserve.length ? `<table class="roster"><colgroup><col class="c-name"><col class="c-cls"><col class="c-lv"><col class="c-st"><col></colgroup><tr><th>名前</th><th>職</th><th>Lv</th><th>状態</th><th></th></tr>${game.reserve.map((c, i) =>
-    `<tr data-r="${i}" class="${['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : c.status !== 'ok' ? 'bad' : ''}"><td>${c.name}</td><td>${clsLabel(c)}</td><td>${c.level}</td><td>${STATUS_NAMES[c.status] || '待機'}</td><td></td></tr>`).join('')}</table>` : '<div>なし</div>';
+    `<tr data-r="${i}" class="${['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : ''}"><td>${c.name}</td><td>${clsLabel(c)}</td><td>${c.level}</td><td class="${needsCure(STATUS_NAMES[c.status]) ? 'ill' : ''}">${STATUS_NAMES[c.status] || '待機'}</td><td></td></tr>`).join('')}</table>` : '<div>なし</div>';
   openModal(`<div class="sheetScroll"><h2>冒険の記録</h2>
   <table>
   <tr><td>到達した最深部</td><td>地下${game.deepest}階</td></tr>
