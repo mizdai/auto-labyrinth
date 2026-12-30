@@ -1261,3 +1261,27 @@ test('パーティ欄の値は、何行かのログが続くとき、それを�
   }
   assert.ok(lines > 100 && seen.毒 + seen.石 > 0 && seen.死 > 0 && seen.麻痺 > 0, JSON.stringify({ lines, seen, names }));
 });
+
+test('パーティ欄のACには、全体の分と1人分の守りの両方が入り、行と同時に変わって、戦闘が終わると戻る', () => {
+  for (const spell of ['katame', 'kagemi']) forcing(spell, () => {
+    const g = partyAt(3, 14, 8), base = new Map(g.party.map(c => [c.name, rowOf(c).ac]));
+    g.dungeonAC = 2;
+    const ac = () => new Map(g.party.map(c => [c.name, rowOf(c, g.acBuff(c)).ac]));
+    for (const c of g.party) { c.spells = [spell]; c.mp.mage.fill(2); }
+    let prev = ac(), hits = 0;
+    for (const [n, v] of prev) assert.equal(v, base.get(n) - 2);
+    g.onLog = (x) => {
+      const m = /^(.+)の守りが固くなった（AC-(\d+)）。$/.exec(x), now = ac();
+      if (!x.startsWith('戦闘に勝利した')) for (const [n, v] of now) {   // 1人分の守りは、勝利の行で元に戻る
+        const mine = m && m[1] === n;
+        assert.equal(v, prev.get(n) - (mine ? Number(m[2]) : 0), `「${x}」で、${n}のACがずれた`);
+        if (mine) hits++;
+      }
+      prev = now;
+    };
+    const it = battle(g, [makeGroup(MONSTERS.orc, 4)], { noRun: true });
+    while (!it.next().done);
+    assert.ok(hits > 0, `${spell}を唱えない`);
+    for (const [n, v] of ac()) assert.equal(v, base.get(n) - 2, '戦闘のあと、ACが戻っていない');
+  });
+});

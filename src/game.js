@@ -199,6 +199,11 @@ export class Game {
     if (this.onLog) this.onLog(text, cls, fx);
   }
 
+  // 呪文で下がっているACの分：戦闘中は全体の分＋1人分（〈魔力の盾〉など）、迷宮では〈守護の聖域〉の分
+  acBuff(c) {
+    if (this.battle) return this.battle.partyAC + (c._acBuff || 0);
+    return this.location === 'dungeon' ? this.dungeonAC || 0 : 0;
+  }
   get F() { return getFloor(this.seed, this.floor); }
   get towns() { return townNames(this.seed); }
   // 城下町の施設に入る（key：inn・temple・shop・training・tavern）。ロケーション欄に施設名を出し、

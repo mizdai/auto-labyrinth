@@ -120,7 +120,7 @@ const IMPORTANT = /と遭遇した|と対峙した|は死んだ|灰になって|
 const logQueue = [];
 // 1手で何行もログが出るときは、パーティ欄に、いま出ている行のときの姿を見せる（最後の行が出たら null に戻し、いまの仲間をそのまま見せる）
 let shownParty = null;
-const partyRows = () => game.party.map(c => ({ c, ...rowOf(c, game.battle ? game.battle.partyAC : (game.location === 'dungeon' ? game.dungeonAC || 0 : 0)) }));
+const partyRows = () => game.party.map(c => ({ c, ...rowOf(c, game.acBuff(c)) }));
 function step() {
   const before = pendingLogs.length;
   const r = runner.next();
