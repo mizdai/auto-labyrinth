@@ -113,6 +113,19 @@ const RAW = [
   ['undeadking', '不死王ネフェス', 20, '65d10+120', -8, '4d8,4d8', '1d1', '0-0', 'undead', 'undead drain1 priest7 mage7 resist50 physHalf noSleep boss cast75'],
 ];
 
+// 戦闘の長さ：迷宮の主のほかの魔物は、上の表より硬くする（狙いは、地下4階以下の戦闘が平均4ターンほど）。
+// HPのサイコロの数は、Lv1で LONG_HP[0] 倍、Lvとともに増やして、LONG_LV 以上で LONG_HP[1] 倍（四捨五入）。
+// ACは、Lvと同じだけ下げる（LONG_LV まで）。打撃が外れるようになり、ACを上げる弱体化の呪文に意味が出る。
+// 息の威力（残りHPの半分）は、増やしたHPのぶんを割り引いて、表のHPのときと同じにする。経験値も、表のHPとACから計算する
+const LONG_HP = [1.4, 1.8], LONG_LV = 8;
+function toughen(m) {
+  if (m.flags.boss) return;
+  const base = diceAvg(m.hp), k = Math.min(1, (m.lv - 1) / (LONG_LV - 1));
+  m.hp = [Math.round(m.hp[0] * (LONG_HP[0] + (LONG_HP[1] - LONG_HP[0]) * k)), m.hp[1], m.hp[2]];
+  m.ac -= Math.min(LONG_LV, m.lv);
+  m.breathShare *= base / diceAvg(m.hp);
+}
+
 // 特殊攻撃の基本の発生率（打撃が当たったとき）。石化は使う魔物が少ないので、高めにして出番を確保する。このあと冒険者の抵抗の判定がある
 export const SPECIAL_RATE = { poison: 0.7, paralyze: 0.6, stone: 0.75, drain: 0.4 };
 export const specialRate = (m, k) => (m.flags[k + 'Rate'] != null ? m.flags[k + 'Rate'] / 100 : SPECIAL_RATE[k]);
@@ -172,6 +185,7 @@ for (const [id, name, lv, hp, ac, atk, grp, fl, type, flags] of RAW) {
     group: parseDice(grp),
     floors: [f1, f2],
     flags: {},
+    breathShare: 1 / 2,   // 息の威力：残りHPに対する割合（下で、迷宮の主は1/4に）
     addSpells: [], banSpells: [],
   };
   for (const tok of flags.split(/\s+/).filter(Boolean)) {
@@ -187,6 +201,8 @@ for (const [id, name, lv, hp, ac, atk, grp, fl, type, flags] of RAW) {
     m.exp = Math.round((Math.pow(lv, 2.1) * 30 + 10) * bonus);
   } else m.exp = Math.max(5, Math.round(EXP_K * Math.pow(monsterPower(m), EXP_E) / 5) * 5);
   m.gold = lv * 10 + 10;
+  if (m.flags.boss) m.breathShare = 1 / 4;
+  toughen(m);
   MONSTERS[id] = m;
 }
 
