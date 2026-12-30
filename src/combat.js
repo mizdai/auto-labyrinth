@@ -253,7 +253,7 @@ const chaosKinds = () => new Set(Array.from({ length: CHAOS_HITS }, () => { let 
 
 function* partyAction(game, B, c, act) {
   const party = game.party;
-  if (c._afraid > 0 && R.chance(0.5)) { game.log(`${c.name}は怯えて動けない。`, 'bad', FX(P(c))); yield 1; return; }   // 魔物の怯えと同じ
+  if (c._afraid > 0 && R.chance(0.5)) { game.log(`${c.name}は体がすくんで動けない。`, 'bad', FX(P(c))); yield 1; return; }   // 魔物の怯えと同じ
   switch (act.type) {
     case 'fight': {
       const idx = party.indexOf(c);
@@ -803,7 +803,7 @@ function* monsterAction(game, B, g, u) {
   const m = g.mon;
   const party = game.party;
   if (isBound(u)) { for (const k of ['asleep', 'paralyzed', 'stoned']) if (u[k] > 0) u[k]--; return; }
-  if (u.afraid > 0 && R.chance(0.5)) { game.log(`${m.name}は怯えて動けない。`, '', FX(G(g))); yield 1; return; }
+  if (u.afraid > 0 && R.chance(0.5)) { game.log(`${m.name}は体がすくんで動けない。`, '', FX(G(g))); yield 1; return; }
   const idx = B.groups.indexOf(g);
   // 逃走
   if (wantsToFlee(game, m, u) && R.chance(FLEE_CHANCE)) { u.hp = 0; game.log(`${m.name}は逃げ出した。`, '', FX(G(g))); yield 1; return; }
