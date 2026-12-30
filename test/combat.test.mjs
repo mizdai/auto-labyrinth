@@ -621,6 +621,10 @@ test('魔物の守りを崩す呪文は、1度の戦闘に1回だけパーティ
 });
 
 test('魔物の守りの呪文は1回の戦闘に1度までで、そのあと魔物全体に打撃が当たりにくくなる', () => {
+  // 劣る行動も選ばせて、守りの呪文の前から、司祭だけでなくオークも殴るようにする
+  const { cutoff } = UTILITY;
+  UTILITY.cutoff = 0;
+  try {
   let cast = 0;
   const swings = { before: [0, 0], after: [0, 0] };   // [振った行動の数, 外れた数]
   for (let seed = 1; seed <= 120; seed++) {
@@ -643,6 +647,7 @@ test('魔物の守りの呪文は1回の戦闘に1度までで、そのあと魔
   assert.ok(cast >= 40, `守りの呪文がほとんど唱えられていない ${cast}`);
   const miss = ([a, b]) => b / a;
   assert.ok(miss(swings.after) > miss(swings.before), `守りの呪文のあとも、外れやすくなっていない ${JSON.stringify(swings)}`);
+  } finally { UTILITY.cutoff = cutoff; }
 });
 
 test('魔術師呪文Lv5を使う魔物は〈静寂の帳〉を唱え、封じられた冒険者は戦闘が終わると元に戻る', () => {
@@ -889,7 +894,9 @@ test('もとの決まり：〈石化の睨み〉を選ぶ場面で、前列は�
     for (const c of g.party) { c.mp.mage = c.mp.mage.map(() => 9); c.hp = c.maxhp; }
     const at = i => {
       g.party.forEach((c, j) => { c.spells = j === i ? ['nirami'] : []; });
-      const B = { groups: [makeGroup(MONSTERS.titan, 2)], round: 4, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+      const titans = makeGroup(MONSTERS.titan, 2);
+      for (const u of titans.units) u.hp = u.max = 117;
+      const B = { groups: [titans], round: 4, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
       const a = chooseActions(g, B).get(g.party[i]);
       return a.type === 'spell' ? a.spell : a.type;
     };
@@ -898,6 +905,26 @@ test('もとの決まり：〈石化の睨み〉を選ぶ場面で、前列は�
   assert.deepEqual([...seen.front].sort(), ['fight', 'nirami']);
   assert.deepEqual([...seen.back], ['nirami']);
   } finally { UTILITY.on = true; }
+});
+
+test('有用度が、いちばん良い行動の半分に届かない行動は選ばない（揺らぎは、残った行動の中だけで働く）', () => {
+  let n = 0, second = 0;
+  UTILITY.probe = (c, cands, pick) => {
+    const best = Math.max(...cands.map(a => a.v));
+    if (best > 0) { n++; second += pick.v < best; assert.ok(pick.v >= best * 0.5, `最良${best}に対して${pick.v}`); }
+  };
+  try {
+    for (let seed = 1; seed <= 15; seed++) fight(partyAt(seed, 16, 9), [makeGroup(MONSTERS.deathknight, 3), makeGroup(MONSTERS.lich, 1)]);
+  } finally { delete UTILITY.probe; }
+  assert.ok(n > 100 && second > 10, `行動${n}回のうち、最良でない手は${second}回`);
+});
+
+test('魔物を硬くしても、経験値と、無傷の魔物の息の威力は、もとの表のまま。迷宮の主は硬くしない', () => {
+  const mean = (d) => d[0] * (d[1] + 1) / 2 + d[2];
+  const { deathknight: k, ironhound: h, abysslord: b } = MONSTERS;
+  assert.deepEqual([k.hp, k.ac, k.exp], [[22, 8, 0], -11, 7960]);   // もとは 12d8・AC-3
+  assert.ok(Math.abs(mean(h.hp) * h.breathShare - 3 * 3.5 / 2) < 1e-9);   // もとは 3d6
+  assert.deepEqual([b.hp, b.ac, b.breathShare], [[45, 10, 80], -6, 1 / 4]);
 });
 
 // 有用度で選ぶ（src/utility.js）：仲間 who だけが spells を使えるときの、1ターンの行動。30シード分

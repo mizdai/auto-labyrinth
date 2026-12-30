@@ -24,6 +24,7 @@ export const UTILITY = {
   bindWorth: 0.15,    // 止めることの値打ち（倒せばずっと動けないが、止めるだけでは戦いが長引く）
   sleepKeep: 0.25,    // 眠りはその中でもさらに割り引く（仲間が殴ると覚める）
   misread: 0.3,       // 見立てのずれの大きさ：仲間は、敵のHPと効きにくさを、ずれた数字で見て選ぶ（0：正確。0.3なら、HPはおよそ0.74〜1.35倍、抵抗70%は56〜81%に見えるのがふつう）
+  cutoff: 0.5,        // 有用度が、いちばん良い行動のこの割合に届かない行動は選ばない（揺らぎは、残った行動の中だけで働く。0：外さない）
   temper: 1,          // 気質の効きの強さ（0：気質なし、1：temper.js の表のとおり）
   temperAll: null,    // 測定用：全員をこの気質とみなす（temper.js の id）
   horizon: 8,         // 見通す長さの上限（ターン）
@@ -329,7 +330,10 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     for (const a of cands) a.v ??= a.gain - a.cost;
     // 損になる行動は、ほかに得な行動があれば候補から外す（候補が多いと、少しずつでも選ばれてしまうため）
     if ((UTILITY.guard || UTILITY.heal) && cands.some(a => a.v > 0)) for (const a of cands) if (a.v <= 0 && a.act.type === 'spell') a.out = true;
-    const best = Math.max(...cands.map(a => a.v)), scale = Math.max(1e-6, Math.abs(best)) * Math.max(1e-6, UTILITY.swing);
+    const best = Math.max(...cands.map(a => a.v));
+    // 明らかに劣る行動は外し、ある程度理にかなった行動の中でだけ揺らがせる
+    if (best > 0) for (const a of cands) if (a.v < best * UTILITY.cutoff) a.out = true;
+    const scale = Math.max(1e-6, Math.abs(best)) * Math.max(1e-6, UTILITY.swing);
     let pick = R.weighted(cands.filter(a => !a.out), a => Math.exp((a.v - best) / scale));
     if (UTILITY.probe) pick = UTILITY.probe(c, cands, pick, B) || pick;   // 測定用：選んだ行動を差し替える
     seeAs(null);   // 行動の結果は、実際のとおりに見込む

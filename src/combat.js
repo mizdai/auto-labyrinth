@@ -665,7 +665,7 @@ export function enemyPressure(game, B) {
     for (const u of g.units) {
       if (u.hp <= 0 || isBound(u)) continue;
       const act = u.afraid > 0 ? 0.25 : 1;   // 半分の確率で動けず、動けてもダメージは半分
-      const breath = pb ? alive.reduce((s, c) => s + u.hp / (m.flags.boss ? 4 : 2) * (1 - statusResist(c, m.lv) / 2), 0) * cut : 0;
+      const breath = pb ? alive.reduce((s, c) => s + u.hp * m.breathShare * (1 - statusResist(c, m.lv) / 2), 0) * cut : 0;
       const cast = u.silenced ? 0 : ps;
       wide += act * (pb * breath + (1 - pb) * cast * spell);
       melee += act * (1 - pb) * (1 - cast) * hit;
@@ -714,7 +714,7 @@ export function monsterThreat(game, B, g, idx, V = B) {
   };
   const pool = ps ? monsterSpells(m, B, alive) : [];
   const spell = pool.reduce((s, sp) => s + sp.w * lossOf(sp), 0) / Math.max(1e-9, pool.reduce((s, sp) => s + sp.w, 0));
-  const bs = (F.breathStone || 0) / 100 * L.stone, k = cut / (F.boss ? 4 : 2);
+  const bs = (F.breathStone || 0) / 100 * L.stone, k = cut * m.breathShare;
   return (hp, silenced = 0) => {
     const cast = ps * (1 - silenced);
     const breath = pb ? sum(c => share(c, hp * k * (1 - res.get(c) / 2)) + bs * (1 - res.get(c))) : 0;
@@ -787,7 +787,7 @@ function* monsterAction(game, B, g, u) {
   if (m.flags.breath && R.chance(breathRate(m))) {
     game.log(`${m.name}は息を吐きかけた！`, 'bad', FX(G(g)));
     yield 1;
-    const base = Math.max(2, Math.floor(u.hp / (m.flags.boss ? 4 : 2)));
+    const base = Math.max(2, Math.floor(u.hp * m.breathShare));
     const hits = [], poisoned = [], stoned = [];
     for (const c of party) {
       if (!isAlive(c)) continue;
