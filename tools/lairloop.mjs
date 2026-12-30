@@ -9,14 +9,13 @@ const fledAt = new Set();
 g.onLog = (t) => {
   if (t === '玄室に入った。' || t.startsWith('帰り道はここしかない。') && !t.includes('唱えた')) inLair = true;
   if (t.endsWith('と遭遇した！') && !inLair) inLair = false;
-  const fled = t === 'パーティは逃げ出した！' || t === '気づかれないうちに、パーティは引き返した。';
-  if (fled && inLair) {
+  if (t === 'パーティは逃げ出した！' && inLair) {
     lairFlees++;
     const key = `${g.floor}:${g.x},${g.y}:${g.stats.trips}`;
     if (fledAt.has(key)) repeatFlees++;
     fledAt.add(key);
   }
-  if (t.startsWith('戦闘に勝利した') || fled) inLair = false;
+  if (t.startsWith('戦闘に勝利した') || t === 'パーティは逃げ出した！') inLair = false;
   if (t.includes('全滅')) { wipes++; if (g.mode === 'return') wipeInReturn++; }
 };
 const it = g.run();

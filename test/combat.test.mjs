@@ -138,21 +138,21 @@ test('不意打ちのターンに退くかどうかを決め、攻撃したあ�
   let left = 0, fought = 0;
   for (let s = 1; s <= 600; s++) {
     const g = partyAt(s, 12, 9), full = g.party.map(c => c.hp).join();
-    let ambush = false, unhurt = true;
+    let ambush = false, unhurt = true, turn = 0;
     const from = g.logs.length;
     const log = g.log.bind(g);
     g.log = (t, ...r) => {
-      if (t.startsWith('── ')) unhurt = g.party.every(c => c.status === 'ok') && g.party.map(c => c.hp).join() === full;   // ターンの初めに無傷か
+      if (t.startsWith('── ')) turn++, unhurt = g.party.every(c => c.status === 'ok') && g.party.map(c => c.hp).join() === full;   // ターンの初めに無傷か
       if (t === '魔物たちはまだこちらに気づいていない！') ambush = true;
-      if (ambush && t === 'パーティは逃げ出した！') assert.ok(!unhurt, `シード${s} 不意打ちで攻撃したあと、無傷のまま逃げ出した`);
+      if (ambush && turn > 1 && t === 'パーティは逃げ出した！') assert.ok(!unhurt, `シード${s} 不意打ちで攻撃したあと、無傷のまま逃げ出した`);
       return log(t, ...r);
     };
     fight(g, [makeGroup(MONSTERS.lesserdemon, 4), makeGroup(MONSTERS.greaterdemon, 3)]);
     if (!ambush) continue;
-    const lines = g.logs.slice(from).map(l => l.text), at = lines.indexOf('気づかれないうちに、パーティは引き返した。');
-    if (at < 0) { fought++; continue; }
+    const lines = g.logs.slice(from).map(l => l.text), at = lines.indexOf('パーティは逃げ出した！'), first = lines.indexOf('── 1ターン目 ──');
+    assert.ok(!lines.slice(first, lines.indexOf('── 2ターン目 ──')).includes('逃げ出そうとしたが、回り込まれた！'), `シード${s} 気づかれていないのに、逃げるのに失敗した`);
+    if (at !== first + 1) { fought++; continue; }
     left++;
-    assert.equal(lines[at - 1], '── 1ターン目 ──', `シード${s} 引き返す前に、ほかの行動がある`);
     assert.equal(at, lines.length - 1, `シード${s} 引き返したのに、戦闘が続いた`);
   }
   assert.ok(left >= 5 && fought >= 5, `引き返した${left}回・戦った${fought}回では、確かめるのに足りない`);

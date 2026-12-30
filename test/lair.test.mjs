@@ -18,7 +18,7 @@ test('探索中に玄室から逃げたら、再挑戦するか町へ帰るか�
       if (text === '玄室に入った。' || text.startsWith('帰り道はここしかない。')) {
         assert.ok(!waiting, `${at} 逃げたあと、決めないうちに玄室へ入った`);
         inLair = true;
-      } else if (text === 'パーティは逃げ出した！' || text === '気づかれないうちに、パーティは引き返した。' || text === 'パーティは戦いを切り上げて退いた。') {
+      } else if (text === 'パーティは逃げ出した！' || text === 'パーティは戦いを切り上げて退いた。') {
         waiting = inLair && g.mode !== 'return';
         inLair = false;
       }

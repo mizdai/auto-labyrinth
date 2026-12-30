@@ -228,8 +228,7 @@ function escapeChance(party, B) {
 
 // 魔物がまだこちらに気づいていない（不意打ちの）ターンなら、必ず退ける
 function* tryRun(game, B) {
-  if (B.surprise === 'party') { game.log('気づかれないうちに、パーティは引き返した。', '', END); B.result = 'fled'; }
-  else if (R.chance(escapeChance(game.party, B))) { game.log('パーティは逃げ出した！', '', END); B.result = 'fled'; }
+  if (B.surprise === 'party' || R.chance(escapeChance(game.party, B))) { game.log('パーティは逃げ出した！', '', END); B.result = 'fled'; }
   else game.log('逃げ出そうとしたが、回り込まれた！');
   yield 1;
 }
