@@ -274,7 +274,7 @@ test('<亡者祓い>は、不死の魔物の呪文無効と、命を奪う呪文
       c.spells = ['harai']; c.stats.agi = 40; for (const k in c.mp) c.mp[k].fill(9);
       const grp = makeGroup(mon, 5), log = g.log; let first = true;
       g.log = function (text, ...rest) {
-        const m = /(\d+)体が塵と消えた|は祓えなかった/.exec(text);
+        const m = /(\d+)体が塵と消えた|5体には効かなかった/.exec(text);
         if (m && first) { first = false; tried += grp.units.length; killed += +(m[1] || 0); }
         return log.call(this, text, ...rest);
       };
@@ -1184,7 +1184,7 @@ test('全体に効く呪文で倒れた魔物は、それを伝えるログの�
         while (queue.length) {
           const [x] = queue.shift(), next = shown();
           if (many) {
-            const n = Number(/(\d+)体(?:を倒した！|の命を奪った)/.exec(x)?.[1] ?? (x.includes('倒した！') ? 1 : 0));
+            const n = Number(/(\d+)体(?:を倒した！|の命を奪った)/.exec(x)?.[1] ?? (/倒した！|の命を奪った/.test(x) ? 1 : 0));
             assert.equal(now.reduce((a, b) => a + b, 0) - next.reduce((a, b) => a + b, 0), n, `「${x}」と、消えた魔物の数が合わない（${now}→${next}）`);
             if (n) falls++;
           }
@@ -1217,7 +1217,7 @@ test('全体に効く呪文で変わる「動ける数」は、それを伝え�
           if (result) groups.forEach((grp, k) => {
             if (now[k] === next[k]) return;
             assert.ok(x.startsWith(grp.mon.name), `「${x}」で、${grp.mon.name}の動ける数が変わった（${now[k]}→${next[k]}）`);
-            const n = Number(/(\d+)体(?:を眠らせた|を麻痺させた|を石にした|を倒した|の命を奪った)/.exec(x)?.[1] ?? (x.includes('倒した！') ? 1 : 0));
+            const n = Number(/(\d+)体(?:を眠らせた|を麻痺させた|を石にした|を倒した|の命を奪った)/.exec(x)?.[1] ?? (/倒した！|の命を奪った|を眠らせた|を麻痺させた|を石にした/.test(x) ? 1 : 0));
             if (next[k] < now[k]) assert.ok(now[k] - next[k] <= n, `「${x}」で、動ける数が減りすぎた（${now[k]}→${next[k]}）`);
             else assert.match(x, /のダメージ/);
             if (i > 0) later++;
@@ -1342,4 +1342,43 @@ test('自然に治ったことをログで伝え、状態欄と「動ける数�
     }
   }
   assert.ok(Object.values(seen).every(n => n > 0), JSON.stringify(seen));
+});
+
+test('呪文が効かなかった魔物は、群れごとに、効いた行のすぐ次の行で数を伝え、2行の数を足すと狙った数になる', () => {
+  const HIT = /^(.+?)(?:(\d+)体)?(?:に[\d〜]+のダメージ。(?:(?:(\d+)体を)?倒した！)?(?:\*軽減\*)?|(?:を眠らせた|を麻痺させた|を石にした|の呪文を封じた|の命を奪った|が塵と消えた)。)$/;
+  const MISS = /^(.+?)(?:(\d+)体)?には効かなかった。$/;
+  for (const spell of ['homura', 'metsubou', 'nemuri', 'shibire', 'ishikure', 'shizumari', 'shinokaze', 'shinigami', 'shinotsukai', 'harai', 'nirami', 'inochitori', 'akumabarai']) forcing(spell, () => {
+    let both = 0, none = 0, casts = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const g = partyAt(seed, 13, 8), logs = [];
+      for (const c of g.party) c.hp = c.maxhp = 9999;
+      g.onLog = (x) => logs.push(x);
+      const groups = (spell === 'akumabarai' ? ['greaterdemon'] : spell === 'harai' ? ['lich', 'phantom'] : spell === 'shizumari' ? ['witchdoctor', 'hedgewitch'] : ['orc', 'kobold']).map(id => makeGroup({ ...MONSTERS[id], lv: 8, flags: { ...MONSTERS[id].flags, resist: 0.4 } }, 3));
+      let cast = false, live = null;
+      for (const it = battle(g, groups, { noRun: true }); !it.next().done && g.battle.round <= 3;) {
+        if (cast) {
+          casts++;
+          const seen = new Map();
+          for (let i = 0; i < logs.length; i++) {
+            const h = HIT.exec(logs[i]), m = MISS.exec(logs[i]);
+            assert.ok(h || m, `読めない行「${logs[i]}」`);
+            const name = (h || m)[1], r = seen.get(name) || { hit: 0, miss: 0 };
+            if (m && r.hit) { assert.ok(logs[i - 1].startsWith(name), '効いた行のすぐ次に出ていない'); both++; }
+            if (m && !r.hit) none++;
+            if (h) assert.ok(+(h[3] || 0) <= +(h[2] || 1), logs[i]);
+            r[h ? 'hit' : 'miss'] += +((h || m)[2] || 1);
+            seen.set(name, r);
+          }
+          const one = SPELL_BY_ID[spell].target === 'enemy';
+          for (const [name, r] of seen) assert.equal(r.hit + r.miss, one ? 1 : live.get(name), logs.join('／'));
+          if (SPELL_BY_ID[spell].target === 'all') assert.equal(seen.size, [...live.values()].filter(n => n > 0).length);
+        }
+        cast = logs.some(x => g.party.some(c => x === `${c.name}は〈${SPELL_BY_ID[spell].name}〉を唱えた。`));
+        live = new Map(groups.map(x => [x.mon.name, x.units.filter(u => u.hp > 0).length]));
+        logs.length = 0;
+      }
+    }
+    assert.ok(casts > 0 && none > 0, `${spell} ${casts}・${none}`);
+    if (SPELL_BY_ID[spell].target !== 'enemy') assert.ok(both > 0, `${spell}で、一部にだけ効く場面がない`);
+  });
 });
