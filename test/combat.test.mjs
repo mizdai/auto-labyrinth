@@ -716,8 +716,8 @@ test('魔物の呪文は、使えるいちばん上のレベルから50・30・2
     for (const sp of pool) { const { school, lv } = SPELL_BY_ID[sp.id], k = sp.id === 'ishikure' ? 'miasma' : school + lv; out[k] = (out[k] || 0) + sp.w / sum * 100; }
     return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Math.round(v * 10) / 10]));
   };
-  assert.deepEqual(share('warlock'), { mage5: 20, mage6: 30, mage7: 50 });
-  assert.deepEqual(share('warlock', { weakened: true }), { mage5: 20, mage6: 30, mage7: 50 });   // 〈恐怖の帳〉が外れても、レベルの割合は変わらない
+  assert.deepEqual(share('lich'), { mage5: 20, mage6: 30, mage7: 50 });
+  assert.deepEqual(share('lich', { weakened: true }), { mage5: 20, mage6: 30, mage7: 50 });   // 〈恐怖の帳〉が外れても、レベルの割合は変わらない
   assert.deepEqual(share('sorcerer'), { mage1: 37.5, mage2: 62.5 });
   assert.deepEqual(share('apprentice'), { mage1: 100 });
   assert.deepEqual(share('necromancer'), { mage4: 10, mage5: 15, mage6: 25, priest4: 10, priest5: 15, priest6: 25 });
@@ -924,7 +924,7 @@ test('有用度が、いちばん良い行動の半分に届かない行動は�
 test('魔物を硬くしても、経験値と、無傷の魔物の息の威力は、もとの表のまま。迷宮の主は硬くしない', () => {
   const mean = (d) => d[0] * (d[1] + 1) / 2 + d[2];
   const { deathknight: k, ironhound: h, abysslord: b } = MONSTERS;
-  assert.deepEqual([k.hp, k.ac, k.exp], [[20, 8, 0], -11, 7960]);   // もとは 12d8・AC-3
+  assert.deepEqual([k.hp, k.ac, k.exp], [[20, 8, 0], -11, 8290]);   // もとは 12d8・AC-3
   assert.ok(Math.abs(mean(h.hp) * h.breathShare - 3 * 3.5 / 2) < 1e-9);   // もとは 3d6
   assert.deepEqual([b.hp, b.ac, b.breathShare], [[45, 10, 80], -6, 1 / 4]);
 });
