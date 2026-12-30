@@ -923,9 +923,9 @@ function isResisted(B, g) {
   return r > 0 && R.chance(r);
 }
 // 味方の障壁〈魔導の結界〉：魔物の呪文と息のダメージを減らす。状態異常や即死は防がない
-export const WARD_MAX = 0.5;   // 重ねがけの上限
+export const WARD_MAX = 0.4;   // 重ねがけの上限
 export const WARD_MIN_GAIN = 0.05;   // AIは、軽減がこれ以上増えるときだけ重ねる
-export const wardAdd = (c) => Math.min(0.28, 0.16 + c.level * 0.006);   // 1回で増える分
+export const wardAdd = (c) => Math.min(0.22, 0.13 + c.level * 0.005);   // 1回で増える分
 const wardCut = (B, d) => Math.max(0, Math.round(d * (1 - (B.ward || 0))));
 
 const rangeStr = (ds) => { const lo = Math.min(...ds), hi = Math.max(...ds); return lo === hi ? `${lo}` : `${lo}〜${hi}`; };

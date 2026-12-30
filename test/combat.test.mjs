@@ -166,10 +166,10 @@ test('もとの決まり：〈魔導の結界〉は、軽減が5ポイント以�
     return [...chooseActions(g, B).values()].filter(a => a.spell === 'kekkai').length;
   };
   assert.equal(casts(0), 1, '結界がないのに張らない');
-  assert.equal(casts(0.28), 1, '1回張っただけで、重ねるのをやめた');
-  assert.equal(casts(0.45), 1, 'ちょうど5ポイント増えるのに、重ねない');
-  assert.equal(casts(0.48), 0, '2ポイントしか増えないのに、重ねた');
-  assert.equal(casts(0.5), 0, '上限に届いているのに、重ねた');
+  assert.equal(casts(0.22), 1, '1回張っただけで、重ねるのをやめた');
+  assert.equal(casts(0.35), 1, 'ちょうど5ポイント増えるのに、重ねない');
+  assert.equal(casts(0.38), 0, '2ポイントしか増えないのに、重ねた');
+  assert.equal(casts(0.4), 0, '上限に届いているのに、重ねた');
 }));
 
 test('逃走は、敵味方の誰よりも先に決まる：成功すればそのまま終わり、失敗すれば敵だけが動く', () => {
@@ -1007,7 +1007,7 @@ test('有用度：深手の仲間は癒やし、無傷の仲間には回復を�
     if (a.spell === 'ooiyashi') { healed++; assert.equal(a.target.hp < a.target.maxhp * 0.5, true); }
     if (run(s, 'ooiyashi', () => {}).spell) waste++;
     if (run(s, 'kekkai', () => {}).spell) wall++;
-    assert.notEqual(run(s, 'kekkai', (g, B) => { B.ward = 0.48; }).spell, 'kekkai');
+    assert.notEqual(run(s, 'kekkai', (g, B) => { B.ward = 0.38; }).spell, 'kekkai');
   }
   assert.ok(healed >= 25, `${healed}`);
   assert.equal(waste, 0);
