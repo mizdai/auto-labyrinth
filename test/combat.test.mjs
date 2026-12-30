@@ -9,7 +9,7 @@ import { UTILITY } from '../src/utility.js';
 import { SPELLS, SPELL_BY_ID } from '../src/data.js';
 import { MONSTERS, resistRate } from '../src/monsters.js';
 import { MAX_FLOOR } from '../src/dungeon.js';
-import { isAlive, learnSpells, maxSlots, numAttacks, restoreMP, rollMaxHP } from '../src/character.js';
+import { isAlive, learnSpells, rowOf, maxSlots, numAttacks, restoreMP, rollMaxHP } from '../src/character.js';
 import { checkGame } from './lib/check.mjs';
 
 function partyAt(seed, level, floor) {
@@ -1230,4 +1230,34 @@ test('全体に効く呪文で変わる「動ける数」は、それを伝え�
     }
     assert.ok(later > 0, `${SPELL_BY_ID[spell].name}で、2行目より後に動ける数が変わる場面がない`);
   });
+});
+
+test('パーティ欄の値は、何行かのログが続くとき、それを伝える行と同時に、その仲間だけが変わる', () => {
+  const pick = (g) => new Map(g.party.map(c => { const r = rowOf(c); return [c.id, `Lv${r.level} HP${r.hp}/${r.maxhp} ${r.status} ${r.poison ? '毒' : ''}`]; }));
+  const names = ['basilisk', 'vampire', 'chimera', 'gorgon', 'chaosbeast', 'lich', 'greaterdemon', 'poisondragon'];
+  const seen = { 毒: 0, 石: 0, 麻痺: 0, 死: 0, 吸: 0, 眠: 0 };
+  let lines = 0;
+  for (const id of names) for (let seed = 1; seed <= 12; seed++) {
+    const g = partyAt(seed, 14, 8), logs = [];
+    const name = new Map(g.party.map(c => [c.id, c.name]));
+    g.onLog = (x) => logs.push([x, pick(g)]);
+    let target = '';
+    for (const it = battle(g, [makeGroup(MONSTERS[id], 4)], { noRun: true }); !it.next().done;) {
+      logs.forEach(([x], i) => {
+        const m = /は(.+)を攻撃。$/.exec(x);
+        if (m) target = m[1];
+        if (i === 0) return;
+        const now = i === logs.length - 1 ? pick(g) : logs[i][1], prev = logs[i - 1][1];   // 最後の行では、いまの仲間をそのまま見せる
+        for (const [cid, v] of now) if (prev.get(cid) !== v) {
+          assert.ok(x.includes(name.get(cid)) || x.startsWith('パーティは'), `「${x}」で、${name.get(cid)}が変わった（${prev.get(cid)}→${v}）`);
+          lines++;
+          for (const k in seen) if (x.includes(k)) seen[k]++;
+        }
+      });
+      // 打撃のダメージの行は、狙われた仲間だけが変わる
+      if (logs.length > 1 && /回ヒット/.test(logs[0][0])) assert.match(logs[1][0], new RegExp(target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      logs.length = 0;
+    }
+  }
+  assert.ok(lines > 100 && seen.毒 + seen.石 > 0 && seen.死 > 0 && seen.麻痺 > 0, JSON.stringify({ lines, seen, names }));
 });
