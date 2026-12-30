@@ -3,7 +3,7 @@ import { temperFor } from './temper.js';
 import { floorName } from './floorname.js';
 import { townNames } from './townname.js';
 import { Rng, R, diceAvg } from './rng.js';
-import { CLASSES, SPELLS, SPELL_BY_ID, OLD_SPELLS, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN_NAMES } from './data.js';
+import { CLASSES, SPELLS, SPELL_BY_ID, OLD_SPELLS, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN_NAMES, STATUS_NAMES } from './data.js';
 import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee, RARE_WEIGHT } from './items.js';
 import {
   isAlive, canAct, restoreMP, tryLevelUp, rowOf, itemScore, canEquip,
@@ -1561,9 +1561,11 @@ export class Game {
     return sp.effect === 'fullheal' ? `${t.name}は完全に回復した。` : `${t.name}の体が楽になった。`;
   }
 
-  // 野営で、同じ癒やしの呪文が続くあいだは、術者ごとに「〇〇は〈△△〉を5回唱えた。」にまとめ、結果を1行ずつ出す。
+  // 野営で、同じ癒やしの呪文が続くあいだは、術者ごとに「〇〇は〈△△〉を5回唱えた。」にまとめる。
+  // HPの回復は行を出さず、唱えた行と同時に、癒やした全員のHPを増やして緑に光らせる。毒や麻痺などが治ったことは、続けて1行ずつ伝える。
+  // 解毒と麻痺治しだけの呪文は、これまでどおり唱えた行のあとに結果を1行ずつ出す。
   // だれがだれに唱えるかは1回ごとに、その前の回復を見て決める（術者は1回ごとに入れ替わることがある）。
-  // そこで、続く分を先に試してから元に戻し、術者ごとに並べ直して、結果の行と一緒に反映していく。
+  // そこで、続く分を先に試してから元に戻し、術者ごとに並べ直して、行と一緒に反映していく。
   // 並べ直しても、だれが何回唱え、だれがどれだけ癒えるかは変わらない
   *castHeals(caster, sp, t, hurtBelow, enough) {
     const state = (c) => ({ hp: c.hp, poison: c.poison, status: c.status });
@@ -1584,9 +1586,28 @@ export class Game {
     for (const [c, s] of before) Object.assign(c, s);
     for (const [c, casts] of byCaster) pay(c, -casts.length);
     for (const [c, casts] of byCaster) {
-      this.log(`${c.name}は〈${sp.name}〉を${casts.length > 1 ? `${casts.length}回` : ''}唱えた。`, 'spell', FXP([], '', c));
+      const line = `${c.name}は〈${sp.name}〉を${casts.length > 1 ? `${casts.length}回` : ''}唱えた。`;
+      if (sp.effect !== 'cure') {   // 同じ出目でもう一度癒やす
+        pay(c, casts.length);
+        const cured = [];
+        for (const [to, h] of casts) {
+          const { poison, status } = to;
+          this.healOne(sp, to, h);
+          const names = [status !== to.status ? STATUS_NAMES[status] : '', poison && !to.poison ? '毒' : ''].filter(Boolean);
+          if (names.length) cured.push([to, names, state(to)]);
+          Object.assign(to, { poison, status });   // 状態の欄は、治ったことを伝える行と同時に変える（下で、手を区切る前に治す）
+        }
+        this.log(line, 'spell', FXP([...new Set(casts.map(([to]) => to))], 'heal', c));
+        for (const [to, names, healed] of cured) {
+          Object.assign(to, healed);
+          this.log(`${to.name}の${names.join('と')}が治った。`, '', FXP([to], 'heal'));
+        }
+        yield 1;
+        continue;
+      }
+      this.log(line, 'spell', FXP([], '', c));
       yield 1;
-      for (const [to, h] of casts) {   // 同じ出目でもう一度癒やす。HPは行に出た数だけ増える（上限で止まるのは、その仲間の最後の1回）
+      for (const [to, h] of casts) {
         pay(c, 1);
         this.log(this.healOne(sp, to, h), '', FXP([to], 'heal'));
         yield 1;

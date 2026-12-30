@@ -89,24 +89,41 @@ test('術者が1回ごとに入れ替わっても、ログは術者ごとに「�
   for (const _ of g.camp(1.0));
   assert.deepEqual(lines.filter(t => t.includes('唱えた')), [`${front.name}は〈癒しの手〉を5回唱えた。`, `${back.name}は〈癒しの手〉を4回唱えた。`]);
   assert.equal(front.mp.priest[0] + back.mp.priest[0], 0);
-  const healed = lines.map(t => /のHPが(\d+)回復/.exec(t)).filter(Boolean).reduce((n, m) => n + +m[1], 0);
-  assert.equal(hurt.hp, 10 + healed);
+  assert.ok(hurt.hp > 10);
 });
 
-test('術者ごとに並べ直しても、HPは行に出た数だけ、その行と同時に増える', () => {
-  for (let seed = 1; seed <= 200; seed++) {
-    const { g, front, back, hurt } = campParty();
-    R.s = seed;
-    hurt.hp = 75;
-    front.mp.priest[0] = 9; back.mp.priest[0] = 8;
-    let hp = hurt.hp, line = '';
-    g.onLog = (t) => { line = t; };
-    for (const _ of g.camp(1.0)) {
-      const m = /のHPが(\d+)回復/.exec(line);
-      assert.equal(hurt.hp, m ? Math.min(100, hp + +m[1]) : hp, `シード${seed}：${line}`);
-      hp = hurt.hp; line = '';
-    }
-  }
+test('野営の回復は唱えた行だけを出し、癒やした全員のHPと術者の回数を、その行と同時に変えて光らせる', () => {
+  const { g, front, back, hurt } = campParty();
+  const other = g.party[3];
+  hurt.hp = 60; other.hp = 70;
+  back.mp.priest[0] = 9;
+  const seen = [];
+  g.onLog = (t, cls, fx) => seen.push([t, fx, hurt.hp, other.hp, back.mp.priest[0]]);
+  for (const _ of g.camp(0.8));
+  assert.equal(seen.length, 2, seen.map(x => x[0]).join('／'));
+  assert.deepEqual(seen[0].slice(2), [60, 70, 9]);
+  const [text, fx, ...now] = seen[1];
+  assert.equal(text, `${back.name}は〈癒しの手〉を${9 - back.mp.priest[0]}回唱えた。`);
+  assert.deepEqual(now, [hurt.hp, other.hp, back.mp.priest[0]]);
+  assert.ok(hurt.hp >= 80 && other.hp >= 80);
+  assert.deepEqual(fx.a, { p: back.id });
+  assert.deepEqual(new Set(fx.t.map(([w, kind]) => `${w.p}${kind}`)), new Set([`${hurt.id}heal`, `${other.id}heal`]));
+  assert.equal(fx.t.length, 2);
+  assert.equal(front.hp, 100);
+});
+
+test('〈生命の恩寵〉で毒や麻痺も治ったときは、治ったことを1行ずつ伝え、状態もその行と同時に変わる', () => {
+  const { g, back, hurt } = campParty();
+  const other = g.party[3];
+  hurt.hp = 10; hurt.poison = true; hurt.status = 'paralyzed'; other.hp = 10;
+  back.mp.priest[5] = 3;
+  const seen = [];
+  g.onLog = (t) => seen.push([t, hurt.hp, hurt.status, hurt.poison]);
+  let steps = 0;
+  for (const _ of g.camp(1.0)) { steps++; assert.ok(hurt.hp === 100 && hurt.status === 'ok' && !hurt.poison, '治る途中で手が区切られている'); }
+  assert.deepEqual(seen.slice(1, 3), [[`${back.name}は〈生命の恩寵〉を2回唱えた。`, 100, 'paralyzed', true], [`${hurt.name}の麻痺と毒が治った。`, 100, 'ok', false]]);
+  assert.ok(!seen.some(([t]) => t.includes('完全に回復')));
+  assert.ok(steps > 0);
 });
 
 // 迷宮に入った直後（前の野営から間がない）に、仲間が1人倒れている・動けない場面から数手進める
