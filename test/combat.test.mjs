@@ -134,6 +134,30 @@ test('傷つく前に退くと決めたら、失敗しても逃げ続け、相�
   assert.ok(began >= 5, `退くと決めたのが${began}回では、確かめるのに足りない`);
 });
 
+test('不意打ちのターンに退くかどうかを決め、攻撃したあとに、傷もないのに逃げ出さない', () => {
+  let left = 0, fought = 0;
+  for (let s = 1; s <= 600; s++) {
+    const g = partyAt(s, 12, 9), full = g.party.map(c => c.hp).join();
+    let ambush = false, unhurt = true;
+    const from = g.logs.length;
+    const log = g.log.bind(g);
+    g.log = (t, ...r) => {
+      if (t.startsWith('── ')) unhurt = g.party.every(c => c.status === 'ok') && g.party.map(c => c.hp).join() === full;   // ターンの初めに無傷か
+      if (t === '魔物たちはまだこちらに気づいていない！') ambush = true;
+      if (ambush && t === 'パーティは逃げ出した！') assert.ok(!unhurt, `シード${s} 不意打ちで攻撃したあと、無傷のまま逃げ出した`);
+      return log(t, ...r);
+    };
+    fight(g, [makeGroup(MONSTERS.lesserdemon, 4), makeGroup(MONSTERS.greaterdemon, 3)]);
+    if (!ambush) continue;
+    const lines = g.logs.slice(from).map(l => l.text), at = lines.indexOf('気づかれないうちに、パーティは引き返した。');
+    if (at < 0) { fought++; continue; }
+    left++;
+    assert.equal(lines[at - 1], '── 1ターン目 ──', `シード${s} 引き返す前に、ほかの行動がある`);
+    assert.equal(at, lines.length - 1, `シード${s} 引き返したのに、戦闘が続いた`);
+  }
+  assert.ok(left >= 5 && fought >= 5, `引き返した${left}回・戦った${fought}回では、確かめるのに足りない`);
+});
+
 test('もとの決まり：〈魔導の結界〉は、軽減が5ポイント以上増えるときだけ重ねる', () => byRules(() => {
   const casts = (ward) => {
     const g = partyAt(1, 25, 9);
