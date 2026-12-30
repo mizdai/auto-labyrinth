@@ -416,21 +416,13 @@ export function ninjaWantsBare(c, e) { return c.cls === 'ninja' && c.level >= NI
 
 export function canEquip(c, item) { return item.classes.includes(CLASSES[c.cls].key); }
 
-export const EXP_SCALE = 0.3;
-// 累計経験値の伸び：1レベルごとに、Lv9までは1.9倍、Lv13までは1.55倍。
-// 魔物の経験値は地下6階までに急に増えるので、序盤〜中盤を急な曲線にして、育ちすぎたまま下りないようにする
-const EXP_GROW = (level) => (level <= 9 ? 1.9 : 1.55);
+// Lv l から次のLvまでに必要な経験値：職業の基準値 × (0.3 ＋ 6.6 × l^5 ÷ (l^4 ＋ 11^4))。全レベルでこの1つの式を使う。
+// 低いうちはほぼ 0.3 で一定、中盤で急に増え、高くなるとレベルに比例する増え方に落ち着く（11は、切り替わりの真ん中のレベル）
+export const expStep = (cls, l) => Math.round(CLASSES[cls].exp * (0.3 + 6.6 * l ** 5 / (l ** 4 + 11 ** 4)));
 // 経験値テーブル（Lv に到達するのに必要な累計経験値）
 export function expFor(cls, level) {
-  if (level <= 1) return 0;
-  const base = Math.round(CLASSES[cls].exp * EXP_SCALE);
-  let t = base;
-  for (let l = 3; l <= Math.min(level, 13); l++) t = Math.round(t * EXP_GROW(l));
-  if (level > 13) {
-    // Lv13以降：Lv13→14の必要量を基準に、1レベルごとに必要量を10%ずつ増やす
-    const t13 = expFor(cls, 13), inc = Math.round(t13 * 0.45), n = level - 13;
-    t = t13 + Math.round(inc * (n + 0.1 * n * (n - 1) / 2));
-  }
+  let t = 0;
+  for (let l = 1; l < level; l++) t += expStep(cls, l);
   return t;
 }
 export const expNext = (c) => expFor(c.cls, c.level + 1);
