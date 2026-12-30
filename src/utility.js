@@ -11,7 +11,7 @@ import { SPELLS } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { canAct, isAlive } from './character.js';
 import { taste } from './temper.js';
-import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, WARD_MAX, WARD_MIN_GAIN, wardAdd, killResist } from './combat.js';
+import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, SILENCE_END, WARD_MAX, WARD_MIN_GAIN, wardAdd, killResist } from './combat.js';
 
 export const UTILITY = {
   on: true,           // true：有用度で選ぶ／false：もとの決まりで選ぶ（比較用）
@@ -123,7 +123,10 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     for (const i of order) {
       const v = U[i];
       t += v.s * D[i];
-      J += v.s * T[i] * Math.max(0, H * (1 - Math.exp(-t / H)) - Math.max(v.bs * UTILITY.sleepKeep, v.bh) * UTILITY.bindWorth);
+      const E = H * (1 - Math.exp(-t / H));
+      // 呪文封じはターンの終わりごとに解けうるので、見通すあいだのうち、封じられている見込みの割合だけ効くと数える
+      const sealed = v.sil ? v.x.threat(v.h, v.sil * Math.min(1, (1 - (1 - SILENCE_END) ** t) / SILENCE_END / E)) : T[i];
+      J += v.s * sealed * Math.max(0, E - Math.max(v.bs * UTILITY.sleepKeep, v.bh) * UTILITY.bindWorth);
     }
     return J;
   }
