@@ -5,7 +5,7 @@ import { ITEMS, BAG_MAX } from './items.js';
 import { R, diceAvg } from './rng.js';
 import { isAlive, isHealthy, canAct, canCast, mpRatio, maxSlots } from './character.js';
 import { UTILITY, makePlanner } from './utility.js';
-import { enemyPressure, WARD_MAX, WARD_MIN_GAIN, meleeYield, spellHitChance } from './combat.js';
+import { enemyPressure, WARD_MAX, WARD_MIN_GAIN, meleeYield, spellHitChance, acRoom } from './combat.js';
 
 // 方針ごとのパラメータ
 export const POLICIES = {
@@ -157,19 +157,19 @@ function chooseActionsInner(game, B) {
   const sdg = spellDanger(game, B, dg);
   const gate = sdg >= spellBar || B.boss || groups.reduce((s, g) => s + liveUnits(g).length, 0) >= 5 && sdg >= spellBar * 0.5;
   const strongest = [...groups].sort((a, b) => groupThreat(b) - groupThreat(a))[0];
-  let buffed = B.partyAC > (B.baseAC || 0);
+  let buffed = B.partyAC > (B.baseAC || 0) || !party.slice(0, 3).some(c => isAlive(c) && acRoom(B, c) > 0);   // 上限に届いていれば、もう唱えない
   let groupSpellsCast = new Set();
   const guarded = new Set();   // このターンに〈魔力の衣〉〈魔力の盾〉をかけることにした仲間
 
   // 有用度で選ぶとき、呪文を選ばなかった仲間の守りの呪文（条件は、下の決まりと同じ）
   const defend = (c, inFront) => {
     if (inFront) {
-      if (!(c._acBuff > 0) && usable(c, SPELL_BY_ID.kagemi)) { acts.set(c, { type: 'spell', spell: 'kagemi' }); guarded.add(c); return true; }
+      if (!(c._acBuff > 0) && acRoom(B, c) > 0 && usable(c, SPELL_BY_ID.kagemi)) { acts.set(c, { type: 'spell', spell: 'kagemi' }); guarded.add(c); return true; }
       return false;
     }
     const buff = buffed ? null : usable(c, SPELL_BY_ID.kasumi) ? 'kasumi' : usable(c, SPELL_BY_ID.mamori) ? 'mamori' : null;
     if (buff) { acts.set(c, { type: 'spell', spell: buff }); buffed = true; return true; }
-    const weakFront = usable(c, SPELL_BY_ID.katame) && party.slice(0, 3).filter(t => canAct(t) && !(t._acBuff > 0) && !guarded.has(t)).sort((a, b) => b.hp / b.maxhp - a.hp / a.maxhp)[0];
+    const weakFront = usable(c, SPELL_BY_ID.katame) && party.slice(0, 3).filter(t => canAct(t) && !(t._acBuff > 0) && acRoom(B, t) > 0 && !guarded.has(t)).sort((a, b) => b.hp / b.maxhp - a.hp / a.maxhp)[0];
     if (weakFront) { acts.set(c, { type: 'spell', spell: 'katame', target: weakFront }); guarded.add(weakFront); return true; }
     return false;
   };
@@ -314,7 +314,7 @@ function chooseActionsInner(game, B) {
       const sleeper = groups.find(g => liveUnits(g).length === 1 && !g.mon.flags.noSleep && !g.mon.flags.boss && !liveUnits(g)[0].asleep && g.mon.lv >= c.level * 0.8 && !groupSpellsCast.has(g));
       if (sleeper && usable(c, SPELL_BY_ID.nemuri)) { acts.set(c, { type: 'spell', spell: 'nemuri', target: sleeper }); groupSpellsCast.add(sleeper); return; }
       // 前列に出た呪文使いは、序盤に自分の守りを固める
-      if (inFront && B.round <= 2 && !(c._acBuff > 0) && usable(c, SPELL_BY_ID.kagemi)) { acts.set(c, { type: 'spell', spell: 'kagemi' }); guarded.add(c); return; }
+      if (inFront && B.round <= 2 && !(c._acBuff > 0) && acRoom(B, c) > 0 && usable(c, SPELL_BY_ID.kagemi)) { acts.set(c, { type: 'spell', spell: 'kagemi' }); guarded.add(c); return; }
       // 単体攻撃（強敵に）
       const single = damageSpells(c, ['enemy', 'group']).sort((a, b) => diceAvg(b.dice) - diceAvg(a.dice))[0];
       if (single && (strongest.mon.lv >= c.level * 0.5 || B.boss) && (!inFront || sdg > spellBar * 1.5)) { acts.set(c, { type: 'spell', spell: single.id, target: strongest }); return; }
@@ -325,7 +325,7 @@ function chooseActionsInner(game, B) {
       }
       // 前列の仲間を固める（このターンに、もう衣か盾をかけることにした仲間は除く）
       if (B.round <= 2 && usable(c, SPELL_BY_ID.katame)) {
-        const weakFront = party.slice(0, 3).filter(t => canAct(t) && !(t._acBuff > 0) && !guarded.has(t)).sort((a, b) => b.hp / b.maxhp - a.hp / a.maxhp)[0];
+        const weakFront = party.slice(0, 3).filter(t => canAct(t) && !(t._acBuff > 0) && acRoom(B, t) > 0 && !guarded.has(t)).sort((a, b) => b.hp / b.maxhp - a.hp / a.maxhp)[0];
         if (weakFront && !inFront) { acts.set(c, { type: 'spell', spell: 'katame', target: weakFront }); guarded.add(weakFront); return; }
       }
     }

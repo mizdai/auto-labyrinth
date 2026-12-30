@@ -501,11 +501,16 @@ function* castSpell(game, B, c, sp, target) {
       yield 1; return;
     }
     case 'ac': {
-      if (sp.target === 'party') { B.partyAC += sp.amount; game.log(`パーティの守りが固くなった（AC-${sp.amount}）。`, '', FX(null, party.filter(isAlive).map(x => [P(x), 'buff']))); }
-      else {
-        const t = sp.target === 'self' ? c : target;
-        if (t && isAlive(t)) { t._acBuff = (t._acBuff || 0) + sp.amount; game.log(`${t.name}の守りが固くなった（AC-${sp.amount}）。`, '', FX(null, [[P(t), 'buff']])); }
-      }
+      const cs = sp.target === 'party' ? party.filter(isAlive) : [sp.target === 'self' ? c : target].filter(t => t && isAlive(t));
+      if (!cs.length) { yield 1; return; }
+      const before = new Map(cs.map(t => [t, acBuffOf(B, t)]));
+      if (sp.target === 'party') addPartyAC(B, party, sp.amount);
+      else { const [t] = cs; t._acBuff = (t._acBuff || 0) + Math.min(sp.amount, acRoom(B, t)); }
+      // 実際に下がった分を伝える（上限に届いた仲間は、下がり方が小さくなる）
+      const got = cs.map(t => [t, acBuffOf(B, t) - before.get(t)]).filter(([, d]) => d > 0);
+      const who = sp.target === 'party' ? 'パーティ' : cs[0].name;
+      if (got.length) game.log(`${who}の守りが固くなった（AC-${rangeStr(got.map(([, d]) => d))}）。`, '', FX(null, got.map(([t]) => [P(t), 'buff'])));
+      else game.log(`${who}の守りは、これ以上固くならない。`);
       yield 1; return;
     }
     case 'haste': {
@@ -724,7 +729,7 @@ export function enemyPressure(game, B) {
     const m = g.mon, pb = breathRate(m), ps = castRate(m);
     // 打撃1回分（前の2グループだけが届く）
     const hit = idx > 1 ? 0 : avgOf(targets, t => {
-      const need = 19 - m.lv * MON_HIT_LV - charAC(t, B.partyAC + (t._acBuff || 0));
+      const need = 19 - m.lv * MON_HIT_LV - charAC(t, acBuffOf(B, t));
       const p = Math.min(0.95, Math.max(0.05, (21 - need) / 20));
       return p * m.atk.reduce((s, a) => s + diceAvg(a), 0);
     });
@@ -945,7 +950,7 @@ function* monsterAction(game, B, g, u) {
   let hits = 0, dmg = 0;
   for (const a of m.atk) {
     const roll = R.d(20);
-    const need = 19 - m.lv * MON_HIT_LV - charAC(t, B.partyAC + (t._acBuff || 0)) + (isAsleep(t) || t.status === 'paralyzed' ? -5 : 0);
+    const need = 19 - m.lv * MON_HIT_LV - charAC(t, acBuffOf(B, t)) + (isAsleep(t) || t.status === 'paralyzed' ? -5 : 0);
     if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += R.roll(a) * (isAsleep(t) ? 2 : 1); }
   }
   dmg = scaredCut(u.afraid, dmg);
@@ -977,6 +982,15 @@ function* monsterAction(game, B, g, u) {
 function isResisted(B, g) {
   const r = resistRate(g.mon, B.resistCut);
   return r > 0 && R.chance(r);
+}
+// 味方の守りの呪文で下がるACの上限：〈守護の聖域〉・全体の守り（どちらも B.partyAC）と、1人分の守り（_acBuff）を合わせて数える。
+// 全体の守りが重なって上限を超える分は、1人分から引く。合計はいつも上限以下なので、敵の守りを崩す呪文は、書いてある量だけ必ず効く
+export const AC_BUFF_MAX = 5;
+export const acBuffOf = (B, c) => B.partyAC + (c._acBuff || 0);
+export const acRoom = (B, c) => Math.max(0, AC_BUFF_MAX - acBuffOf(B, c));   // あと何下げられるか
+function addPartyAC(B, party, amount) {
+  B.partyAC = Math.max(B.partyAC, Math.min(AC_BUFF_MAX, B.partyAC + amount));
+  for (const c of party) c._acBuff = Math.min(c._acBuff || 0, Math.max(0, AC_BUFF_MAX - B.partyAC));
 }
 // 味方の障壁〈魔導の結界〉：魔物の呪文と息のダメージを減らす。状態異常や即死は防がない
 export const WARD_MAX = 0.4;   // 重ねがけの上限

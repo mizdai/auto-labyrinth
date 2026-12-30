@@ -11,7 +11,7 @@ import { SPELLS } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { canAct, isAlive } from './character.js';
 import { taste } from './temper.js';
-import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, SILENCE_END, WARD_MAX, WARD_MIN_GAIN, wardAdd, killResist } from './combat.js';
+import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, SILENCE_END, WARD_MAX, WARD_MIN_GAIN, AC_BUFF_MAX, wardAdd, killResist } from './combat.js';
 
 export const UTILITY = {
   on: true,           // true：有用度で選ぶ／false：もとの決まりで選ぶ（比較用）
@@ -212,9 +212,15 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     const W = { ...V, keep: 0 };
     switch (sp.effect) {
       case 'ac':
-        if (sp.target === 'party') W.partyAC += sp.amount;
-        else if (V.ac.get(t) > 0) return null;   // 1人の守りの呪文は、同じ仲間に重ねない
-        else { W.ac = new Map(V.ac); W.ac.set(t, V.ac.get(t) + sp.amount); }
+        if (sp.target === 'party') {   // 上限に届くまで。打撃を受ける前列の誰も固くならないなら、唱えない
+          if (!party.slice(0, 3).some(a => isAlive(a) && V.partyAC + V.ac.get(a) < AC_BUFF_MAX)) return null;
+          W.partyAC = Math.min(AC_BUFF_MAX, V.partyAC + sp.amount);
+          W.ac = new Map([...V.ac].map(([a, v]) => [a, Math.min(v, AC_BUFF_MAX - W.partyAC)]));
+        } else {
+          const room = AC_BUFF_MAX - V.partyAC - V.ac.get(t);
+          if (V.ac.get(t) > 0 || room <= 0) return null;   // 1人の守りの呪文は、同じ仲間に重ねない
+          W.ac = new Map(V.ac).set(t, Math.min(sp.amount, room));
+        }
         return W;
       case 'haste':
         if (V.haste.get(t) > 0) return null;   // 重ならない
