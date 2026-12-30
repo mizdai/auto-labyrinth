@@ -188,7 +188,7 @@ function render() {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const w = Math.round(rect.width * dpr), h = Math.round(rect.height * dpr);
   if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
-  if (game.battle) drawBattle(vctx, game, w, h, dpr);
+  if (game.battle) drawBattle(vctx, game, w, h, dpr, new Set(logQueue.flatMap(([, , , fx]) => fx?.u || [])));
   else if (game.chestView) drawChest(vctx, game, w, h, dpr);
   else drawView(vctx, game, w, updateCam(performance.now()), h);
 

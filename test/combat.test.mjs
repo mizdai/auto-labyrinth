@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT, meleeOdds } from '../src/combat.js';
+import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT, meleeOdds, shownUnits } from '../src/combat.js';
 import { chooseActions, campPlan, RUN, strikeChance } from '../src/ai.js';
 import { UTILITY } from '../src/utility.js';
 import { SPELLS, SPELL_BY_ID } from '../src/data.js';
@@ -1166,4 +1166,34 @@ test('〈破魔の祈り〉は、敵の呪文への抵抗を4割減らし、2回
   assert.equal(resistRate(m), 0.5);
   assert.equal(cuts.length, 2);
   for (const r of cuts) assert.ok(Math.abs(r - 0.3) < 1e-9, `${r}`);
+});
+
+test('全体に効く呪文で倒れた魔物は、それを伝えるログの行が出るまで画面に残り、その行と同時に消える', () => {
+  for (const spell of ['metsubou', 'shinokaze', 'midare']) forcing(spell, () => {
+    let split = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const g = partyAt(seed, 30, 8), queue = [];
+      g.onLog = (x, cls, fx) => queue.push([x, fx]);
+      const groups = ['kobold', 'orc', 'zombie'].map(id => makeGroup(MONSTERS[id], 4));
+      const shown = () => { const untold = new Set(queue.flatMap(([, fx]) => fx?.u || [])); return groups.map(x => shownUnits(x, untold).length); };
+      let now = shown();
+      // 画面と同じように、1手ごとに、たまったログを1行ずつ出す
+      for (const it = battle(g, groups); !it.next().done;) {
+        let falls = 0;
+        const many = queue.filter(([x]) => /倒した！|の命を奪った/.test(x)).length > 1;
+        while (queue.length) {
+          const [x] = queue.shift(), next = shown();
+          if (many) {
+            const n = Number(/(\d+)体(?:を倒した！|の命を奪った)/.exec(x)?.[1] ?? (x.includes('倒した！') ? 1 : 0));
+            assert.equal(now.reduce((a, b) => a + b, 0) - next.reduce((a, b) => a + b, 0), n, `「${x}」と、消えた魔物の数が合わない（${now}→${next}）`);
+            if (n) falls++;
+          }
+          now = next;
+        }
+        if (falls > 1) split++;
+        assert.deepEqual(now, groups.map(x => x.units.filter(u => u.hp > 0).length), 'ログを出し終えたのに、倒れた魔物が残っている');
+      }
+    }
+    assert.ok(split > 0, `${SPELL_BY_ID[spell].name}で、何行かに分けて倒す場面がない`);
+  });
 });
