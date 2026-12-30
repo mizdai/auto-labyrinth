@@ -889,8 +889,9 @@ test('前列の仲間は、打撃の見込みが高いほど、〈石化の睨�
 test('もとの決まり：〈石化の睨み〉を選ぶ場面で、前列は打撃と睨みの両方を使い、後列は睨みだけを使う', () => {
   UTILITY.on = false;
   try {
+  // 前列が打撃を選ぶ見込みは1回4%ほどなので、まず外れない回数だけ試す
   const seen = { front: new Set(), back: new Set() };
-  for (let seed = 1; seed <= 40; seed++) {
+  for (let seed = 1; seed <= 200; seed++) {
     const g = partyAt(seed, 15, 9);
     for (const c of g.party) { c.mp.mage = c.mp.mage.map(() => 9); c.hp = c.maxhp; }
     const at = i => {
