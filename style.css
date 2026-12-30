@@ -64,7 +64,7 @@ body { overscroll-behavior: none; }
 #party td.hp, #party td.mp { white-space: nowrap; }
 #party td:nth-child(n+3):nth-child(-n+6), #party th:nth-child(n+3):nth-child(-n+6) { text-align: right; }
 #party td:nth-child(7), #party th:nth-child(7) { padding-left: 6px; }
-#party tr td.ok { color: #fff; } #party tr td.mid { color: #e8d060; } #party tr td.low { color: #ff6b6b; }
+#party tr td.ok { color: #fff; } #party tr td.mid { color: #e8d060; } #party tr td.low { color: #ff7070; }
 #party tr.dead td.hp, #party tr.dead td.mp { color: #ff7070; }
 /* 戦闘の強調：行動中の仲間は左端に印、影響を受けた仲間は行の背景を短く光らせる */
 #party tr.act td:first-child { box-shadow: inset 3px 0 0 #9cf; }
