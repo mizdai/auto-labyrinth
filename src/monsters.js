@@ -5,6 +5,7 @@
 // 特殊能力: poison paralyze stone sleep drainN crit breath regen mageN priestN resistN noSleep flee call undead boss castN（呪文を唱える確率％。指定がなければ45）
 //   drainN（レベル吸収。何レベルも一度に失うのは理不尽なので、主も含めてどの魔物も1にそろえる）
 //   breathRateN（息を吐く確率％。指定がなければ30）
+//   breathShareN（迷宮の主だけ：息の威力を、残りHPのN%にする。指定がなければ25）
 //   breathStoneN（息を浴びた冒険者を1人ずつN%で石化させる。さらに抵抗できる）
 //   +呪文のid（data.js で foe が named の呪文を、その魔物も唱える。いちばん上のレベルの候補に加わる）
 //   -呪文のid（foe が common の呪文を、その魔物だけ唱えない）
@@ -109,7 +110,7 @@ const RAW = [
   ['phantom',    'ファントム',    12, '10d8',-3, '2d8+5,2d8+5',   '1d3', '9-10', 'spirit', 'crit noSleep resist40 physHalf'],
   // 迷宮の主（ゲームごとに1体。src/combat.js の BOSSES）
   ['abysslord',  '魔神ザルガドーラ', 20, '45d10+80', -6, '4d8,4d8', '1d1', '0-0', 'demon', 'mage7 priest5 resist60 noSleep boss breath'],
-  ['ancientdragon', '古の龍オルン', 20, '65d10+120', -9, '5d10,5d10,4d10', '1d1', '0-0', 'dragon', 'breath regen spellHalf resist40 noSleep boss'],
+  ['ancientdragon', '古の龍オルン', 20, '65d10+120', -9, '8d10+8,8d10+8,7d10+8', '1d1', '0-0', 'dragon', 'breath breathShare30 regen spellHalf resist40 noSleep boss'],
   ['undeadking', '不死王ネフェス', 20, '65d10+120', -8, '4d8,4d8', '1d1', '0-0', 'undead', 'undead drain1 priest7 mage7 resist50 physHalf noSleep boss cast75'],
 ];
 
@@ -117,7 +118,7 @@ const RAW = [
 // HPのサイコロの数は、Lv1で LONG_HP[0] 倍、Lvとともに増やして、LONG_LV 以上で LONG_HP[1] 倍（四捨五入）。
 // ACは、Lvと同じだけ下げる（LONG_LV まで）。打撃が外れるようになり、ACを上げる弱体化の呪文に意味が出る。
 // 息の威力（残りHPの半分）は、増やしたHPのぶんを割り引いて、表のHPのときと同じにする。経験値も、表のHPとACから計算する
-const LONG_HP = [1.4, 1.8], LONG_LV = 8;
+const LONG_HP = [1.4, 1.7], LONG_LV = 8;
 function toughen(m) {
   if (m.flags.boss) return;
   const base = diceAvg(m.hp), k = Math.min(1, (m.lv - 1) / (LONG_LV - 1));
@@ -201,7 +202,7 @@ for (const [id, name, lv, hp, ac, atk, grp, fl, type, flags] of RAW) {
     m.exp = Math.round((Math.pow(lv, 2.1) * 30 + 10) * bonus);
   } else m.exp = Math.max(5, Math.round(EXP_K * Math.pow(monsterPower(m), EXP_E) / 5) * 5);
   m.gold = lv * 10 + 10;
-  if (m.flags.boss) m.breathShare = 1 / 4;
+  if (m.flags.boss) m.breathShare = m.flags.breathShare ? m.flags.breathShare / 100 : 1 / 4;
   toughen(m);
   MONSTERS[id] = m;
 }

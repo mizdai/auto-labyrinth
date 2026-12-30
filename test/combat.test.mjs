@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, MON_ACT } from '../src/combat.js';
+import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT } from '../src/combat.js';
 import { chooseActions, campPlan, RUN, strikeChance } from '../src/ai.js';
 import { UTILITY } from '../src/utility.js';
 import { SPELLS, SPELL_BY_ID } from '../src/data.js';
@@ -87,7 +87,7 @@ test('迷宮の主とは、逃げずに決着がつき、強い隊なら倒せ�
   for (const id of BOSS_IDS) {
     let wins = 0;
     for (let s = 1; s <= 10; s++) {
-      const B = fight(partyAt(s, 40, 10), bossEncounter(id), { boss: true });
+      const B = fight(partyAt(s, 60, 10), bossEncounter(id), { boss: true });
       if (B.result === 'win') { wins++; assert.ok(B.bossKilled, '主を倒した印が付いていない'); }
     }
     assert.ok(wins > 0, `${id}に一度も勝てない`);
@@ -239,7 +239,7 @@ test('魔物の単体攻撃呪文のダメージも、受ける仲間の信仰�
   assert.ok(half.every(d => d >= 2 && d <= 9), `信仰で減っていない ${Math.max(...half)}`);
 });
 
-test('<亡者祓い>は、不死の魔物の呪文無効を受け、基本成功率は80%', () => {
+test('<亡者祓い>は、不死の魔物の呪文無効と、命を奪う呪文への抵抗を受け、基本成功率は80%', () => {
   assert.equal(statusChance('harai', 13, 13), 0.8);
   // 術者のLvを十分に上げて成功率を上限の95%にそろえ、無効率の違いだけを見る
   const rate = (mon) => {
@@ -264,8 +264,9 @@ test('<亡者祓い>は、不死の魔物の呪文無効を受け、基本成功
   assert.equal(lich.flags.resist, 0.5);
   const plain = rate(bare), half = rate(lich);
   assert.ok(plain.tried >= 100 && half.tried >= 100, `<亡者祓い>がほとんど唱えられていない ${plain.tried}・${half.tried}`);
-  assert.ok(plain.rate > 0.75, `無効のない相手に効いていない ${plain.rate}`);
-  assert.ok(half.rate < 0.65 && half.rate > 0.3, `無効率が効いていない ${half.rate}`);
+  assert.equal(killResist(lich), 0.3);   // Lv15×2%。無効がなければ 95%×70% ＝ 約67%
+  assert.ok(plain.rate > 0.58 && plain.rate < 0.76, `無効のない相手への成功率がおかしい ${plain.rate}`);
+  assert.ok(half.rate < 0.45 && half.rate > 0.22, `無効率が効いていない ${half.rate}`);
 });
 
 test('逃げる特性の魔物は、格差があると、無傷でも自分の番に1体ずつ逃げ出す', () => {
@@ -922,7 +923,7 @@ test('有用度が、いちばん良い行動の半分に届かない行動は�
 test('魔物を硬くしても、経験値と、無傷の魔物の息の威力は、もとの表のまま。迷宮の主は硬くしない', () => {
   const mean = (d) => d[0] * (d[1] + 1) / 2 + d[2];
   const { deathknight: k, ironhound: h, abysslord: b } = MONSTERS;
-  assert.deepEqual([k.hp, k.ac, k.exp], [[22, 8, 0], -11, 7960]);   // もとは 12d8・AC-3
+  assert.deepEqual([k.hp, k.ac, k.exp], [[20, 8, 0], -11, 7960]);   // もとは 12d8・AC-3
   assert.ok(Math.abs(mean(h.hp) * h.breathShare - 3 * 3.5 / 2) < 1e-9);   // もとは 3d6
   assert.deepEqual([b.hp, b.ac, b.breathShare], [[45, 10, 80], -6, 1 / 4]);
 });
