@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT, meleeOdds, shownUnits, shownAble, untoldUnits } from '../src/combat.js';
+import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT, AC_BUFF_MAX, meleeOdds, shownUnits, shownAble, untoldUnits } from '../src/combat.js';
 import { chooseActions, campPlan, RUN, strikeChance } from '../src/ai.js';
 import { UTILITY } from '../src/utility.js';
 import { SPELLS, SPELL_BY_ID } from '../src/data.js';
@@ -1284,6 +1284,50 @@ test('パーティ欄のACには、全体の分と1人分の守りの両方が�
     assert.ok(hits > 0, `${spell}を唱えない`);
     for (const [n, v] of ac()) assert.equal(v, base.get(n) - 2, '戦闘のあと、ACが戻っていない');
   });
+});
+
+test('守りの呪文で下がるACは合計5までで、ログの下がり幅は実際と合い、敵の守りを崩す呪文は書いてある量だけ効く', () => {
+  assert.equal(AC_BUFF_MAX, 5);
+  const seen = { full: 0, part: 0, none: 0, weak: 0 };
+  for (const [front, back] of [['katame', 'kasumi'], ['kagemi', 'kasumi'], ['kagemi', 'mamori']]) for (let seed = 1; seed <= 6; seed++) {
+    const g = partyAt(seed, 14, 8);
+    g.dungeonAC = seed % 2 ? 2 : 0;
+    g.party.forEach((c, i) => { c.hp = c.maxhp = 5000; c.spells = [i < 3 ? front : back]; c.mp.mage.fill(9); c.mp.priest.fill(9); });
+    const buffs = () => g.party.map(c => g.acBuff(c));
+    let prev = buffs();
+    g.onLog = (x) => {
+      const now = buffs(), diff = now.map((v, i) => v - prev[i]);
+      assert.ok(now.every(v => v <= AC_BUFF_MAX), `上限を超えた ${now}`);
+      const m = /^(.+)の守りが固くなった（AC-(\d+)(?:〜(\d+))?）。$/.exec(x), w = /（AC\+(\d+)）。$/.exec(x);
+      if (m && (m[1] === 'パーティ' || g.party.some(c => c.name === m[1]))) {
+        const got = diff.filter(d => d);
+        assert.equal(Math.min(...got), +m[2]); assert.equal(Math.max(...got), +(m[3] || m[2]));
+        seen[m[1] === 'パーティ' && (m[3] || +m[2] < SPELL_BY_ID[back].amount) || m[1] !== 'パーティ' && +m[2] < 3 ? 'part' : 'full']++;
+      } else if (w && x.startsWith('パーティ')) { assert.ok(diff.every(d => d === -w[1])); seen.weak++; }
+      else if (/これ以上固くならない/.test(x)) { assert.ok(diff.every(d => !d)); seen.none++; }
+      prev = now;
+    };
+    // 唱えられる限り守りの呪文を選ばせる
+    UTILITY.probe = (c, cands, pick) => cands.find(a => a.sp && a.sp.effect === 'ac') || pick;
+    try { const it = battle(g, [makeGroup(MONSTERS.warlock, 3)], { noRun: true }); while (!it.next().done); } finally { UTILITY.probe = null; }
+  }
+  assert.ok(seen.full && seen.part && seen.weak, JSON.stringify(seen));
+});
+
+test('自動戦闘は、守りの呪文が上限に届いていれば、もう唱えない', () => {
+  const cast = (ac) => {
+    let n = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = partyAt(seed, 12, 6);
+      for (const c of g.party) { c.spells = ['katame', 'kagemi', 'kasumi', 'mamori']; c.mp.mage.fill(5); c.mp.priest.fill(5); c._acBuff = 0; }
+      const B = { groups: [makeGroup(MONSTERS.minotaur, 3)], round: 1, partyAC: ac, baseAC: 0, monAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+      n += [...chooseActions(g, B).values()].filter(a => a.type === 'spell').length;
+    }
+    return n;
+  };
+  assert.ok(cast(0) > 0);
+  assert.equal(cast(AC_BUFF_MAX), 0);
+  byRules(() => { assert.ok(cast(0) > 0); assert.equal(cast(AC_BUFF_MAX), 0); });
 });
 
 test('パーティ欄の状態は、いちばん重いものを1つだけ出し、呪文封じと怯えは、それを伝える行と同時に出て、戦闘が終わると消える', () => {
