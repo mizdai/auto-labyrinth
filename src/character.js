@@ -432,12 +432,12 @@ export const expNext = (c) => expFor(c.cls, c.level + 1);
 //   「〇〇はレベル6に上がった！」「HP 53→71　力 15→16」「〈癒しの手〉の呪文を覚えた！」
 // の形の行を、[文, その行が出たときの姿] の並びで返す（2行目は変化した値だけ、3行目からは覚えた呪文があるときだけ、1つずつ）。
 // 仲間には全部を一度に反映する（途中で保存しても、伸びた分が失われないように）。姿は、画面をログの行にそろえるための写しで、
-// Lvは1行目、HPは2行目、老衰は最後の行で変わる。最後の行の姿は null（いまの仲間そのもの）
+// Lvは1行目、HPと能力値は2行目、老衰は最後の行で変わる。最後の行の姿は null（いまの仲間そのもの）
 export function tryLevelUp(c) {
   const lines = [];
   while (c.exp >= expNext(c)) {
     const beforeSpells = new Set(knownSpells(c).map(s => s.id));
-    const hpBefore = c.maxhp, hpNow = c.hp;
+    const was = { hp: c.hp, maxhp: c.maxhp, stats: { ...c.stats } };
     c.level++;
     const statChanges = [];
     // 能力値の増減（初代の仕様が基準）：能力値ごとに独立して判定する。
@@ -454,13 +454,13 @@ export function tryLevelUp(c) {
     const rolled = rollMaxHP(c);
     const gain = Math.max(1, rolled - c.maxhp);
     c.maxhp += gain; c.hp += gain;
-    const changes = [`HP ${hpBefore}→${c.maxhp}`, ...statChanges];
+    const changes = [`HP ${was.maxhp}→${c.maxhp}`, ...statChanges];
     learnSpells(c);   // 能力値が変わったあとの知恵・信仰で判定する
     const m = maxSlots(c);
     for (const sc of ['mage', 'priest']) for (let i = 0; i < 7; i++) c.mp[sc][i] = Math.max(c.mp[sc][i], m[sc][i]);
     const learned = knownSpells(c).filter(s => !beforeSpells.has(s.id)).map(s => s.name);
     const now = structuredClone(c);
-    lines.push([`${c.name}はレベル${c.level}に上がった！`, { ...now, hp: hpNow, maxhp: hpBefore }]);
+    lines.push([`${c.name}はレベル${c.level}に上がった！`, { ...now, ...was }]);
     lines.push([changes.join('　'), now]);
     for (const n of learned) lines.push([`〈${n}〉の呪文を覚えた！`, now]);
     // 生命力が2以下になったら老衰で亡くなる（蘇生できない）

@@ -1234,7 +1234,7 @@ test('全体に効く呪文で変わる「動ける数」は、それを伝え�
 
 test('パーティ欄の値は、何行かのログが続くとき、それを伝える行と同時に、その仲間だけが変わる', () => {
   const pick = (g) => new Map(g.party.map(c => { const r = rowOf(c); return [c.id, `Lv${r.level} HP${r.hp}/${r.maxhp} ${r.status} ${r.poison ? '毒' : ''}`]; }));
-  const names = ['basilisk', 'vampire', 'chimera', 'medusa', 'chaosbeast', 'lich', 'archmage', 'greaterdemon', 'poisongiant'].filter(id => MONSTERS[id]);
+  const names = ['basilisk', 'vampire', 'chimera', 'gorgon', 'chaosbeast', 'lich', 'greaterdemon', 'poisondragon'];
   const seen = { 毒: 0, 石: 0, 麻痺: 0, 死: 0, 吸: 0, 眠: 0 };
   let lines = 0;
   for (const id of names) for (let seed = 1; seed <= 12; seed++) {
