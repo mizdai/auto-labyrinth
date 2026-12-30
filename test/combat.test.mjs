@@ -239,8 +239,8 @@ test('魔物の単体攻撃呪文のダメージも、受ける仲間の信仰�
   assert.ok(half.every(d => d >= 2 && d <= 9), `信仰で減っていない ${Math.max(...half)}`);
 });
 
-test('<亡者祓い>は、不死の魔物の呪文無効と、命を奪う呪文への抵抗を受け、基本成功率は80%', () => {
-  assert.equal(statusChance('harai', 13, 13), 0.8);
+test('<亡者祓い>は、不死の魔物の呪文無効と、命を奪う呪文への抵抗を受け、基本成功率は55%', () => {
+  assert.equal(statusChance('harai', 13, 13), 0.55);
   // 術者のLvを十分に上げて成功率を上限の95%にそろえ、無効率の違いだけを見る
   const rate = (mon) => {
     let tried = 0, killed = 0;
@@ -958,7 +958,7 @@ test('有用度：効かない相手には、その呪文を選ばない', () =>
 test('有用度：先に決めた仲間の行動を差し引くので、同じ1体への即死の呪文が重なりにくい', () => {
   let apart = 0;
   for (let seed = 1; seed <= 30; seed++) {
-    const g = partyAt(seed, 15, 9);
+    const g = partyAt(seed, 30, 9);   // Lvの差で、即死の成功率を上限近くにそろえる
     g.party.forEach((c, j) => { c.spells = j >= 4 ? ['inochitori'] : []; c.mp.priest.fill(9); c.hp = c.maxhp; });
     const mon = { ...MONSTERS.elderdragon, flags: { ...MONSTERS.elderdragon.flags, resist: 0 } };
     const B = { groups: [makeGroup(mon, 1), makeGroup(mon, 1)], round: 4, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
