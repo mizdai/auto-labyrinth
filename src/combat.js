@@ -84,7 +84,7 @@ export function untoldUnits(fxs) {
 }
 // 画面に出す魔物：生きているものと、倒れたことを伝える行がまだ出ていないもの。shownAble はそのうち動けるもの
 export const shownUnits = (g, untold) => g.units.filter(u => u.hp > 0 || untold.has(u));
-export const shownAble = (g, untold) => shownUnits(g, untold).filter(u => !(untold.has(u) ? untold.get(u) : isBound(u)));
+export const shownAble = (g, untold) => shownUnits(g, untold).filter(u => !(untold.has(u) ? untold.get(u) : looksBound(u)));
 export const liveGroups = (B) => B.groups.filter(g => liveUnits(g).length > 0);
 const partyAble = (party) => party.filter(canAct);
 const front = (party) => party.slice(0, 3);
@@ -96,7 +96,7 @@ function groupLabel(g) { return g.mon.flags.boss ? g.mon.name : `${g.mon.name}${
 export const statPct = (v) => (v - 10) * 0.02;
 
 // 全体に効く呪文の結果を、グループごとに1行ずつ示す（「ウォーロック2体を怯えさせた。」）。hit は Map（グループ → 効いた魔物の配列）、was は、その行の前に動けなかったか
-const logHits = (game, hit, did, kind, was = isBound) => { for (const [g, us] of hit) game.log(`${g.mon.name}${us.length}体${did}。`, '', FX(null, [[G(g), kind]], us.map(u => [u, was(u)]))); };
+const logHits = (game, hit, did, kind, was = looksBound) => { for (const [g, us] of hit) game.log(`${g.mon.name}${us.length}体${did}。`, '', FX(null, [[G(g), kind]], us.map(u => [u, was(u)]))); };
 const addHit = (hit, g, u) => hit.set(g, [...(hit.get(g) || []), u]);
 
 // 「素早い」魔物（swift）の、行動順の補正
@@ -169,9 +169,11 @@ export function* battle(game, groups, opts = {}) {
     B.surprise = null;
     if (B.result) break;
     // ラウンド終了処理
+    // 自然に治ったことは、ほかの変化を済ませてから、下でまとめて伝える（状態はその行を出すときに変える）
+    const woke = [], calmed = [];
     for (const c of party) {
-      if (c.status === 'asleep' && R.chance(0.5)) c.status = 'ok';
-      if (c._afraid > 0) c._afraid--;
+      if (c.status === 'asleep' && R.chance(0.5)) woke.push(c);
+      if (c._afraid === 1) calmed.push(c); else if (c._afraid > 0) c._afraid--;
       if (isAlive(c) && c.poison) {
         c.hp -= 1;
         if (c.hp <= 0) { c.hp = 0; c.status = 'dead'; game.log(`${c.name}は毒で力尽きた…`, 'bad'); yield 1; }
@@ -183,6 +185,15 @@ export function* battle(game, groups, opts = {}) {
       if (u.hp <= 0) continue;
       if (u.afraid > 0) u.afraid--;
       if (g.mon.flags.regen) u.hp = Math.min(u.max, u.hp + Math.max(1, Math.floor(g.mon.lv / 2)));
+    }
+    logEach(game, woke.filter(c => c.status === 'asleep'), 'は目を覚ました。', '', c => { c.status = 'ok'; }, 'heal');
+    // 倒れたり眠ったりしている仲間の恐怖は、何も言わずに消える
+    for (const c of calmed) if (c.status === 'ok') logEach(game, [c], 'は恐怖から立ち直った。', '', () => { c._afraid = 0; }, 'heal'); else c._afraid = 0;
+    // 魔物の眠り・麻痺・石化は1体ずつの番で解けるが、動けるのは次のターンからなので、群れごとに1行にまとめて伝える
+    for (const g of B.groups) {
+      const us = liveUnits(g).filter(u => u.freed && !isBound(u));
+      for (const u of g.units) u.freed = false;
+      if (us.length) game.log(`${g.mon.name}${us.length}体が動けるようになった。`, 'bad', FX(null, [[G(g), 'heal']], us.map(u => [u, true])));
     }
     // 死亡・灰・石化・麻痺の仲間はターンの終わりに最後尾へ下げ、動ける仲間を前へ詰める。
     // 回復した仲間は、戦闘が始まったときの隊列の位置に戻す（並びは常に「戦闘開始時の順」を基準にする）
@@ -253,7 +264,7 @@ const chaosKinds = () => new Set(Array.from({ length: CHAOS_HITS }, () => { let 
 
 function* partyAction(game, B, c, act) {
   const party = game.party;
-  if (c._afraid > 0 && R.chance(0.5)) { game.log(`${c.name}は怯えて動けない。`, 'bad', FX(P(c))); yield 1; return; }   // 魔物の怯えと同じ
+  if (c._afraid > 0 && R.chance(0.5)) { game.log(`${c.name}は体がすくんで動けない。`, 'bad', FX(P(c))); yield 1; return; }   // 魔物の怯えと同じ
   switch (act.type) {
     case 'fight': {
       const idx = party.indexOf(c);
@@ -382,7 +393,7 @@ function spellDamage(game, B, c, sp, targets, sure = false) {
     let d = Math.round(R.roll(sp.dice) * (1 + statPct(c.stats.iq)));   // 知恵で増減する
     if (g.mon.flags.spellHalf) d = Math.max(1, Math.ceil(d / 2));   // 竜の鱗：攻撃呪文のダメージ半減
     d = scaredCut(c._afraid, d);
-    u.hp -= d; r.ds.push(d); r.us.push([u, isBound(u)]);
+    u.hp -= d; r.ds.push(d); r.us.push([u, looksBound(u)]);
     if (u.hp <= 0) { r.kills++; onKill(B, g, u, c); }
     else u.asleep = 0;
   }
@@ -535,7 +546,7 @@ function* castSpell(game, B, c, sp, target) {
       for (const [g, u, ks] of struck) if (ks.has('dead') && !R.chance(killResist(g.mon))) { onKill(B, g, u, c); hit(g, u, 'の命を奪った'); }
       const burnt = struck.filter(([, u, ks]) => u.hp > 0 && ks.has('damage')).map(([g, u]) => [g, u]);
       spellDamage(game, B, c, sp, burnt, true);
-      const bound = new Map(struck.map(([, u]) => [u, isBound(u)]));   // ここまでに出した行で伝えた、動けないかどうか
+      const bound = new Map(struck.map(([, u]) => [u, looksBound(u)]));   // ここまでに出した行で伝えた、動けないかどうか
       for (const [g, u, ks] of struck) {
         if (u.hp <= 0) continue;
         if (ks.has('asleep') && !g.mon.flags.noSleep) { bind(u, 'asleep'); hit(g, u, 'を眠らせた'); }
@@ -606,6 +617,8 @@ function bind(u, kind) {
   u[kind] = Math.max(u[kind] || 0, R.range(...BIND_TURNS[kind]));
 }
 export const isBound = (u) => u.asleep > 0 || u.paralyzed > 0 || u.stoned > 0;
+// 画面の「動ける数」での、動けない姿か：自然に解けた魔物（freed）は、ターンの終わりの「動けるようになった」の行までは動けない姿のまま見せる
+const looksBound = (u) => isBound(u) || !!u.freed;
 
 function onKill(B, g, u, killer) {
   u.hp = 0;
@@ -802,8 +815,8 @@ function takeLife(game, t) { t.hp = 0; t.status = 'dead'; t.poison = false; game
 function* monsterAction(game, B, g, u) {
   const m = g.mon;
   const party = game.party;
-  if (isBound(u)) { for (const k of ['asleep', 'paralyzed', 'stoned']) if (u[k] > 0) u[k]--; return; }
-  if (u.afraid > 0 && R.chance(0.5)) { game.log(`${m.name}は怯えて動けない。`, '', FX(G(g))); yield 1; return; }
+  if (isBound(u)) { for (const k of ['asleep', 'paralyzed', 'stoned']) if (u[k] > 0) u[k]--; if (!isBound(u)) u.freed = true; return; }
+  if (u.afraid > 0 && R.chance(0.5)) { game.log(`${m.name}は体がすくんで動けない。`, '', FX(G(g))); yield 1; return; }
   const idx = B.groups.indexOf(g);
   // 逃走
   if (wantsToFlee(game, m, u) && R.chance(FLEE_CHANCE)) { u.hp = 0; game.log(`${m.name}は逃げ出した。`, '', FX(G(g))); yield 1; return; }
@@ -840,7 +853,7 @@ function* monsterAction(game, B, g, u) {
     if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, spellHit(t, sp.single)); }
     else if (sp.all) damageParty(game, alive.map(t => [t, spellHit(t, sp.all)]));
     else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は眠ってしまった。', 'bad', become('asleep')); else game.log('誰も眠らなかった。'); }
-    else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level))) { t._silenced = true; hit.push(t); } if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad'); else game.log('呪文封じは効かなかった。'); }
+    else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad', t => { t._silenced = true; }); else game.log('呪文封じは効かなかった。'); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad', become('paralyzed')); else game.log('誰も麻痺しなかった。'); }
     else if (sp.stone) { const hit = []; for (const t of alive) if (t.status !== 'stoned' && R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は石になった！', 'bad', become('stoned')); else game.log('誰も石にならなかった。'); }
     else if (sp.weaken) {
@@ -848,8 +861,7 @@ function* monsterAction(game, B, g, u) {
       game.log(sp.fear ? `パーティに隙ができた（AC+${sp.weaken}）。` : `パーティは闇に包まれた（AC+${sp.weaken}）。`, 'bad', FX(null, alive.map(t => [P(t), 'st'])));
       if (sp.fear) {   // ACは必ず上がるが、怯えは1人ずつ抵抗できる
         const hit = alive.filter(t => R.chance(statusChance(sp.id, m.lv, t.level)));
-        for (const t of hit) t._afraid = R.range(2, 3);
-        if (hit.length) logEach(game, hit, 'は怯えた。', 'bad');
+        if (hit.length) logEach(game, hit, 'は怯えた。', 'bad', t => { t._afraid = R.range(2, 3); });
       }
     }
     else if (sp.stoneOne) { const t = R.pick(alive.filter(x => x.status !== 'stoned')); if (t && R.chance(statusChance(sp.id, m.lv, t.level))) { t.status = 'stoned'; logEach(game, [t], 'は石になった！', 'bad'); } else game.log(t ? `${t.name}は石にならなかった。` : '誰も石にならなかった。'); }
@@ -956,7 +968,7 @@ export function damageParty(game, hits) {
 
 // 状態異常などの結果を、仲間の名前ごとに1行ずつ示す。apply：その仲間への効き目。
 // パーティ欄は、ログを出したときの姿を行と同時に見せる（main.js）ので、仲間の値は、それを伝える行のすぐ前に1人ずつ変える
-export const logEach = (game, cs, text, cls = '', apply = () => {}) => { for (const c of cs) { apply(c); game.log(`${c.name}${text}`, cls, FX(null, [[P(c), 'st']])); } };
+export const logEach = (game, cs, text, cls = '', apply = () => {}, kind = 'st') => { for (const c of cs) { apply(c); game.log(`${c.name}${text}`, cls, FX(null, [[P(c), kind]])); } };
 const become = (status) => (c) => { c.status = status; };
 
 // say：ダメージを伝える行（省くと「〇〇は12のダメージを受けた。」）

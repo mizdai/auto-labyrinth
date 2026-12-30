@@ -25,7 +25,7 @@ test('冒険を通して、パーティ欄の値は、その仲間のことを�
         for (const [id, r] of now) {
           const p = prev?.get(id);
           if (!p) continue;
-          const diff = ['cls', 'level', 'ac', 'hp', 'maxhp', 'status', 'poison'].filter(k => p[k] !== r[k]);
+          const diff = ['cls', 'level', 'ac', 'hp', 'maxhp', 'status', 'poison', 'st'].filter(k => p[k] !== r[k]);
           if (!diff.length) continue;
           changes++;
           const about = text.includes(r.name) || /^パーティは|週間休んだ/.test(text);
