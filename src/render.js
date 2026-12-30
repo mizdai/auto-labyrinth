@@ -1,5 +1,5 @@
 // 描画：ワイヤーフレームの疑似3D視点、ミニマップ、魔物の簡易スプライト
-import { isBound, shownUnits } from './combat.js';
+import { shownUnits, shownAble } from './combat.js';
 import { W, H, DX, DY, WALL, DOOR, SEAL, ONEWAY_POS, ONEWAY_NEG, isOneWay, getFloor } from './dungeon.js';
 
 const LINE = '#d8e0e8';
@@ -366,8 +366,8 @@ function battleLayout(w, h, dpr) {
 }
 // 戦闘中の名前行の帯の色（style.css の #party tr.hit-* と同じ）
 const HIT_BG = { dmg: 'rgba(255, 70, 70, 0.32)', heal: 'rgba(80, 220, 120, 0.28)', st: 'rgba(180, 100, 255, 0.32)', buff: 'rgba(90, 150, 255, 0.28)', lvup: 'rgba(255, 200, 60, 0.32)' };
-// untold：倒れたことを伝えるログがまだ出ていない魔物（その行が出るまでは、いるものとして描く）
-export function drawBattle(ctx, game, w, h, dpr = 1, untold = new Set()) {
+// untold：結果を伝えるログがまだ出ていない魔物（combat.js の untoldUnits。その行が出るまでは、前の姿のまま描く）
+export function drawBattle(ctx, game, w, h, dpr = 1, untold = new Map()) {
   const B = game.battle;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, w, h);
@@ -404,7 +404,7 @@ export function drawBattle(ctx, game, w, h, dpr = 1, untold = new Set()) {
   // 「名前　総数 （動ける数）」を、表のように列をそろえて、全体を中央寄せで並べる
   const rows = groups.slice(0, 4).map(g => {
     const live = shownUnits(g, untold);
-    const able = live.filter(u => !isBound(u)).length;
+    const able = shownAble(g, untold).length;
     const hh = hitOf(g);
     // パーティ欄と同じ：影響を受けた行は種類の色の帯、行動中の行は左に青い線と薄い帯（文字の色は変えない）
     const bg = hh ? HIT_BG[hh.kind] || null : null;

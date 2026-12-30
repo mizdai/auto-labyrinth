@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT, meleeOdds, shownUnits } from '../src/combat.js';
+import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT, meleeOdds, shownUnits, shownAble, untoldUnits } from '../src/combat.js';
 import { chooseActions, campPlan, RUN, strikeChance } from '../src/ai.js';
 import { UTILITY } from '../src/utility.js';
 import { SPELLS, SPELL_BY_ID } from '../src/data.js';
@@ -1175,7 +1175,7 @@ test('全体に効く呪文で倒れた魔物は、それを伝えるログの�
       const g = partyAt(seed, 30, 8), queue = [];
       g.onLog = (x, cls, fx) => queue.push([x, fx]);
       const groups = ['kobold', 'orc', 'zombie'].map(id => makeGroup(MONSTERS[id], 4));
-      const shown = () => { const untold = new Set(queue.flatMap(([, fx]) => fx?.u || [])); return groups.map(x => shownUnits(x, untold).length); };
+      const shown = () => { const untold = untoldUnits(queue.map(([, fx]) => fx)); return groups.map(x => shownUnits(x, untold).length); };
       let now = shown();
       // 画面と同じように、1手ごとに、たまったログを1行ずつ出す
       for (const it = battle(g, groups); !it.next().done;) {
@@ -1195,5 +1195,39 @@ test('全体に効く呪文で倒れた魔物は、それを伝えるログの�
       }
     }
     assert.ok(split > 0, `${SPELL_BY_ID[spell].name}で、何行かに分けて倒す場面がない`);
+  });
+});
+
+test('全体に効く呪文で変わる「動ける数」は、それを伝えるログの行と同時に、そのグループだけが変わる', () => {
+  for (const spell of ['metsubou', 'midare']) forcing(spell, () => {
+    let later = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const g = partyAt(seed, 15, 8), queue = [];
+      g.onLog = (x, cls, fx) => queue.push([x, fx]);
+      const groups = ['kobold', 'orc', 'zombie'].map(id => makeGroup(MONSTERS[id], 6));
+      // 倒れず、何体かは眠っている（ダメージで覚める）
+      for (const x of groups) x.units.forEach((u, i) => { u.hp = u.max = 9999; if (i < 3) u.asleep = 50; });
+      const able = () => { const untold = untoldUnits(queue.map(([, fx]) => fx)); return groups.map(x => shownAble(x, untold).length); };
+      let now = able(), cast = false;
+      for (const it = battle(g, groups, { noRun: true }); !it.next().done && g.battle.round <= 3;) {
+        const result = cast;   // 味方が唱えた、すぐ次の1手だけを見る（ほかの手では、ログを出さずに眠りなどが解けることがある）
+        cast = false;
+        for (let i = 0; queue.length; i++) {
+          const [x] = queue.shift(), next = able();
+          if (result) groups.forEach((grp, k) => {
+            if (now[k] === next[k]) return;
+            assert.ok(x.startsWith(grp.mon.name), `「${x}」で、${grp.mon.name}の動ける数が変わった（${now[k]}→${next[k]}）`);
+            const n = Number(/(\d+)体(?:を眠らせた|を麻痺させた|を石にした|を倒した|の命を奪った)/.exec(x)?.[1] ?? (x.includes('倒した！') ? 1 : 0));
+            if (next[k] < now[k]) assert.ok(now[k] - next[k] <= n, `「${x}」で、動ける数が減りすぎた（${now[k]}→${next[k]}）`);
+            else assert.match(x, /のダメージ/);
+            if (i > 0) later++;
+          });
+          now = next;
+          if (g.party.some(c => x === `${c.name}は〈${SPELL_BY_ID[spell].name}〉を唱えた。`)) cast = true;
+        }
+        assert.deepEqual(now, groups.map(x => x.units.filter(u => u.hp > 0 && !(u.asleep > 0 || u.paralyzed > 0 || u.stoned > 0)).length), 'ログを出し終えたのに、動ける数が合わない');
+      }
+    }
+    assert.ok(later > 0, `${SPELL_BY_ID[spell].name}で、2行目より後に動ける数が変わる場面がない`);
   });
 });

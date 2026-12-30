@@ -12,7 +12,7 @@ import { MAX_FLOOR } from './dungeon.js';
 // ログに添える「誰が行動し、誰が影響を受けたか」（画面で行を光らせるのに使う）。
 // a：行動した者、t：[[影響を受けた者, 種類]]。者は仲間 {p: id} か魔物のグループ {g}。種類は dmg・heal・st（状態異常）・buff
 const P = (c) => ({ p: c.id }), G = (g) => ({ g });
-// u：その行で結果を伝える魔物たち。倒れた魔物は、この行が出るまで画面に残す（shownUnits）
+// u：その行で結果を伝える魔物たち [[魔物, その行の前に動けなかったか]]。画面は、この行が出るまで前の姿のまま見せる（untoldUnits）
 const FX = (a, t = [], u = []) => ({ a, t, u });
 const END = { end: true };   // 戦闘の終わりの行：行動した者の印を消す
 
@@ -76,8 +76,15 @@ export function bossEncounter(id = 'abysslord') {
 }
 
 export const liveUnits = (g) => g.units.filter(u => u.hp > 0);
-// 画面に出す魔物：生きているものと、倒れたことを伝える行がまだ出ていないもの（untold：その行を待っている魔物の Set）
+// まだ出ていないログの行（fxs：その fx を出る順に並べたもの）が結果を伝える魔物 → いまの画面で動けない姿か
+export function untoldUnits(fxs) {
+  const untold = new Map();
+  for (const fx of fxs) for (const [u, was] of fx?.u || []) if (!untold.has(u)) untold.set(u, was);
+  return untold;
+}
+// 画面に出す魔物：生きているものと、倒れたことを伝える行がまだ出ていないもの。shownAble はそのうち動けるもの
 export const shownUnits = (g, untold) => g.units.filter(u => u.hp > 0 || untold.has(u));
+export const shownAble = (g, untold) => shownUnits(g, untold).filter(u => !(untold.has(u) ? untold.get(u) : isBound(u)));
 export const liveGroups = (B) => B.groups.filter(g => liveUnits(g).length > 0);
 const partyAble = (party) => party.filter(canAct);
 const front = (party) => party.slice(0, 3);
@@ -88,8 +95,8 @@ function groupLabel(g) { return g.mon.flags.boss ? g.mon.name : `${g.mon.name}${
 // 知恵（与える攻撃呪文のダメージ）と信仰（受ける攻撃呪文のダメージ）の効き方：10を基準に、1につき2%（18で16%、3で-14%）
 export const statPct = (v) => (v - 10) * 0.02;
 
-// 全体に効く呪文の結果を、グループごとに1行ずつ示す（「ウォーロック2体を怯えさせた。」）。hit は Map（グループ → 効いた魔物の配列）
-const logHits = (game, hit, did, kind) => { for (const [g, us] of hit) game.log(`${g.mon.name}${us.length}体${did}。`, '', FX(null, [[G(g), kind]], us)); };
+// 全体に効く呪文の結果を、グループごとに1行ずつ示す（「ウォーロック2体を怯えさせた。」）。hit は Map（グループ → 効いた魔物の配列）、was は、その行の前に動けなかったか
+const logHits = (game, hit, did, kind, was = isBound) => { for (const [g, us] of hit) game.log(`${g.mon.name}${us.length}体${did}。`, '', FX(null, [[G(g), kind]], us.map(u => [u, was(u)]))); };
 const addHit = (hit, g, u) => hit.set(g, [...(hit.get(g) || []), u]);
 
 // 「素早い」魔物（swift）の、行動順の補正
@@ -375,7 +382,7 @@ function spellDamage(game, B, c, sp, targets, sure = false) {
     let d = Math.round(R.roll(sp.dice) * (1 + statPct(c.stats.iq)));   // 知恵で増減する
     if (g.mon.flags.spellHalf) d = Math.max(1, Math.ceil(d / 2));   // 竜の鱗：攻撃呪文のダメージ半減
     d = scaredCut(c._afraid, d);
-    u.hp -= d; r.ds.push(d); r.us.push(u);
+    u.hp -= d; r.ds.push(d); r.us.push([u, isBound(u)]);
     if (u.hp <= 0) { r.kills++; onKill(B, g, u, c); }
     else u.asleep = 0;
   }
@@ -528,6 +535,7 @@ function* castSpell(game, B, c, sp, target) {
       for (const [g, u, ks] of struck) if (ks.has('dead') && !R.chance(killResist(g.mon))) { onKill(B, g, u, c); hit(g, u, 'の命を奪った'); }
       const burnt = struck.filter(([, u, ks]) => u.hp > 0 && ks.has('damage')).map(([g, u]) => [g, u]);
       spellDamage(game, B, c, sp, burnt, true);
+      const bound = new Map(struck.map(([, u]) => [u, isBound(u)]));   // ここまでに出した行で伝えた、動けないかどうか
       for (const [g, u, ks] of struck) {
         if (u.hp <= 0) continue;
         if (ks.has('asleep') && !g.mon.flags.noSleep) { bind(u, 'asleep'); hit(g, u, 'を眠らせた'); }
@@ -537,7 +545,10 @@ function* castSpell(game, B, c, sp, target) {
         if (ks.has('stoned') && !g.mon.flags.noStone) { bind(u, 'stoned'); hit(g, u, 'を石にした'); }
       }
       if (!did.size && !burnt.length) game.log('魔物たちには効かなかった。');
-      for (const [k, m] of did) logHits(game, m, k, k === 'の命を奪った' ? 'dmg' : 'st');
+      for (const [k, m] of did) {
+        logHits(game, m, k, k === 'の命を奪った' ? 'dmg' : 'st', u => bound.get(u));
+        if (['を眠らせた', 'を麻痺させた', 'を石にした'].includes(k)) for (const us of m.values()) for (const u of us) bound.set(u, true);
+      }
       yield 1; return;
     }
     case 'deathAll': {
