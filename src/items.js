@@ -76,7 +76,7 @@ const RAW = [
   ['ringguard',   '翡翠の指輪',   '指輪', 'acc', 2700,  ALL, { ac: 1 }, 3],
   ['ringheal',    '若葉の指輪',   '指輪', 'acc', 10000, ALL, { regen: 1 }, 6],
   ['moonring',    '月光の指輪', '指輪', 'acc', 20000, ALL, { rare: 1, ac: 2, save: 0.1 }, 6],
-  ['amulet',      '聖遺物の首飾り', '首飾り', 'acc', 11700, ALL, { ac: 2, save: 0.15, scarce: true }, 8],
+  ['amulet',      '聖遺物の首飾り', '首飾り', 'acc', 11700, ALL, { ac: 1, save: 0.15, scarce: true }, 8],
   // 消耗品
   ['potion',      '傷薬',         '薬',   'item', 50,   ALL, { use: 'heal', dice: '1d8+2' }, 0],
   ['antidote',    '毒消し薬',       '薬',   'item', 30,   ALL, { use: 'cure' }, 0],
