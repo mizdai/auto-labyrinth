@@ -189,7 +189,7 @@ export class Game {
     return g;
   }
 
-  // fx：戦闘で「誰が行動し、誰が影響を受けたか」（画面の強調表示用。保存はしない）
+  // fx：戦闘で「誰が行動し、誰が影響を受けたか」（画面の強調表示用。保存はしない）。look：[仲間の id, この行からパーティ欄に出す姿（null なら、いまの姿）]
   log(text, cls = '', fx = null) {
     // 施設に入ってから最初に何か起きたとき、その前に「〜を訪れた。」を出す（用事がなければ出さない）
     if (this.visitPending) { const v = this.visitPending; this.visitPending = null; this.log(`${v}を訪れた。`, 'sys'); }
@@ -528,10 +528,10 @@ export class Game {
   }
   // 宿屋で休んだときのレベルアップ。その仲間の行を金色に光らせる（老衰は赤）
   *levelUps() {
-    for (const c of this.party) for (const m of tryLevelUp(c)) {
+    for (const c of this.party) for (const [m, look] of tryLevelUp(c)) {
       // 光らせるのは「レベルが上がった」と老衰の行だけ。能力値の行は上がった値を緑、下がった値を赤で示す
       const old = m.includes('老衰'), up = m.includes('に上がった'), stat = m.includes('→');
-      this.log(m, old ? 'bad' : stat ? 'stats' : up ? 'good' : '', old ? FXP([c], 'dmg') : up ? FXP([c], 'lvup') : null);   // 呪文を覚えた行は普通の色
+      this.log(m, old ? 'bad' : stat ? 'stats' : up ? 'good' : '', { ...FXP(old || up ? [c] : [], old ? 'dmg' : 'lvup'), look: [c.id, look] });   // 呪文を覚えた行は普通の色
       yield 1;
     }
   }

@@ -419,15 +419,16 @@ export function expFor(cls, level) {
 }
 export const expNext = (c) => expFor(c.cls, c.level + 1);
 
-// 宿で呼ぶ。上がった場合はメッセージ配列を返す
 // 宿屋で呼ぶ。上がった場合は、1レベルごとに
 //   「〇〇はレベル6に上がった！」「HP 53→71　力 15→16」「〈癒しの手〉の呪文を覚えた！」
-// の形のメッセージを返す（2行目は変化した値だけ、3行目からは覚えた呪文があるときだけ、1つずつ）
+// の形の行を、[文, その行が出たときの姿] の並びで返す（2行目は変化した値だけ、3行目からは覚えた呪文があるときだけ、1つずつ）。
+// 仲間には全部を一度に反映する（途中で保存しても、伸びた分が失われないように）。姿は、画面をログの行にそろえるための写しで、
+// Lvは1行目、HPは2行目、老衰は最後の行で変わる。最後の行の姿は null（いまの仲間そのもの）
 export function tryLevelUp(c) {
-  const msgs = [];
+  const lines = [];
   while (c.exp >= expNext(c)) {
     const beforeSpells = new Set(knownSpells(c).map(s => s.id));
-    const hpBefore = c.maxhp;
+    const hpBefore = c.maxhp, hpNow = c.hp;
     c.level++;
     const statChanges = [];
     // 能力値の増減（初代の仕様が基準）：能力値ごとに独立して判定する。
@@ -449,17 +450,19 @@ export function tryLevelUp(c) {
     const m = maxSlots(c);
     for (const sc of ['mage', 'priest']) for (let i = 0; i < 7; i++) c.mp[sc][i] = Math.max(c.mp[sc][i], m[sc][i]);
     const learned = knownSpells(c).filter(s => !beforeSpells.has(s.id)).map(s => s.name);
-    msgs.push(`${c.name}はレベル${c.level}に上がった！`);
-    msgs.push(changes.join('　'));
-    for (const n of learned) msgs.push(`〈${n}〉の呪文を覚えた！`);
+    const now = structuredClone(c);
+    lines.push([`${c.name}はレベル${c.level}に上がった！`, { ...now, hp: hpNow, maxhp: hpBefore }]);
+    lines.push([changes.join('　'), now]);
+    for (const n of learned) lines.push([`〈${n}〉の呪文を覚えた！`, now]);
     // 生命力が2以下になったら老衰で亡くなる（蘇生できない）
     if (c.stats.vit <= 2) {
       c.status = 'lost'; c.hp = 0;
-      msgs.push(`${c.name}は老いて力尽きた…（老衰）`);
+      lines.push([`${c.name}は老いて力尽きた…（老衰）`, null]);
       break;
     }
   }
-  return msgs;
+  if (lines.length) lines.at(-1)[1] = null;
+  return lines;
 }
 
 export function drainLevel(c, n) {

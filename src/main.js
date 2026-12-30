@@ -132,7 +132,8 @@ function applyFx(fx, lineMs) {
   if (!fx) return;
   const now = performance.now();
   const ctx = game.battle || null;
-  const st = game.fx || (game.fx = { actor: null, actorUntil: 0, actorAt: 0, hits: [] });
+  const st = game.fx || (game.fx = { actor: null, actorUntil: 0, actorAt: 0, hits: [], looks: new Map() });
+  if (fx.look) st.looks.set(...fx.look);
   if (st.battle !== ctx) { st.battle = ctx; st.actor = null; st.hits = []; }
   const dur = Math.max(200, Math.min(700, lineMs * 0.9));   // 次の行が出る少し前に消える
   if (fx.end) st.actor = null;
@@ -223,7 +224,8 @@ function render() {
 
   // パーティ
   let html = '';
-  game.party.forEach((c, i) => {
+  game.party.forEach((real, i) => {
+    const c = game.fx?.looks.get(real.id) || real;   // レベルアップの途中は、ログの行に合わせた姿
     const st = c.status !== 'ok' ? STATUS_NAMES[c.status] : (c.poison ? '毒' : '');
     const fxc = partyFx(c);
     const cls = [!isAlive(c) ? 'dead' : (st ? 'bad' : ''), fxc.act ? 'act' : '', fxc.hit ? 'hit-' + fxc.hit : ''].filter(Boolean).join(' ');
