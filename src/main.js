@@ -74,6 +74,10 @@ function markHtml(c, compact) {
   const t = !compact && n >= 2 ? `✦${n}` : '✦';
   return `<span class="bossMark">${t}</span>`;
 }
+// パーティ欄と控えの表の「職」：性格-種族-職業(何職目か)-気質。どれも頭の1文字で表す（気質の6つは頭文字がすべて違う）
+function clsLabel(c) {
+  return `${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})-${TEMPERS[c.temper].name[0]}`;
+}
 function save() {
   if (leaving || !game || game.battle || game.chestView) return;
   try { localStorage.setItem(SAVE_KEY, game.serialize()); } catch (e) { console.warn('save failed', e); }
@@ -229,7 +233,7 @@ function render() {
     for (const sc of ['mage', 'priest']) for (let i = 0; i < 7; i++) { mpMax += ms[sc][i]; mpNow += Math.min(c.mp[sc][i], ms[sc][i]); }
     const mpPct = mpMax ? mpNow / mpMax : 0;
     const tone = (r) => (r < 0.3 ? 'low' : r < 0.6 ? 'mid' : 'ok');
-    html += `<tr class="${cls}" data-i="${i}"><td>${c.name}${markHtml(c, true)}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>${c.level}</td><td>${charAC(c, game.battle ? game.battle.partyAC : (game.location === 'dungeon' ? game.dungeonAC || 0 : 0))}</td>`
+    html += `<tr class="${cls}" data-i="${i}"><td>${c.name}${markHtml(c, true)}</td><td>${clsLabel(c)}</td><td>${c.level}</td><td>${charAC(c, game.battle ? game.battle.partyAC : (game.location === 'dungeon' ? game.dungeonAC || 0 : 0))}</td>`
       + `<td class="hp ${tone(pct)}">${c.hp}/${c.maxhp}</td><td class="mp ${tone(mpPct)}">${mpMax ? Math.round(mpPct * 100) + '%' : ''}</td><td>${st}</td></tr>`;
   });
   // 6人に満たないときも空の行で埋めて、パーティ欄（とメッセージ欄）の高さを変えない
@@ -501,7 +505,7 @@ function openInfo(scroll = 0) {
   const bag = game.bag.map(e => rareHTML(itemName(e))).join('、') || 'なし';
   // 控えの冒険者：パーティ欄と同じ形の表（名前・職・Lv・状態）。行を押すとステータス画面
   const reserve = game.reserve.length ? `<table class="roster"><colgroup><col class="c-name"><col class="c-cls"><col class="c-lv"><col class="c-st"><col></colgroup><tr><th>名前</th><th>職</th><th>Lv</th><th>状態</th><th></th></tr>${game.reserve.map((c, i) =>
-    `<tr data-r="${i}" class="${['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : c.status !== 'ok' ? 'bad' : ''}"><td>${c.name}</td><td>${ALIGN_NAMES[c.align][0]}-${RACES[c.race].name[0]}-${CLASSES[c.cls].ab}(${(c.history ? c.history.length : 0) + 1})</td><td>${c.level}</td><td>${STATUS_NAMES[c.status] || '待機'}</td><td></td></tr>`).join('')}</table>` : '<div>なし</div>';
+    `<tr data-r="${i}" class="${['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : c.status !== 'ok' ? 'bad' : ''}"><td>${c.name}</td><td>${clsLabel(c)}</td><td>${c.level}</td><td>${STATUS_NAMES[c.status] || '待機'}</td><td></td></tr>`).join('')}</table>` : '<div>なし</div>';
   openModal(`<div class="sheetScroll"><h2>冒険の記録</h2>
   <table>
   <tr><td>到達した最深部</td><td>地下${game.deepest}階</td></tr>
