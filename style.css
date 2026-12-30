@@ -60,7 +60,7 @@ body { overscroll-behavior: none; }
 #party td, #party th { padding: 0 2px; line-height: 1.5; }
 /* 幅の狭い端末（iPhone は 375px 以上なので当たらない）では、字を少し小さくして文字が切れないようにする */
 @media (max-width: 374px) { #party, #party th { font-size: 12px; } }
-#party tr.dead td { color: #ff7070; } #party tr.bad td { color: #ffb060; }
+#party tr.dead td { color: #ff7070; } #party tr td.ill { color: #e8d060; }
 #party td.hp, #party td.mp { white-space: nowrap; }
 #party td:nth-child(n+3):nth-child(-n+6), #party th:nth-child(n+3):nth-child(-n+6) { text-align: right; }
 #party td:nth-child(7), #party th:nth-child(7) { padding-left: 6px; }
@@ -148,7 +148,7 @@ body { overscroll-behavior: none; }
 #modalBody table.roster td { border: none; padding: 0 2px; line-height: 1.5; white-space: nowrap; overflow: hidden; }
 #modalBody table.roster th:nth-child(3), #modalBody table.roster td:nth-child(3) { text-align: right; }
 #modalBody table.roster tr[data-r] { cursor: pointer; }
-#modalBody table.roster tr.dead td { color: #ff7070; } #modalBody table.roster tr.bad td { color: #ffb060; }
+#modalBody table.roster tr.dead td { color: #ff7070; } #modalBody table.roster td.ill { color: #e8d060; }
 /* 迷宮の主を倒した印（名前の横） */
 .bossMark { color: #ffc63a; font-size: 0.8em; margin-left: 1px; letter-spacing: -0.5px; }
 /* キャラ詳細の見出しでは、名前と印の間を少し空ける */
