@@ -595,7 +595,7 @@ function onKill(B, g, u, killer) {
 // --- 魔物の行動 ---
 // 魔物が唱える呪文（名前は呪文の定義から引くので、名前を変えると連動する）
 // 状態異常の呪文の成功率（敵味方共通）：基本成功率 ＋（術者Lv − 対象Lv）× 3 ＋ 弱点補正。5〜95%
-const STATUS_BASE = { nemuri: 50, shizume: 50, shizumari: 50, shibire: 50, nirami: 40, ishikure: 45, hirumi: 50, osore: 50, midare: 60, shinokaze: 30, inochitori: 95, shinotsukai: 40, shinigami: 70, harai: 80, akumabarai: 90 };
+const STATUS_BASE = { nemuri: 50, shizume: 50, shizumari: 50, shibire: 50, nirami: 40, ishikure: 45, hirumi: 50, osore: 50, midare: 60, shinokaze: 30, inochitori: 65, shinotsukai: 30, shinigami: 50, harai: 55, akumabarai: 90 };
 // 弱点補正：即死の呪文は、不死・悪魔・虫・巨像に効きにくい
 const TOUGH_KIND = (mon) => ['undead', 'demon', 'insect', 'golem'].includes(mon.type) || !!mon.flags.undead;
 const WEAK = { inochitori: (mon) => TOUGH_KIND(mon) ? -60 : 0, shinotsukai: (mon) => TOUGH_KIND(mon) ? -25 : 0 };
