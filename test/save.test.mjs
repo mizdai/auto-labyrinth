@@ -58,7 +58,7 @@ test('保存先の名前は変わっていない', () => assert.equal(SAVE_KEY, 
 
 test('〈守護の祝福〉と〈魔力の盾〉の系統を入れ替える前の保存は、覚えた呪文も1度だけ入れ替える', () => {
   const old = JSON.parse(fixture());
-  const swap = (ids) => [...new Set(ids.map(id => ({ kasumi: 'katame', katame: 'kasumi', shizuka: 'nirami', utatane: 'nemuri' })[id] || id))];   // 〈静寂の霧〉〈眠りの囁き〉は、なくしたので置き換わる
+  const swap = (ids) => [...new Set(ids.map(id => ({ kasumi: 'katame', katame: 'kasumi', gedoku: 'harai', harai: 'gedoku', shizuka: 'nirami', utatane: 'nemuri' })[id] || id))];   // 〈静寂の霧〉〈眠りの囁き〉は、なくしたので置き換わる
   const slots = (c) => JSON.stringify(maxSlots(c));
   const g = Game.deserialize(fixture());
   const cs = [...old.party, ...old.reserve];
@@ -67,6 +67,20 @@ test('〈守護の祝福〉と〈魔力の盾〉の系統を入れ替える前�
   const again = Game.deserialize(g.serialize());
   assert.deepEqual([...again.party, ...again.reserve].map(c => c.spells), [...g.party, ...g.reserve].map(c => c.spells));
   assert.deepEqual([...again.party].map(slots), [...g.party].map(slots));
+});
+
+test('〈解毒の祈り〉と〈亡者祓い〉のレベルを入れ替える前の保存は、片方だけ覚えていたら入れ替え、回数は変わらない', () => {
+  const load = (spells, learned) => {
+    const d = JSON.parse(fixture()), c = d.party[0];
+    Object.assign(c, { cls: 'fighter', level: 5, spells, learned, mp: { mage: [0, 0, 0, 0, 0, 0, 0], priest: [0, 0, 1, 1, 0, 0, 0] } });
+    d.spellSwap = true; delete d.cureSwap;
+    return Game.deserialize(JSON.stringify(d));
+  };
+  const g = load(['naoshi', 'gedoku', 'seijin'], ['gedoku']), c = g.party[0];
+  assert.deepEqual([c.spells, c.learned], [['naoshi', 'harai', 'seijin'], ['harai']]);
+  assert.deepEqual(maxSlots(c).priest, [0, 0, 2, 1, 0, 0, 0]);
+  assert.deepEqual(Game.deserialize(g.serialize()).party[0].spells, c.spells, '保存し直しても、もう一度は入れ替わらない');
+  assert.deepEqual([...load(['gedoku', 'harai'], []).party[0].spells].sort(), ['gedoku', 'harai'], '両方覚えていれば、そのまま');
 });
 
 test('なくした〈静寂の霧〉は〈石化の睨み〉に置き換わり、Lv3の回数は消えない', () => {

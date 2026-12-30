@@ -532,7 +532,7 @@ function cureSlots(party) {
   return party.reduce((n, c) => n + (canCast(c, gedoku) ? c.mp.priest[gedoku.lv - 1] : 0), 0);
 }
 // 野営で唱える回復の呪文：高位の呪文は戦闘用に残し、全員の中でいちばん低いレベルから使う。同じレベルなら、残り回数の多い人が唱える。
-// 〈解毒の祈り〉と回数を共有するレベル3は、いま毒を受けている人数分には手をつけない。毒の仲間がいなくても、最後の1回は後回しにする
+// 〈解毒の祈り〉と回数を共有するレベル（〈生命の祝福〉のLv4）は、いま毒を受けている人数分には手をつけない。毒の仲間がいなくても、最後の1回は後回しにする
 function campHeal(party, poisoned) {
   const { gedoku } = SPELL_BY_ID;
   const cures = cureSlots(party);
