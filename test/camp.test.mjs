@@ -37,17 +37,17 @@ const planned = (g) => { const p = campPlan(g, 1.0); return p && [p[0], p[1].id,
 test('野営の回復は、傷が深くても低いレベルの呪文から使う', () => {
   const { g, back, hurt } = campParty();
   hurt.hp = 10;
-  back.mp.priest = [1, 0, 2, 1, 0, 3, 0];
+  back.mp.priest = [1, 0, 1, 2, 0, 3, 0];
   const used = [];
   for (let p; (p = planned(g)) && used.length < 9;) { used.push(p[1]); back.mp.priest[SPELL_BY_ID[p[1]].lv - 1]--; }
-  // レベル3の最後の1回は、毒に備えて後回しにする
+  // レベル4の最後の1回は、毒に備えて後回しにする
   assert.deepEqual(used.slice(0, 4), ['iyashi', 'naoshi', 'ooiyashi', 'kaifuku']);
-  assert.equal(used.at(-1), 'naoshi');
+  assert.equal(used.at(-1), 'ooiyashi');
 });
 
 test('麻痺と毒は、残り回数の多い仲間が治す', () => {
   const { g, front, back, hurt } = campParty();
-  front.mp.priest[2] = 1; back.mp.priest[2] = 4;
+  for (const i of [2, 3]) { front.mp.priest[i] = 1; back.mp.priest[i] = 4; }
   hurt.poison = true;
   assert.deepEqual(planned(g), [back, 'gedoku', hurt]);
   hurt.poison = false; hurt.status = 'paralyzed';
@@ -57,24 +57,24 @@ test('麻痺と毒は、残り回数の多い仲間が治す', () => {
 test('毒の仲間を〈生命の恩寵〉で癒やすときは、〈解毒の祈り〉を使わない', () => {
   const { g, back, hurt } = campParty();
   hurt.hp = 10; hurt.poison = true;
-  back.mp.priest = [0, 0, 1, 0, 0, 3, 0];
+  back.mp.priest = [0, 0, 0, 1, 0, 3, 0];
   for (const _ of g.camp(1.0));
   assert.equal(hurt.hp, 100);
   assert.equal(hurt.poison, false);
-  assert.equal(back.mp.priest[2], 1, '〈解毒の祈り〉の回数が減っている');
+  assert.equal(back.mp.priest[3], 1, '〈解毒の祈り〉の回数が減っている');
 });
 
 test('傷の手当てより、毒を治す回数を優先して残す', () => {
   const { g, back, hurt } = campParty();
   hurt.hp = 10; hurt.poison = true;
-  back.mp.priest = [0, 0, 1, 0, 0, 0, 0];
+  back.mp.priest = [0, 0, 0, 1, 0, 0, 0];
   assert.deepEqual(planned(g), [back, 'gedoku', hurt]);
 });
 
 test('HPが足りて手当てを終えるときも、毒は治す', () => {
   const { g, back, hurt } = campParty();
   hurt.hp = 50; hurt.poison = true;
-  back.mp.priest = [3, 0, 2, 0, 0, 0, 0];
+  back.mp.priest = [3, 0, 0, 2, 0, 0, 0];
   for (const _ of g.camp(1.0, () => true));
   assert.equal(hurt.poison, false);
   assert.equal(back.mp.priest[0], 3);
@@ -164,9 +164,9 @@ test('〈解毒の祈り〉が足りなければ、〈生命の恩寵〉を、�
   hurt.hp = 50; sick.hp = 90; sick.poison = true;
   back.mp.priest = [0, 0, 0, 0, 0, 3, 0];
   assert.deepEqual(planned(g), [back, 'kaifuku', sick]);
-  back.mp.priest[2] = 1;   // 〈解毒の祈り〉で足りるなら、傷の深い仲間へ
+  back.mp.priest[3] = 1;   // 〈解毒の祈り〉で足りるなら、傷の深い仲間へ
   assert.deepEqual(planned(g), [back, 'kaifuku', hurt]);
-  back.mp.priest[2] = 0; hurt.hp = 20;   // 瀕死の仲間がいれば、そちらが先
+  back.mp.priest[3] = 0; hurt.hp = 20;   // 瀕死の仲間がいれば、そちらが先
   assert.deepEqual(planned(g), [back, 'kaifuku', hurt]);
 });
 
@@ -182,7 +182,7 @@ test('傷がなくても、〈解毒の祈り〉が尽きていれば〈生命�
 
 test('毒を治しに帰るときは名前を出し、宿屋に泊まると治療した仲間をまとめて知らせる', () => {
   const { g, front, back, hurt } = campParty();
-  for (const c of [front, back]) { c.level = 13; c.mp.priest = [9, 9, 0, 9, 9, 0, 9]; }   // 解毒に使える回数だけがない
+  for (const c of [front, back]) { c.level = 13; c.mp.priest = [9, 9, 9, 0, 9, 0, 9]; }   // 解毒に使える回数だけがない
   Object.assign(g, { location: 'dungeon', floor: 1, mode: 'explore', lairsCleared: [], lairsFled: [], lairBreak: null, dir: 0, bag: [] });
   g.x = g.F.up.x; g.y = g.F.up.y;
   front.poison = hurt.poison = true;
@@ -229,4 +229,17 @@ test('癒やしの呪文が尽きて傷が残れば、攻撃の呪文が残っ�
   back.mp.priest[0] = 0;
   for (const c of g.party) c.hp = Math.ceil(c.maxhp * 0.7);
   assert.equal(shouldReturn(g), null);
+});
+
+test('毒消し薬は、〈解毒の祈り〉を唱えられる仲間がいないときだけ買い足す', () => {
+  const buys = (spells) => {
+    const { g, front, back } = campParty();
+    for (const c of [front, back]) { c.level = 13; c.spells = spells; }
+    for (const c of g.party) if (c !== front && c !== back) c.spells = [];
+    g.location = 'town'; g.gold = 5000; g.bag = [];
+    for (const _ of g.shop());
+    return g.bag.filter(e => e.id === 'antidote').length;
+  };
+  assert.equal(buys(['hogushi', 'ooiyashi']), 2, '僧侶Lv3・Lv4の回数があっても、〈解毒の祈り〉を覚えていなければ買う');
+  assert.equal(buys(['gedoku']), 0);
 });

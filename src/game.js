@@ -133,6 +133,8 @@ function firstBeatenBoss(d) {
 const EMBERS = 'しかし、迷宮の奥では、まだ瘴気がくすぶっているようだ……。';
 
 const SPELL_SWAP = { kasumi: 'katame', katame: 'kasumi' };
+const CURE_SWAP = { gedoku: 'harai', harai: 'gedoku' };
+const swapSpells = (g, map) => { for (const c of [...g.party, ...g.reserve]) for (const k of ['spells', 'learned']) if (c[k]) c[k] = c[k].map(id => map[id] || id); };
 
 // なくした呪文を、代わりの呪文に置き換える（〈静寂の霧〉魔術師Lv3 → 〈石化の睨み〉魔術師Lv2、〈眠りの囁き〉→〈眠りの調べ〉魔術師Lv1）。
 // 〈静寂の霧〉のほかにLv3の呪文がなければ、Lv3の回数が消えないように、そのレベルの攻撃呪文〈炎の渦〉を代わりに覚える
@@ -226,7 +228,7 @@ export class Game {
     const known = {};
     for (const [f, arr] of Object.entries(this.known)) known[f] = Array.from(arr).join('');
     return JSON.stringify({
-      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, bossSensed: !!this.bossSensed, bossId: this.currentBoss(), bossFixed: true, spellSwap: true, lastBossName: this.lastBossName || null, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
+      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, bossSensed: !!this.bossSensed, bossId: this.currentBoss(), bossFixed: true, spellSwap: true, cureSwap: true, lastBossName: this.lastBossName || null, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
       location: this.location, floor: this.floor, x: this.x, y: this.y, dir: this.dir, known, lairsCleared: this.lairsCleared, lairsFled: this.lairsFled,
       deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, victoryPending: !!this.victoryPending, markPending: !!this.markPending, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
       logs: this.logs.slice(-300), nextId: getNextId(), rng: R.s,
@@ -244,7 +246,9 @@ export class Game {
     });
     // 〈守護の祝福〉（元の名前は〈霧の守り〉。いまは僧侶）と〈魔力の盾〉（元の名前は〈聖なる盾〉。いまは魔術師）の系統を入れ替える前の保存：覚えた呪文も入れ替える。
     // どちらもLv2なので、系統ごとの呪文の数と回数は変わらない
-    if (!d.spellSwap) for (const c of [...g.party, ...g.reserve]) for (const k of ['spells', 'learned']) if (c[k]) c[k] = c[k].map(id => SPELL_SWAP[id] || id);
+    if (!d.spellSwap) swapSpells(g, SPELL_SWAP);
+    // 〈解毒の祈り〉（Lv3→4）と〈亡者祓い〉（Lv4→3）のレベルを入れ替える前の保存：片方だけ覚えていれば、もう片方に替える（レベルごとの呪文の数と回数を変えないため）
+    if (!d.cureSwap) swapSpells(g, CURE_SWAP);
     for (const c of [...g.party, ...g.reserve]) replaceOldSpells(c);
     for (const c of [...g.party, ...g.reserve]) c.temper ||= temperFor(g.seed, c.id);   // 気質ができる前の保存
     // 制覇したあと主を選び直していた頃の保存：最初に倒した主に戻す（いまは1つの冒険の中では変わらない）
@@ -744,7 +748,7 @@ export class Game {
     let np = 0, na = 0;
     for (let i = potions; i < 4 && this.gold - reserveGold > 300; i++) { this.gold -= ITEMS.potion.price; this.bag.push({ id: 'potion', identified: true }); np++; }
     const anti = this.bag.filter(e => e.id === 'antidote').length;
-    const hasCure = this.party.some(c => maxSlots(c).priest[2] > 0);
+    const cure = SPELL_BY_ID.gedoku, hasCure = this.party.some(c => knowsSpell(c, cure) && maxSlots(c).priest[cure.lv - 1] > 0);
     for (let i = anti; i < (hasCure ? 0 : 2) && this.gold - reserveGold > 200; i++) { this.gold -= ITEMS.antidote.price; this.bag.push({ id: 'antidote', identified: true }); na++; }
     const bought = [np && `${ITEMS.potion.name}${np}個`, na && `${ITEMS.antidote.name}${na}個`].filter(Boolean);
     if (bought.length) { this.log(`${bought.join('と')}を買い足した。（${np * ITEMS.potion.price + na * ITEMS.antidote.price}G）`); yield 1; }
