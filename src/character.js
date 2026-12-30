@@ -359,6 +359,15 @@ export function shiftAlignment(c, act) {
   return true;
 }
 
+// パーティ欄の1行に出す値。buff：隊全体にかかっているACの下げ幅。mp は呪文の残り回数（全レベルの合計）の割合で、呪文を使えなければ null
+export function rowOf(c, buff = 0) {
+  const ms = maxSlots(c);
+  let max = 0, now = 0;
+  for (const sc of ['mage', 'priest']) for (let i = 0; i < 7; i++) { max += ms[sc][i]; now += Math.min(c.mp[sc][i], ms[sc][i]); }
+  const { race, cls, history, align, temper, level, hp, maxhp, status, poison } = c;
+  return { race, cls, history, align, temper, level, hp, maxhp, status, poison, ac: charAC(c, buff), mp: max ? now / max : null };
+}
+
 export function hasMP(c) { return c.mp.mage.some(v => v > 0) || c.mp.priest.some(v => v > 0); }
 export function mpRatio(c) {
   const m = maxSlots(c); let a = 0, b = 0;

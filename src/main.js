@@ -9,7 +9,7 @@ import { untoldUnits } from './combat.js';
 import { loadNameOverrides } from './names.js';
 import { CLASSES, RACES, ALIGN_NAMES, STAT_NAMES, STATS, STATUS_NAMES } from './data.js';
 import { ITEMS, SLOTS, SLOT_NAMES, itemName, BAG_MAX, rareNames } from './items.js';
-import { charAC, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './character.js';
+import { charAC, rowOf, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './character.js';
 import { diceStr } from './rng.js';
 import { exportSave, importSave, SaveFileError } from './savefile.js';
 
@@ -54,7 +54,9 @@ function boot() {
 const VICTORY_WAIT = 1500;
 function attach() {
   runner = game.run();
-  game.onLog = (text, cls, fx) => pendingLogs.push([text, cls, fx]);
+  logQueue.length = 0; shownParty = null;   // 前の冒険の、まだ出していない行
+  game.onLog = (text, cls, fx) => pendingLogs.push([text, cls, fx, fx?.rows || partyRows()]);
+  game.partyRows = partyRows;
   game.onSave = () => save();
   // 迷宮制覇：どの速度でも、最後のログ（報奨金）を少し見せてから窓を開く（その間も進行は止める。「一時停止中」は出さない）
   game.onVictory = () => {
@@ -101,7 +103,7 @@ function frame(now) {
       while (!paused && acc >= sp.ms * Math.max(1, wait) && guard++ < 50) {
         acc -= sp.ms * Math.max(1, wait);
         if (!logQueue.length) wait = step();
-        if (logQueue.length) { const [t, c, w, fx] = logQueue.shift(); appendLog(t, c); applyFx(fx, sp.ms * w); wait = w; }
+        if (logQueue.length) { const [t, c, w, fx, rows] = logQueue.shift(); appendLog(t, c); applyFx(fx, sp.ms * w); shownParty = logQueue.length ? rows : null; wait = w; }
       }
     }
   }
@@ -116,11 +118,14 @@ function frame(now) {
 const IMPORTANT = /と遭遇した|と対峙した|は死んだ|灰になって|は失われた|全滅した|老衰|戦闘に勝利した|レベル\d+に上がった|^HP \d|の呪文を覚えた|に転職した|^年齢 \d|は装備できなくなり/;
 // ログは表示待ちの列（logQueue）に入れ、メインループが1行ずつ、その行の間をあけて表示する
 const logQueue = [];
+// 1手で何行もログが出るときは、パーティ欄に、いま出ている行のときの姿を見せる（最後の行が出たら null に戻し、いまの仲間をそのまま見せる）
+let shownParty = null;
+const partyRows = () => game.party.map(c => ({ c, ...rowOf(c, game.battle ? game.battle.partyAC : (game.location === 'dungeon' ? game.dungeonAC || 0 : 0)) }));
 function step() {
   const before = pendingLogs.length;
   const r = runner.next();
   const weight = typeof r.value === 'number' ? r.value : 1;
-  for (const [t, c, fx] of pendingLogs.splice(before)) logQueue.push([t, c, IMPORTANT.test(t) ? 3 : 2, fx]);
+  for (const [t, c, fx, rows] of pendingLogs.splice(before)) logQueue.push([t, c, IMPORTANT.test(t) ? 3 : 2, fx, rows]);
   return weight;
 }
 
@@ -224,23 +229,18 @@ function render() {
 
   // パーティ
   let html = '';
-  game.party.forEach((real, i) => {
-    const c = game.fx?.looks.get(real.id) || real;   // レベルアップの途中は、ログの行に合わせた姿
-    const st = c.status !== 'ok' ? STATUS_NAMES[c.status] : (c.poison ? '毒' : '');
-    const fxc = partyFx(c);
-    const cls = [!isAlive(c) ? 'dead' : (st ? 'bad' : ''), fxc.act ? 'act' : '', fxc.hit ? 'hit-' + fxc.hit : ''].filter(Boolean).join(' ');
-    const pct = c.maxhp ? Math.max(0, c.hp / c.maxhp) : 0;
-    // 呪文の残り回数（全レベルの合計）を、最大回数に対する%で
-    const ms = maxSlots(c);
-    let mpMax = 0, mpNow = 0;
-    for (const sc of ['mage', 'priest']) for (let i = 0; i < 7; i++) { mpMax += ms[sc][i]; mpNow += Math.min(c.mp[sc][i], ms[sc][i]); }
-    const mpPct = mpMax ? mpNow / mpMax : 0;
-    const tone = (r) => (r < 0.3 ? 'low' : r < 0.6 ? 'mid' : 'ok');
-    html += `<tr class="${cls}" data-i="${i}"><td>${c.name}${markHtml(c, true)}</td><td>${clsLabel(c)}</td><td>${c.level}</td><td>${charAC(c, game.battle ? game.battle.partyAC : (game.location === 'dungeon' ? game.dungeonAC || 0 : 0))}</td>`
-      + `<td class="hp ${tone(pct)}">${c.hp}/${c.maxhp}</td><td class="mp ${tone(mpPct)}">${mpMax ? Math.round(mpPct * 100) + '%' : ''}</td><td>${st}</td></tr>`;
-  });
+  const rows = (shownParty || partyRows()).map(r => ({ ...r, ...game.fx?.looks.get(r.c.id) }));   // レベルアップと転職は、行ごとに決めた値で見せる
+  for (const r of rows) {
+    const st = r.status !== 'ok' ? STATUS_NAMES[r.status] : (r.poison ? '毒' : '');
+    const fxc = partyFx(r.c);
+    const cls = [!isAlive(r) ? 'dead' : (st ? 'bad' : ''), fxc.act ? 'act' : '', fxc.hit ? 'hit-' + fxc.hit : ''].filter(Boolean).join(' ');
+    const pct = r.maxhp ? Math.max(0, r.hp / r.maxhp) : 0;
+    const tone = (x) => (x < 0.3 ? 'low' : x < 0.6 ? 'mid' : 'ok');
+    html += `<tr class="${cls}" data-i="${r.c.id}"><td>${r.c.name}${markHtml(r.c, true)}</td><td>${clsLabel(r)}</td><td>${r.level}</td><td>${r.ac}</td>`
+      + `<td class="hp ${tone(pct)}">${r.hp}/${r.maxhp}</td><td class="mp ${tone(r.mp ?? 0)}">${r.mp === null ? '' : Math.round(r.mp * 100) + '%'}</td><td>${st}</td></tr>`;
+  }
   // 6人に満たないときも空の行で埋めて、パーティ欄（とメッセージ欄）の高さを変えない
-  for (let i = game.party.length; i < 6; i++) html += '<tr class="empty"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+  for (let i = rows.length; i < 6; i++) html += '<tr class="empty"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
   if (html !== lastPartyHtml) { $('#party tbody').innerHTML = html; lastPartyHtml = html; }
   // 仲間の人数が変わる・戦闘画面になるなどで画面の配置が変わると、メッセージ欄の高さが変わって
   // いちばん下からずれ、「上へスクロールした」と見なされて一時停止してしまう。進行中は最新の行に合わせ直す
@@ -354,7 +354,8 @@ $('#btnSettings').onclick = openSettings;
 $('#btnInfo').onclick = openInfo;
 $('#party tbody').onclick = (e) => {
   const tr = e.target.closest('tr');
-  if (tr && tr.dataset.i !== undefined && game.party[+tr.dataset.i]) openChar(game.party[+tr.dataset.i]);
+  const c = tr && game.party.find(x => String(x.id) === tr.dataset.i);
+  if (c) openChar(c);
 };
 $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
 

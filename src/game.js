@@ -6,7 +6,7 @@ import { Rng, R, diceAvg } from './rng.js';
 import { CLASSES, SPELLS, SPELL_BY_ID, OLD_SPELLS, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN_NAMES } from './data.js';
 import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee, RARE_WEIGHT } from './items.js';
 import {
-  isAlive, canAct, restoreMP, tryLevelUp, itemScore, canEquip,
+  isAlive, canAct, restoreMP, tryLevelUp, rowOf, itemScore, canEquip,
   canCast, roleOf, ninjaWantsBare, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
   KINDS, headcountTotals, createRecruit, numAttacks, weaponDice, strBonus,
 } from './character.js';
@@ -163,6 +163,7 @@ export class Game {
     this.stats = { battles: 0, deaths: 0, steps: 0, weeks: 0, chests: 0, trips: 0, wipes: 0, startedAt: Date.now() };
     this.logs = [];
     this.onLog = null;
+    this.partyRows = null;   // 画面が入れる：いまのパーティ欄の値（main.js）
     this.battle = null;
     this.chestView = null;
     this.townState = '';   // 城下町で今いる施設の名前（ロケーション欄に出す）
@@ -189,10 +190,10 @@ export class Game {
     return g;
   }
 
-  // fx：戦闘で「誰が行動し、誰が影響を受けたか」（画面の強調表示用。保存はしない）。look：[仲間の id, この行からパーティ欄に出す姿（null なら、いまの姿）]
+  // fx：戦闘で「誰が行動し、誰が影響を受けたか」（画面の強調表示用。保存はしない）。look：[仲間の id, この行からパーティ欄に出す値（rowOf。null なら、いまの値）]
   log(text, cls = '', fx = null) {
     // 施設に入ってから最初に何か起きたとき、その前に「〜を訪れた。」を出す（用事がなければ出さない）
-    if (this.visitPending) { const v = this.visitPending; this.visitPending = null; this.log(`${v}を訪れた。`, 'sys'); }
+    if (this.visitPending) { const v = this.visitPending; this.visitPending = null; this.log(`${v}を訪れた。`, 'sys', { rows: this.visitRows }); }
     this.logs.push({ text, cls });
     if (this.logs.length > 300) this.logs.splice(0, this.logs.length - 300);
     if (this.onLog) this.onLog(text, cls, fx);
@@ -206,6 +207,7 @@ export class Game {
     const name = this.towns[key];
     this.townState = name;
     this.visitPending = this.visited.has(key) ? null : name;
+    this.visitRows = this.partyRows ? this.partyRows() : null;   // 「〜を訪れた。」は最初の用事のあとに出すので、着いたときのパーティ欄を取っておく
     this.visited.add(key);
   }
   leave() { this.townState = ''; this.visitPending = null; }
@@ -531,7 +533,7 @@ export class Game {
     for (const c of this.party) for (const [m, look] of tryLevelUp(c)) {
       // 光らせるのは「レベルが上がった」と老衰の行だけ。能力値の行は上がった値を緑、下がった値を赤で示す
       const old = m.includes('老衰'), up = m.includes('に上がった'), stat = m.includes('→');
-      this.log(m, old ? 'bad' : stat ? 'stats' : up ? 'good' : '', { ...FXP(old || up ? [c] : [], old ? 'dmg' : 'lvup'), look: [c.id, look] });   // 呪文を覚えた行は普通の色
+      this.log(m, old ? 'bad' : stat ? 'stats' : up ? 'good' : '', { ...FXP(old || up ? [c] : [], old ? 'dmg' : 'lvup'), look: [c.id, look && rowOf(look)] });   // 呪文を覚えた行は普通の色
       yield 1;
     }
   }
@@ -551,9 +553,8 @@ export class Game {
     if (!plan) return;
     this.enter('training');
     const { c, cls, bench } = plan;
-    const before = { age: c.age, level: c.level, stats: { ...c.stats } };
+    const before = { age: c.age, level: c.level, stats: { ...c.stats }, row: rowOf(c) };
     const { from, removed } = changeClass(c, cls);
-    this.log(`${c.name}が${CLASSES[from].name}から${CLASSES[cls].name}に転職した！`, 'good', FXP([c], 'lvup'));
     addBio(c, `レベル${before.level}で${CLASSES[cls].name}に転職`, before.age);
     if (c.goal === cls) c.goal = 'auto';   // 目標の職業に就いたら、目標は「おまかせ」に戻す
     // レベルアップのときと同じ形で、変わった値だけを並べる
@@ -561,9 +562,10 @@ export class Game {
     if (c.age !== before.age) changes.push(`年齢 ${before.age}→${c.age}`);
     if (c.level !== before.level) changes.push(`レベル ${before.level}→${c.level}`);
     for (const k of Object.keys(STAT_NAMES)) if (c.stats[k] !== before.stats[k]) changes.push(`${STAT_NAMES[k]} ${before.stats[k]}→${c.stats[k]}`);
-    if (changes.length) this.log(changes.join('　'), 'stats');   // 光らせず、変化後の値を色分けする
+    this.log(`${c.name}が${CLASSES[from].name}から${CLASSES[cls].name}に転職した！`, 'good', { ...FXP([c], 'lvup'), look: [c.id, changes.length || removed.length ? { ...before.row, cls: c.cls, history: c.history } : null] });   // パーティ欄も、職・Lvなど・外した装備のACの順に、行に合わせて変える
+    if (changes.length) this.log(changes.join('　'), 'stats', { look: [c.id, removed.length ? { ...rowOf(c), ac: before.row.ac } : null] });   // 光らせず、変化後の値を色分けする
     for (const e of removed) this.bag.push(e);
-    if (removed.length) this.log(`${removed.map(e => itemName(e)).join('、')}は装備できなくなり、袋にしまった。`);
+    if (removed.length) this.log(`${removed.map(e => itemName(e)).join('、')}は装備できなくなり、袋にしまった。`, '', { look: [c.id, null] });
     yield 2;
     if (bench) {
       this.party.splice(this.party.indexOf(bench), 1);
@@ -1721,7 +1723,7 @@ export class Game {
       switch (trap) {
         case '毒針': opener.poison = true; this.log(`${opener.name}は毒に冒された。`, 'bad'); break;
         case 'ボウガン': damageChar(this, opener, R.dice(floor, 8)); break;
-        case 'ガス': { const hit = all.filter(c => !R.chance(c.stats.luk * 0.03)); this.log('毒ガスが広がった。', 'bad'); for (const c of hit) c.poison = true; if (hit.length) logEach(this, hit, 'は毒に冒された。', 'bad'); else this.log('誰も毒に冒されなかった。'); break; }
+        case 'ガス': { const hit = all.filter(c => !R.chance(c.stats.luk * 0.03)); this.log('毒ガスが広がった。', 'bad'); if (hit.length) logEach(this, hit, 'は毒に冒された。', 'bad', c => { c.poison = true; }); else this.log('誰も毒に冒されなかった。'); break; }
         case '爆弾': damageParty(this, all.map(c => [c, R.chance(c.stats.luk * 0.03) ? R.dice(floor, 3) : R.dice(floor, 6)])); break;
         case 'しびれ針': opener.status = 'paralyzed'; this.log(`${opener.name}は麻痺した。`, 'bad'); break;
         case 'テレポーター': { const p = R.pick(this.F.warpCells()); this.x = p.x; this.y = p.y; } this.knownMap()[this.y * W + this.x] = 1; this.log('どこかへ飛ばされた！', 'bad'); yield 1; return;
