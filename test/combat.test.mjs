@@ -1285,3 +1285,31 @@ test('パーティ欄のACには、全体の分と1人分の守りの両方が�
     for (const [n, v] of ac()) assert.equal(v, base.get(n) - 2, '戦闘のあと、ACが戻っていない');
   });
 });
+
+test('パーティ欄の状態は、いちばん重いものを1つだけ出し、呪文封じと怯えは、それを伝える行と同時に出て、戦闘が終わると消える', () => {
+  const c = partyAt(1, 14, 8).party[0], st = () => rowOf(c).st, got = [];
+  c.poison = true; got.push(st());
+  c._silenced = true; got.push(st());
+  c._afraid = 2; got.push(st());
+  for (const s of ['asleep', 'paralyzed', 'stoned', 'dead']) { c.status = s; got.push(st()); }
+  assert.deepEqual(got, ['毒', '沈黙', '恐怖', '睡眠', '麻痺', '石化', '死亡']);
+
+  const seen = { 沈黙: 0, 恐怖: 0, 睡眠: 0 };
+  const word = { 沈黙: 'は呪文を封じられた。', 恐怖: 'は怯えた。', 睡眠: 'は眠ってしまった。' };
+  for (const id of ['lich', 'greaterdemon', 'gorgon', 'chaosbeast', 'vampire', 'witchdoctor']) for (let seed = 1; seed <= 12; seed++) {
+    const g = partyAt(seed, 14, 8), look = () => new Map(g.party.map(c => [c.name, rowOf(c).st]));
+    let prev = look();
+    g.onLog = (x) => {
+      const now = look();
+      for (const k in word) for (const [n, v] of now) {
+        if (v !== k || prev.get(n) === k) continue;
+        // 重いものが治って、下に隠れていたものが出ることはある
+        if (prev.get(n) === '' || prev.get(n) === '毒') { assert.equal(x, n + word[k]); seen[k]++; }
+      }
+      prev = now;
+    };
+    for (const it = battle(g, [makeGroup(MONSTERS[id], 4)]); !it.next().done;);
+    assert.ok([...look().values()].every(v => !(v in seen)), '戦闘のあとも残っている');
+  }
+  assert.ok(seen.沈黙 > 0 && seen.恐怖 > 0 && seen.睡眠 > 0, JSON.stringify(seen));
+});

@@ -231,13 +231,12 @@ function render() {
   let html = '';
   const rows = (shownParty || partyRows()).map(r => ({ ...r, ...game.fx?.looks.get(r.c.id) }));   // レベルアップと転職は、行ごとに決めた値で見せる
   for (const r of rows) {
-    const st = r.status !== 'ok' ? STATUS_NAMES[r.status] : (r.poison ? '毒' : '');
     const fxc = partyFx(r.c);
-    const cls = [!isAlive(r) ? 'dead' : (st ? 'bad' : ''), fxc.act ? 'act' : '', fxc.hit ? 'hit-' + fxc.hit : ''].filter(Boolean).join(' ');
+    const cls = [!isAlive(r) ? 'dead' : (r.st ? 'bad' : ''), fxc.act ? 'act' : '', fxc.hit ? 'hit-' + fxc.hit : ''].filter(Boolean).join(' ');
     const pct = r.maxhp ? Math.max(0, r.hp / r.maxhp) : 0;
     const tone = (x) => (x < 0.3 ? 'low' : x < 0.6 ? 'mid' : 'ok');
     html += `<tr class="${cls}" data-i="${r.c.id}"><td>${r.c.name}${markHtml(r.c, true)}</td><td>${clsLabel(r)}</td><td>${r.level}</td><td>${r.ac}</td>`
-      + `<td class="hp ${tone(pct)}">${r.hp}/${r.maxhp}</td><td class="mp ${tone(r.mp ?? 0)}">${r.mp === null ? '' : Math.round(r.mp * 100) + '%'}</td><td>${st}</td></tr>`;
+      + `<td class="hp ${tone(pct)}">${r.hp}/${r.maxhp}</td><td class="mp ${tone(r.mp ?? 0)}">${r.mp === null ? '' : Math.round(r.mp * 100) + '%'}</td><td>${r.st}</td></tr>`;
   }
   // 6人に満たないときも空の行で埋めて、パーティ欄（とメッセージ欄）の高さを変えない
   for (let i = rows.length; i < 6; i++) html += '<tr class="empty"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
