@@ -73,7 +73,7 @@ export const SPELLS = [
   { id: 'matoi',    name: '守護の聖域',   school: 'priest', lv: 4, target: 'none', effect: 'acLong', amount: 2, camp: true, foe: 'none', desc: '迷宮にいるあいだ、味方全体のACを2下げる' },
   { id: 'harai',    name: '亡者祓い',   school: 'priest', lv: 4, target: 'group', effect: 'dispel', combat: true, foe: 'none', desc: '不死の敵1グループを祓う' },
   { id: 'yomigaeri',name: '蘇生の祈り', school: 'priest', lv: 5, target: 'ally', effect: 'revive', combat: false, camp: true, foe: 'none', desc: '死者を蘇らせる（失敗すると灰になる）' },
-  { id: 'yaburi',   name: '破魔の祈り',   school: 'priest', lv: 5, target: 'all', effect: 'unresist', combat: true, foe: 'none', desc: '敵全体の呪文への抵抗を半分にする（重ならない）' },
+  { id: 'yaburi',   name: '破魔の祈り',   school: 'priest', lv: 5, target: 'all', effect: 'unresist', combat: true, foe: 'none', desc: '敵全体の呪文への抵抗を4割減らす（重ならない）' },
   { id: 'shibire',  name: '束縛の戒め',   school: 'priest', lv: 5, target: 'group', effect: 'paralyze', combat: true, foe: 'common', desc: '敵1グループを麻痺させる' },
   { id: 'inochitori', name: '死の宣告', school: 'priest', lv: 5, target: 'enemy', effect: 'deathOne', combat: true, foe: 'common', desc: '敵1体の命を奪う（不死・悪魔・虫・巨像には効きにくい）' },
   { id: 'ikazuchi', name: '神鳴り', school: 'priest', lv: 5, target: 'enemy', effect: 'damage', dice: [8, 8, 0], combat: true, foe: 'common', desc: '敵1体に神の雷' },
