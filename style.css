@@ -53,15 +53,17 @@ body { overscroll-behavior: none; }
 #log .stats .up { color: #80e0a0; } #log .stats .down { color: #ff7070; }
 #party { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; flex: none; table-layout: fixed; font-variant-numeric: tabular-nums; }
 /* 列幅を固定して、数値や状態が変わっても表が動かないようにする */
-#party col.c-name { width: 25%; } #party col.c-cls { width: 20%; } #party col.c-lv { width: 7%; } #party col.c-ac { width: 8%; }
-#party col.c-hp { width: 17%; } #party col.c-mp { width: 11%; } #party col.c-st { width: 12%; }
+#party col.c-name { width: 24.6%; } #party col.c-cls { width: 23.6%; } #party col.c-lv { width: 6.5%; } #party col.c-ac { width: 7.7%; }
+#party col.c-hp { width: 17.1%; } #party col.c-mp { width: 11.2%; } #party col.c-st { width: 9.3%; }
 #party td { white-space: nowrap; overflow: hidden; text-overflow: clip; }
 #party th { font-weight: normal; color: #8899aa; font-size: 13px; text-align: left; white-space: nowrap; }
-#party td, #party th { padding: 0 3px; line-height: 1.5; }
+#party td, #party th { padding: 0 2px; line-height: 1.5; }
+/* 幅の狭い端末（iPhone は 375px 以上なので当たらない）では、字を少し小さくして文字が切れないようにする */
+@media (max-width: 374px) { #party, #party th { font-size: 12px; } }
 #party tr.dead td { color: #ff7070; } #party tr.bad td { color: #ffb060; }
 #party td.hp, #party td.mp { white-space: nowrap; }
 #party td:nth-child(n+3):nth-child(-n+6), #party th:nth-child(n+3):nth-child(-n+6) { text-align: right; }
-#party td:nth-child(7), #party th:nth-child(7) { padding-left: 8px; }
+#party td:nth-child(7), #party th:nth-child(7) { padding-left: 6px; }
 #party tr td.ok { color: #fff; } #party tr td.mid { color: #e8d060; } #party tr td.low { color: #ff6b6b; }
 #party tr.dead td.hp, #party tr.dead td.mp { color: #ff7070; }
 /* 戦闘の強調：行動中の仲間は左端に印、影響を受けた仲間は行の背景を短く光らせる */
@@ -139,11 +141,11 @@ body { overscroll-behavior: none; }
 /* 記録画面の控えの冒険者：パーティ欄と同じ見た目の表 */
 /* 列の幅はパーティ欄と同じ（main.js で実際の幅を測って入れる。下の割合は測れなかったとき用）。状態のあとは空けておく */
 #modalBody table.roster { font-variant-numeric: tabular-nums; table-layout: fixed; font-size: 13px; }
-#modalBody table.roster col.c-name { width: 25%; } #modalBody table.roster col.c-cls { width: 20%; }
-#modalBody table.roster col.c-lv { width: 7%; } #modalBody table.roster col.c-st { width: 15%; }
-#modalBody table.roster td:nth-child(4), #modalBody table.roster th:nth-child(4) { padding-left: 8px; }
-#modalBody table.roster th { font-weight: normal; color: #8899aa; text-align: left; padding: 0 3px; }
-#modalBody table.roster td { border: none; padding: 0 3px; line-height: 1.5; white-space: nowrap; overflow: hidden; }
+#modalBody table.roster col.c-name { width: 24.6%; } #modalBody table.roster col.c-cls { width: 23.6%; }
+#modalBody table.roster col.c-lv { width: 6.5%; } #modalBody table.roster col.c-st { width: 15%; }
+#modalBody table.roster td:nth-child(4), #modalBody table.roster th:nth-child(4) { padding-left: 6px; }
+#modalBody table.roster th { font-weight: normal; color: #8899aa; text-align: left; padding: 0 2px; }
+#modalBody table.roster td { border: none; padding: 0 2px; line-height: 1.5; white-space: nowrap; overflow: hidden; }
 #modalBody table.roster th:nth-child(3), #modalBody table.roster td:nth-child(3) { text-align: right; }
 #modalBody table.roster tr[data-r] { cursor: pointer; }
 #modalBody table.roster tr.dead td { color: #ff7070; } #modalBody table.roster tr.bad td { color: #ffb060; }
