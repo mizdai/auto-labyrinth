@@ -101,7 +101,7 @@ export function* battle(game, groups, opts = {}) {
   game.battle = B;
   B.aliveAtStart = party.filter(isAlive).map(c => c.id);   // 戦闘が始まったときに生きていた仲間（この戦闘で倒れたかを見分ける）
   B.order = game.party.map(c => c.id);   // 戦闘開始時の隊列（倒れた仲間が回復したら、この位置に戻す）
-  for (const c of party) { c._silenced = false; c._acBuff = 0; c._afraid = 0; }
+  for (const c of party) { c._silenced = false; c._acBuff = 0; c._haste = 0; c._afraid = 0; }
   game.log(groups.map(groupLabel).join('\n') + (B.boss ? ' と対峙した！' : ' と遭遇した！'), 'enc');   // グループごとに改行し、1つの行としてまとめて出す
   yield 2;
 
@@ -197,7 +197,7 @@ export function* battle(game, groups, opts = {}) {
     if (B.round > 60 && !B.result) { game.log('パーティは戦いを切り上げて退いた。', '', END); B.result = 'fled'; }
   }
 
-  for (const c of party) { if (c.status === 'asleep') c.status = 'ok'; c._silenced = false; c._acBuff = 0; c._afraid = 0; }
+  for (const c of party) { if (c.status === 'asleep') c.status = 'ok'; c._silenced = false; c._acBuff = 0; c._haste = 0; c._afraid = 0; }
   if (B.result === 'win') {
     const alive = party.filter(isAlive);
     const each = Math.floor(B.exp / Math.max(1, alive.length));
@@ -250,7 +250,7 @@ function* partyAction(game, B, c, act) {
       const g = pickMeleeTarget(B, act.group);
       if (!g) return;
       const tgt = R.pick(liveUnits(g));
-      const n = numAttacks(c);
+      const n = blows(c);
       let hits = 0, dmg = 0, hp = tgt.hp, killed = false;   // hp：攻撃のあとの残り。結果の行を出すときに相手に反映する
       const w = c.equip.weapon ? ITEMS[c.equip.weapon.id] : null;
       const slay = slays(w, g.mon);
@@ -300,6 +300,8 @@ function* partyAction(game, B, c, act) {
   }
 }
 
+// 1回の打撃で斬りつける回数：〈疾風の剣〉がかかっていれば、その分だけ増える
+const blows = (c) => numAttacks(c) + (c._haste || 0);
 // 冒険者の打撃：1打が当たるのに必要な出目（20面ダイス。20は必ず当たり、1は必ず外れる）
 const meleeNeed = (B, c, g, u) => 15 - hitBonus(c) - g.mon.ac - (g.acMod || 0) + (B.monAC || 0) + (u.acBuff || 0) - (isBound(u) ? 5 : 0);
 // 特攻の武器が、その魔物に効くか
@@ -308,16 +310,16 @@ const slays = (w, m) => !!(w && w.slay && (w.slay === m.type || (w.slay === 'und
 // 打撃1回（全部の打数）の成果の見込み：動ける相手1体の残りHPを、平均で何割削れるか（0〜1。急所で倒す見込みも含む）
 export function meleeYield(B, c, g, u) {
   const w = c.equip.weapon ? ITEMS[c.equip.weapon.id] : null;
-  const n = numAttacks(c), hit = Math.max(1, Math.min(19, 21 - meleeNeed(B, c, g, u))) / 20;
+  const n = blows(c), hit = Math.max(1, Math.min(19, 21 - meleeNeed(B, c, g, u))) / 20;
   const dmg = Math.max(1, diceAvg(weaponDice(c)) + strBonus(c)) * (slays(w, g.mon) ? 2 : 1) * (g.mon.flags.physHalf ? 0.5 : 1);
   const crit = g.mon.flags.boss ? 0 : 1 - (1 - hit * critChance(c, w)) ** n;
   return 1 - (1 - Math.min(1, n * hit * dmg / u.hp)) * (1 - crit);
 }
 // 打撃1回（全部の打数）の見込み：相手の状態（眠り・麻痺・石化）を見ない、素のダメージの平均と分散、急所で倒す確率、1打の命中率
-export function meleeOdds(B, c, g, acMod = 0) {
+export function meleeOdds(B, c, g, acMod = 0, haste = c._haste || 0) {
   const w = c.equip.weapon ? ITEMS[c.equip.weapon.id] : null, dc = weaponDice(c);
   const need = meleeNeed(B, c, g, { acBuff: 0 }) - acMod;
-  const n = numAttacks(c), hit = Math.max(1, Math.min(19, 21 - need)) / 20;
+  const n = numAttacks(c) + haste, hit = Math.max(1, Math.min(19, 21 - need)) / 20;
   const mul = (slays(w, g.mon) ? 2 : 1) * (g.mon.flags.physHalf ? 0.5 : 1);
   const d = Math.max(1, diceAvg(dc) + strBonus(c)) * mul, v = dc[0] * (dc[1] ** 2 - 1) / 12 * mul * mul;
   const crit = g.mon.flags.boss ? 0 : 1 - (1 - hit * critChance(c, w)) ** n;
@@ -350,10 +352,11 @@ function aimSpell(B, party, sp, target) {
 // 味方1人への呪文・薬の相手。癒やすなら次に傷の深い仲間（HP75%未満）、治すなら同じ異常の仲間、守るなら前列の仲間に替える
 function aimAlly(party, effect, target, cures = ['poison', 'paralyzed']) {
   const sick = (t) => (cures.includes('poison') && t.poison) || (cures.includes('paralyzed') && t.status === 'paralyzed');
-  if (target && isAlive(target) && (effect !== 'cure' || sick(target))) return target;
+  if (target && isAlive(target) && (effect !== 'cure' || sick(target)) && (effect !== 'haste' || !target._haste)) return target;
   const alive = party.filter(isAlive);
   if (effect === 'cure') return alive.find(sick) || null;
   if (effect === 'ac') return front(party).find(isAlive) || null;
+  if (effect === 'haste') return front(party).find(t => canAct(t) && !t._haste) || null;
   return alive.filter(t => t.hp < t.maxhp * 0.75).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0] || null;
 }
 
@@ -452,6 +455,11 @@ function* castSpell(game, B, c, sp, target) {
         const t = sp.target === 'self' ? c : target;
         if (t && isAlive(t)) { t._acBuff = (t._acBuff || 0) + sp.amount; game.log(`${t.name}の守りが固くなった（AC-${sp.amount}）。`, '', FX(null, [[P(t), 'buff']])); }
       }
+      yield 1; return;
+    }
+    case 'haste': {
+      target._haste = sp.amount;   // 重ねがけはできない
+      game.log(`${target.name}の攻撃が速くなった（攻撃回数+${sp.amount}）。`, '', FX(null, [[P(target), 'buff']]));
       yield 1; return;
     }
     case 'ward': {
