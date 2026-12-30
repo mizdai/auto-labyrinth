@@ -1225,7 +1225,7 @@ test('全体に効く呪文で変わる「動ける数」は、それを伝え�
           now = next;
           if (g.party.some(c => x === `${c.name}は〈${SPELL_BY_ID[spell].name}〉を唱えた。`)) cast = true;
         }
-        assert.deepEqual(now, groups.map(x => x.units.filter(u => u.hp > 0 && !(u.asleep > 0 || u.paralyzed > 0 || u.stoned > 0)).length), 'ログを出し終えたのに、動ける数が合わない');
+        assert.deepEqual(now, groups.map(x => x.units.filter(u => u.hp > 0 && !(u.asleep > 0 || u.paralyzed > 0 || u.stoned > 0 || u.freed)).length), 'ログを出し終えたのに、動ける数が合わない');
       }
     }
     assert.ok(later > 0, `${SPELL_BY_ID[spell].name}で、2行目より後に動ける数が変わる場面がない`);
@@ -1312,4 +1312,34 @@ test('パーティ欄の状態は、いちばん重いものを1つだけ出し�
     assert.ok([...look().values()].every(v => !(v in seen)), '戦闘のあとも残っている');
   }
   assert.ok(seen.沈黙 > 0 && seen.恐怖 > 0 && seen.睡眠 > 0, JSON.stringify(seen));
+});
+
+test('自然に治ったことをログで伝え、状態欄と「動ける数」は、その行と同時に変わる', () => {
+  const seen = { 目: 0, 恐: 0, 動: 0 };
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = partyAt(seed, 9, 6), groups = ['witchdoctor', 'lich', 'orc'].map(id => makeGroup(MONSTERS[id], 4)), queue = [];
+    for (const x of groups) for (const u of x.units) { u.hp = u.max = 300; }
+    groups[2].units.forEach((u, i) => { u[['asleep', 'paralyzed', 'stoned', 'asleep'][i]] = 1 + i % 2; });
+    for (const c of g.party) { c.hp = c.maxhp = 400; }
+    const rows = () => new Map(g.party.map(c => [c.name, rowOf(c).st]));
+    g.onLog = (x, cls, fx) => queue.push([x, fx, rows()]);
+    const able = () => { const untold = untoldUnits(queue.map(([, fx]) => fx)); return groups.map(x => shownAble(x, untold).length); };
+    let prev = rows(), now = able();
+    for (const it = battle(g, groups, { noRun: true }); !it.next().done && g.battle.round <= 8;) while (queue.length) {
+      const [x, , snap] = queue.shift(), next = able(), row = queue.length ? snap : rows();
+      for (const [n, v] of row) if (prev.get(n) !== v && ['睡眠', '恐怖'].includes(prev.get(n)) && ['', '沈黙', '毒', '恐怖'].includes(v)) {
+        assert.ok(x === `${n}は目を覚ました。` || x === `${n}は恐怖から立ち直った。` || /楽になった|完全に回復/.test(x), `「${x}」で、${n}が${prev.get(n)}→${v}`);
+      }
+      if (/目を覚ました/.test(x)) seen.目++;
+      if (/立ち直った。$/.test(x) && x.includes('恐怖')) seen.恐++;
+      const m = /^(.+?)(\d+)体が動けるようになった。$/.exec(x);
+      groups.forEach((grp, k) => {
+        const mine = m && m[1] === grp.mon.name;
+        if (mine) { assert.equal(next[k] - now[k], Number(m[2]), x); seen.動++; }
+        else if (next[k] > now[k]) assert.match(x, /ダメージ|回復|解けた|吸い取った|仲間を呼んだ|傷が癒えた/, `「${x}」で、${grp.mon.name}の動ける数が増えた`);
+      });
+      prev = row; now = next;
+    }
+  }
+  assert.ok(Object.values(seen).every(n => n > 0), JSON.stringify(seen));
 });
