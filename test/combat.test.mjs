@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT } from '../src/combat.js';
+import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT, meleeOdds } from '../src/combat.js';
 import { chooseActions, campPlan, RUN, strikeChance } from '../src/ai.js';
 import { UTILITY } from '../src/utility.js';
 import { SPELLS, SPELL_BY_ID } from '../src/data.js';
 import { MONSTERS } from '../src/monsters.js';
 import { MAX_FLOOR } from '../src/dungeon.js';
-import { isAlive, learnSpells, maxSlots, restoreMP, rollMaxHP } from '../src/character.js';
+import { isAlive, learnSpells, maxSlots, numAttacks, restoreMP, rollMaxHP } from '../src/character.js';
 import { checkGame } from './lib/check.mjs';
 
 function partyAt(seed, level, floor) {
@@ -889,8 +889,9 @@ test('前列の仲間は、打撃の見込みが高いほど、〈石化の睨�
 test('もとの決まり：〈石化の睨み〉を選ぶ場面で、前列は打撃と睨みの両方を使い、後列は睨みだけを使う', () => {
   UTILITY.on = false;
   try {
+  // 前列が打撃を選ぶ見込みは1回4%ほどなので、まず外れない回数だけ試す
   const seen = { front: new Set(), back: new Set() };
-  for (let seed = 1; seed <= 40; seed++) {
+  for (let seed = 1; seed <= 200; seed++) {
     const g = partyAt(seed, 15, 9);
     for (const c of g.party) { c.mp.mage = c.mp.mage.map(() => 9); c.hp = c.maxhp; }
     const at = i => {
@@ -1085,4 +1086,44 @@ test('〈災厄の嵐〉は、大ダメージ・即死・状態異常から2つ�
     }
   }
   assert.ok(hurt > 0 && dead > 0 && calm > 0, `ダメージあり${hurt} 即死${dead} なし${calm}`);
+});
+
+test('〈疾風の剣〉は、前列の仲間の攻撃回数を1だけ増やし、重ならず、戦闘が終わると消える', () => {
+  const cast = SPELL_BY_ID.hayate;
+  let hasted = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const g = partyAt(seed, 12, 8);
+    g.party.forEach((c, i) => { c.spells = i < 3 ? [] : ['hayate']; c.mp.mage = c.mp.mage.map(() => 9); c.hp = c.maxhp = 9999; });
+    const grp = makeGroup(MONSTERS.titan, 1);
+    grp.units[0].hp = grp.units[0].max = 5000;
+    forcing('hayate', () => {
+      const it = battle(g, [grp], { noRun: true });
+      for (let i = 0; i < 200 && !it.next().done; i++) {
+        for (const c of g.party) { assert.ok([0, cast.amount].includes(c._haste), `攻撃回数の増え方がおかしい ${c._haste}`); if (c._haste) hasted++; }
+      }
+    });
+  }
+  assert.ok(hasted > 0);
+  // 見込みの計算：平均ダメージは、攻撃回数が増えた分だけ増える
+  const g = partyAt(1, 12, 8), c = g.party[0], grp = makeGroup(MONSTERS.titan, 1), B = { monAC: 0 };
+  const n = numAttacks(c), before = meleeOdds(B, c, grp).mean;
+  c._haste = 1;
+  assert.ok(Math.abs(meleeOdds(B, c, grp).mean / before - (n + 1) / n) < 1e-9);
+  const weak = makeGroup(MONSTERS.orc, 1);
+  fight(g, [weak]);
+  assert.ok(g.party.every(x => !x._haste), '戦闘のあとも残っている');
+});
+
+test('自動戦闘は、同じターンに〈疾風の剣〉を同じ仲間へ重ねず、前列にだけかける', () => {
+  let casts = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const g = partyAt(seed, 12, 6);
+    g.party.forEach((c, i) => { c.spells = i < 3 ? [] : ['hayate']; c.mp.mage = c.mp.mage.map(() => 9); c.hp = c.maxhp; });
+    const B = { groups: [makeGroup(MONSTERS.minotaur, 3)], round: 1, partyAC: 0, baseAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+    const targets = [...chooseActions(g, B).values()].filter(a => a.spell === 'hayate').map(a => a.target);
+    casts += targets.length;
+    assert.equal(new Set(targets).size, targets.length, '同じ仲間に重ねている');
+    assert.ok(targets.every(t => g.party.indexOf(t) < 3), '後列にかけている');
+  }
+  assert.ok(casts >= 10, `〈疾風の剣〉を${casts}回しか使わず、確かめるのに足りない`);
 });

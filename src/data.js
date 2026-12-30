@@ -35,6 +35,7 @@ export const SPELLS = [
   { id: 'hibana',   name: '火の矢',   school: 'mage', lv: 1, target: 'enemy', effect: 'damage', dice: [1, 8, 0], combat: true, foe: 'common', desc: '敵1体に火の粉を浴びせる' },
   { id: 'kagemi',   name: '魔力の衣',   school: 'mage', lv: 1, target: 'self', effect: 'ac', amount: 3, combat: true, foe: 'common', desc: '唱えた人のACを3下げる' },
   { id: 'nemuri',   name: '眠りの調べ',   school: 'mage', lv: 1, target: 'group', effect: 'sleep', combat: true, foe: 'common', desc: '敵1グループを眠らせる' },
+  { id: 'hayate',   name: '疾風の剣',   school: 'mage', lv: 1, target: 'ally', effect: 'haste', amount: 1, combat: true, foe: 'none', desc: '味方1人の打撃の攻撃回数を1増やす（重ならない）' },
   { id: 'yamikumo', name: '惑わしの闇', school: 'mage', lv: 2, target: 'group', effect: 'debuff', amount: 3, combat: true, foe: 'common', desc: '敵1グループを闇で包み、ACを3上げる' },
   { id: 'tsurara',  name: '氷の刃',   school: 'mage', lv: 2, target: 'enemy', effect: 'damage', dice: [3, 6, 0], combat: true, foe: 'common', desc: '敵1体に氷の刃' },
   { id: 'katame',   name: '魔力の盾',   school: 'mage', lv: 2, target: 'ally', effect: 'ac', amount: 3, combat: true, foe: 'common', desc: '味方1人のACを3下げる' },

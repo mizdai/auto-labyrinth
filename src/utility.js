@@ -36,7 +36,7 @@ const FEAR_TURNS = 1.9;                      // 怯え：2〜3ターン、半分
 // 行動の種類が、気質の好み（temper.js）のどれに当てはまるか。書いていない効果（攻撃・即死・祓う呪文）と打撃は attack
 const KIND = {
   sleep: { bind: 1 }, paralyze: { bind: 1 }, stone: { bind: 1 }, silence: { bind: 1 }, fear: { bind: 1 }, debuff: { bind: 0.5 },
-  chaos: { attack: 0.5, bind: 0.5 }, ac: { guard: 1 }, ward: { guard: 1 }, unresist: {}, heal: { heal: 1 }, fullheal: { heal: 1 }, cure: { heal: 1 },
+  chaos: { attack: 0.5, bind: 0.5 }, ac: { guard: 1 }, ward: { guard: 1 }, haste: { attack: 0.5 }, unresist: {}, heal: { heal: 1 }, fullheal: { heal: 1 }, cure: { heal: 1 },
 };
 const ATTACK = { attack: 1 };
 const temperOf = (c) => UTILITY.temperAll || c.temper;
@@ -61,7 +61,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
   const party = game.party, H = UTILITY.horizon;
   // いまの魔物の見込み。s：残っている確率、h：残りHP、bs・bh：動けないターン（眠り・それ以外）、soft・stone：その状態の確率、sil：呪文封じの確率
   // 味方の側の見込み。守りや回復の呪文は、ここを変えて損失を見積もり直す。up：治って動けるようになる仲間
-  let V = { partyAC: B.partyAC, ward: B.ward || 0, resistCut: B.resistCut || 0, hp: new Map(party.map(c => [c, c.hp])), ac: new Map(party.map(c => [c, c._acBuff || 0])), up: new Set() };
+  let V = { partyAC: B.partyAC, ward: B.ward || 0, resistCut: B.resistCut || 0, hp: new Map(party.map(c => [c, c.hp])), ac: new Map(party.map(c => [c, c._acBuff || 0])), haste: new Map(party.map(c => [c, c._haste || 0])), up: new Set() };
   const able = (c) => canAct(c) || V.up.has(c);
   const G = groups.map((g, i) => ({ g, i, threat: monsterThreat(game, B, g, i, V), ac: 0, rate: new Map() }));
   const U = [];
@@ -93,7 +93,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     let melee = 0, blows = 0, magic = 0;
     party.forEach((c, i) => {
       if (!able(c)) return;
-      if (i < 3) { const o = meleeOdds(B, c, x.g, ac); melee += o.mean * (1 - o.crit) + o.crit * Math.max(cap, o.mean); blows++; }
+      if (i < 3) { const o = meleeOdds(B, c, x.g, ac, V.haste.get(c)); melee += o.mean * (1 - o.crit) + o.crit * Math.max(cap, o.mean); blows++; }
       let best = 0;
       for (const sp of spells.get(c)) {
         if (sp.effect !== 'damage' || !affects(sp, x.g)) continue;
@@ -213,6 +213,10 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
         else if (V.ac.get(t) > 0) return null;   // 1人の守りの呪文は、同じ仲間に重ねない
         else { W.ac = new Map(V.ac); W.ac.set(t, V.ac.get(t) + sp.amount); }
         return W;
+      case 'haste':
+        if (V.haste.get(t) > 0) return null;   // 重ならない
+        W.haste = new Map(V.haste).set(t, sp.amount);
+        return W;
       case 'ward':
         W.ward = Math.min(WARD_MAX, V.ward + wardAdd(c));
         return W.ward - V.ward >= WARD_MIN_GAIN - 1e-9 ? W : null;
@@ -249,6 +253,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     if (sp.target !== 'ally') return [null];
     const alive = party.filter(isAlive);
     if (sp.effect === 'ac') return party.slice(0, 3).filter(isAlive);
+    if (sp.effect === 'haste') return party.slice(0, 3).filter(able);   // 打撃の届く、動ける仲間
     const sick = alive.filter(t => t.status === 'stoned' || t.status === 'paralyzed');
     if (sp.effect === 'cure') return sick;
     const hurt = alive.filter(t => V.hp.get(t) < t.maxhp * 0.8).sort((a, b) => V.hp.get(a) / a.maxhp - V.hp.get(b) / b.maxhp).slice(0, 3);
@@ -298,7 +303,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     seeAs(c);
     const cands = [];
     const live = (x) => x.units.filter(v => v.s > 0.02);
-    if (inFront) for (const x of G.slice(0, 2)) if (live(x).length) cands.push({ act: { type: 'fight', group: x.g }, on: live(x), one: true, f: strike(meleeOdds(B, c, x.g, x.ac)), cost: 0 });
+    if (inFront) for (const x of G.slice(0, 2)) if (live(x).length) cands.push({ act: { type: 'fight', group: x.g }, on: live(x), one: true, f: strike(meleeOdds(B, c, x.g, x.ac, V.haste.get(c))), cost: 0 });
     for (const sp of B.surprise === 'party' ? [] : spells.get(c)) {
       const works = (x) => live(x).length && (affects(sp, x.g) || sp.effect === 'debuff' || sp.effect === 'fear');
       if (!['enemy', 'group', 'all'].includes(sp.target) || !G.some(works) || sp.effect === 'unresist') continue;
