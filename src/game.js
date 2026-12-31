@@ -112,6 +112,9 @@ const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}とし�
 
 export const RESERVE_MAX = 6;   // 控えの冒険者の上限（町に戻ったとき、超えた分は有用さの低い者から引退・埋葬）
 
+// 失われた冒険者の記録の上限（超えたら古い順に消し、人数だけが残る）。1人およそ900字で、保存が大きくなりすぎないように
+export const LOST_MAX = 300;
+
 // 帰り道で、逃げた玄室に入り直してからも、逃げてよい回数
 const LAIR_RETRY = 2;
 // 逃げた玄室に入り直すのに要る、HPの合計の割合と、呪文の残り（回復・攻撃それぞれの割合）
@@ -152,6 +155,7 @@ export class Game {
   constructor() {
     this.seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
     this.party = []; this.reserve = [];
+    this.lost = [];   // 失われた冒険者の記録（失われた順。loseMembers）
     this.gold = 0; this.bag = []; this.stock = {};
     this.location = 'town'; this.floor = 0; this.x = 0; this.y = H - 1; this.dir = 0;
     this.known = {}; this.lairsCleared = []; this.lairsFled = []; this.deepest = 1;
@@ -162,7 +166,7 @@ export class Game {
     this.mode = 'explore';
     this.cleared = false;
     this.settings = { ...DEFAULT_SETTINGS };
-    this.stats = { battles: 0, deaths: 0, steps: 0, weeks: 0, chests: 0, trips: 0, wipes: 0, startedAt: Date.now() };
+    this.stats = { battles: 0, deaths: 0, buried: 0, steps: 0, weeks: 0, chests: 0, trips: 0, wipes: 0, startedAt: Date.now() };
     this.logs = [];
     this.onLog = null;
     this.partyRows = null;   // 画面が入れる：いまのパーティ欄の値（main.js）
@@ -231,7 +235,7 @@ export class Game {
     const known = {};
     for (const [f, arr] of Object.entries(this.known)) known[f] = Array.from(arr).join('');
     return JSON.stringify({
-      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, bossSensed: !!this.bossSensed, bossId: this.currentBoss(), bossFixed: true, spellSwap: true, cureSwap: true, lastBossName: this.lastBossName || null, seed: this.seed, party: this.party, reserve: this.reserve, gold: this.gold, bag: this.bag, stock: this.stock,
+      v: 1, mapVersion: MAP_VERSION, themeVersion: THEME_VERSION, shortcuts: this.shortcuts, elevators: this.elevators, teleTried: this.teleTried, bossSensed: !!this.bossSensed, bossId: this.currentBoss(), bossFixed: true, spellSwap: true, cureSwap: true, lastBossName: this.lastBossName || null, seed: this.seed, party: this.party, reserve: this.reserve, lost: this.lost, gold: this.gold, bag: this.bag, stock: this.stock,
       location: this.location, floor: this.floor, x: this.x, y: this.y, dir: this.dir, known, lairsCleared: this.lairsCleared, lairsFled: this.lairsFled,
       deepest: this.deepest, dungeonWard: this.dungeonWard || 0, dungeonAC: this.dungeonAC || 0, dungeonFloat: !!this.dungeonFloat, victoryPending: !!this.victoryPending, markPending: !!this.markPending, tripTarget: this.tripTarget || null, cycleFloor: this.cycleFloor || 0, mode: this.mode, cleared: this.cleared, settings: this.settings, stats: this.stats,
       logs: this.logs.slice(-300), nextId: getNextId(), rng: R.s,
@@ -241,7 +245,7 @@ export class Game {
     const d = JSON.parse(json);
     const g = new Game();
     Object.assign(g, {
-      seed: d.seed, party: d.party, reserve: d.reserve || [], gold: d.gold, bag: d.bag, stock: d.stock || {},
+      seed: d.seed, party: d.party, reserve: d.reserve || [], lost: d.lost || [], gold: d.gold, bag: d.bag, stock: d.stock || {},
       location: d.location, floor: d.floor, x: d.x, y: d.y, dir: d.dir, lairsCleared: d.lairsCleared || [], lairsFled: d.lairsFled || [],
       deepest: d.deepest || 1, dungeonWard: d.dungeonWard || 0, dungeonAC: d.dungeonAC || 0, dungeonFloat: !!d.dungeonFloat, victoryPending: !!d.victoryPending, markPending: !!d.markPending, bossId: BOSSES[d.bossId] ? d.bossId : 'abysslord', lastBossName: d.lastBossName || null, tripTarget: d.tripTarget || null, cycleFloor: d.cycleFloor || 0, mode: d.mode || 'explore', cleared: !!d.cleared,
       // 宝箱と呪文の使い方は設定からなくした（固定）
@@ -252,8 +256,8 @@ export class Game {
     if (!d.spellSwap) swapSpells(g, SPELL_SWAP);
     // 〈解毒の祈り〉（Lv3→4）と〈亡者祓い〉（Lv4→3）のレベルを入れ替える前の保存：片方だけ覚えていれば、もう片方に替える（レベルごとの呪文の数と回数を変えないため）
     if (!d.cureSwap) swapSpells(g, CURE_SWAP);
-    for (const c of [...g.party, ...g.reserve]) replaceOldSpells(c);
-    for (const c of [...g.party, ...g.reserve]) c.temper ||= temperFor(g.seed, c.id);   // 気質ができる前の保存
+    for (const c of [...g.party, ...g.reserve, ...g.lost]) replaceOldSpells(c);
+    for (const c of [...g.party, ...g.reserve, ...g.lost]) c.temper ||= temperFor(g.seed, c.id);   // 気質ができる前の保存
     // 制覇したあと主を選び直していた頃の保存：最初に倒した主に戻す（いまは1つの冒険の中では変わらない）
     if (g.cleared && !d.bossFixed) g.bossId = firstBeatenBoss(d) || g.bossId;
     if (d.mapVersion === MAP_VERSION) {
@@ -290,8 +294,32 @@ export class Game {
   *run() {
     while (true) {
       if (this.location === 'town') yield* this.town();
-      else yield* this.dungeon();
+      else { for (const w of this.dungeon()) { this.markFallen(); yield w; } this.markFallen(); }
     }
+  }
+  // 倒れた階を c.fell に覚えておく（失われたときの記録に使う）。生き返ったら消す
+  markFallen() {
+    for (const c of this.party) {
+      if (isAlive(c)) delete c.fell;
+      else if (this.floor) c.fell ??= this.floor;
+    }
+  }
+  // 失われた仲間（蘇生の失敗・老衰）を、パーティと控えから外して記録に移す。buried：控えがいっぱいで墓地に葬った、治せていない仲間
+  loseMembers(buried = []) {
+    const gone = [...this.party, ...this.reserve].filter(c => c.status === 'lost');
+    this.party = this.party.filter(c => c.status !== 'lost');
+    this.reserve = this.reserve.filter(c => c.status !== 'lost');
+    for (const c of [...gone, ...buried]) {
+      if (c.oldAge) delete c.fell;   // 前に倒れて生き返ったときの階が残っていることがある
+      const at = c.fell ? `地下${c.fell}階で倒れ、` : '';
+      addBio(c, c.oldAge ? '老衰で亡くなる' : buried.includes(c) ? `${at || (['stoned', 'paralyzed'].includes(c.status) ? `${STATUS_NAMES[c.status]}したまま` : '')}墓地に葬られる` : `${at}蘇生に失敗して失われる`);
+      // 墓地に葬った分は、別に数える（stats.deaths は、これまでの記録や計測と比べられるように、蘇生の失敗と老衰だけのまま）
+      if (buried.includes(c)) { c.buried = c.status; this.stats.buried++; } else this.stats.deaths++;
+      c.status = 'lost';
+      this.lost.push(c);
+    }
+    if (this.lost.length > LOST_MAX) this.lost.splice(0, this.lost.length - LOST_MAX);
+    return gone.length;
   }
 
   // ================= 城下町 =================
@@ -318,11 +346,7 @@ export class Game {
     yield* this.fillParty();
     yield* this.inn(); this.leave();
     // レベルアップで老衰により亡くなった仲間がいれば、パーティから外して補充する
-    if (this.party.some(c => c.status === 'lost')) {
-      this.stats.deaths += this.party.filter(c => c.status === 'lost').length;
-      this.party = this.party.filter(c => c.status !== 'lost');
-      yield* this.fillParty();
-    }
+    if (this.loseMembers()) yield* this.fillParty();
     yield* this.training(); this.leave();
     yield* this.identify(); this.leave();
     yield* this.promote();    // 鑑定でわかった〈盗賊の苦無〉を、装備を整える前に使う
@@ -374,13 +398,12 @@ export class Game {
         else { c.status = 'ash'; this.log(`${c.name}の蘇生に失敗し、灰になってしまった…`, 'bad', FXP([c], 'dmg')); yield 2; continue; }
       } else if (c.status === 'ash') {
         if (R.chance(Math.min(0.9, 0.4 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = c.maxhp; const ag = this.ageOnRevive(c); this.log(`${c.name}は灰から蘇った！（${cost}G）`, 'good', FXP([c], 'heal')); if (ag) this.log(ag, 'stats'); }
-        else { c.status = 'lost'; this.log(`${c.name}は失われた…`, 'bad', FXP([c], 'dmg')); this.stats.deaths++; }
+        else { c.status = 'lost'; this.log(`${c.name}は失われた…`, 'bad', FXP([c], 'dmg')); }
       }
       yield 2;
     }
     this.leave();
-    this.party = this.party.filter(c => c.status !== 'lost');
-    this.reserve = this.reserve.filter(c => c.status !== 'lost');
+    this.loseMembers();
     // 復帰した控えを戦力として戻す
     // 有用さ（レベル・転職前の呪文・HP）で比べる。転職して育て直し中（Lv10未満）の仲間は外さない
     const retraining = (p) => p.history && p.history.length && p.level < 10;
@@ -413,6 +436,7 @@ export class Game {
       this.reserve.sort((a, b) => charValue(b) - charValue(a));
       const gone = this.reserve.splice(RESERVE_MAX);
       for (const c of gone) this.log(c.status === 'ok' ? `${c.name}は冒険者を引退した。` : `${c.name}は墓地に葬られた。`);
+      this.loseMembers(gone.filter(c => c.status !== 'ok'));   // 引退した仲間は生きているので、記録には入れない
       yield 1;
     }
   }

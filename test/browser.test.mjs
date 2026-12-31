@@ -105,7 +105,9 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
   });
 
   await t.test('保存した冒険から再開する', async () => {
-    const save = readFileSync(new URL('./fixtures/save-20261226.json', import.meta.url), 'utf8'), d = JSON.parse(save);
+    const d = JSON.parse(readFileSync(new URL('./fixtures/save-20261226.json', import.meta.url), 'utf8'));
+    d.lost = [1, 2].map(fell => ({ ...d.party[0], id: 9000 + fell, name: `故人${fell}`, status: 'lost', hp: 0, fell }));
+    const save = JSON.stringify(d);
     // ゲームの画面で書くと、離れるときの自動保存で上書きされるので、同じ場所の別のファイルを開いて書く
     await page.send('Page.navigate', { url: `${base}/data/names.json` });
     await page.until("location.pathname === '/data/names.json'", 'ページが開かない');
@@ -114,6 +116,14 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
     await page.until(`${logText}.includes('（前回の続きから再開）')`, '保存から再開しない');
     const names = await page.evaluate("[...document.querySelectorAll('#party tbody tr[data-i] td:first-child')].map(e => e.textContent.replace('✦', ''))");
     assert.deepEqual(names.sort(), d.party.map(c => c.name).sort());
+    // 失われた冒険者の欄：新しい順に並び、行を押すと詳細が開き、閉じると記録に戻る
+    await page.evaluate("document.querySelector('#btnInfo').click()");
+    assert.deepEqual(await page.evaluate("[...document.querySelectorAll('table.lost tr[data-r]')].map(tr => [tr.cells[0], tr.cells[3]].map(e => e.textContent.replace('✦', '')).join())"), ['故人2,地下2階', '故人1,地下1階']);
+    await page.evaluate("document.querySelector('table.lost tr[data-r]').click()");
+    assert.match(await page.evaluate("document.querySelector('#modalBody h2').textContent"), /故人2/);
+    await page.evaluate("document.querySelector('#cClose').click()");
+    assert.equal(await page.evaluate("document.querySelectorAll('table.lost tr[data-r]').length"), 2);
+    await page.evaluate("document.querySelector('#iClose').click()");
     assert.deepEqual(page.errors, []);
   });
 

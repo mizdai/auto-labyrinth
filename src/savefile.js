@@ -126,7 +126,7 @@ const isFloor = (f) => isInt(f, 1, MAX_FLOOR);
 function findBad(d) {
   if (d.v !== SAVE_VERSION) return '版';
   if (!isInt(d.seed, 0, 0xffffffff) || !opt(d.rng, v => isInt(v, 0, 0xffffffff)) || !opt(d.nextId, v => isInt(v, 1))) return '乱数';
-  if (!listOf(d.party, isChar) || d.party.length > 6 || !opt(d.reserve, v => listOf(v, isChar))) return '仲間';
+  if (!listOf(d.party, isChar) || d.party.length > 6 || !['reserve', 'lost'].every(k => opt(d[k], v => listOf(v, isChar)))) return '仲間';
   if (!isNum(d.gold)) return '所持金';
   if (!listOf(d.bag, isEntry)) return '持ち物';
   if (!opt(d.stock, v => isObj(v) && Object.entries(v).every(([k, n]) => own(ITEMS, k) && isNum(n)))) return '商店の在庫';
@@ -156,9 +156,9 @@ function isSettings(s) {
 function isChar(c) {
   return isObj(c) && isInt(c.id) && typeof c.name === 'string' && c.name !== ''
     && own(RACES, c.race) && own(CLASSES, c.cls) && own(ALIGN_NAMES, c.align) && own(STATUS_NAMES, c.status)
-    && opt(c.temper, k => own(TEMPERS, k))
+    && opt(c.buried, k => own(STATUS_NAMES, k)) && opt(c.temper, k => own(TEMPERS, k))
     && isInt(c.level, 1, 9999) && ['exp', 'age', 'hp', 'maxhp'].every(k => isNum(c[k]))
-    && ['weeks', 'kills', 'bonus', 'bossKills', 'kept'].every(k => opt(c[k], isNum))
+    && ['weeks', 'kills', 'bonus', 'bossKills', 'kept', 'fell'].every(k => opt(c[k], isNum))
     && isObj(c.stats) && STATS.every(k => isNum(c.stats[k]))
     && isObj(c.equip) && SLOTS.every(s => opt(c.equip[s], isEntry)) && opt(c.heldWeapon, isEntry)
     && isObj(c.mp) && ['mage', 'priest'].every(s => listOf(c.mp[s], isNum) && c.mp[s].length === 7)
