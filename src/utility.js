@@ -11,7 +11,7 @@ import { SPELLS } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { canAct, isAlive } from './character.js';
 import { taste } from './temper.js';
-import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, SILENCE_END, WARD_MAX, WARD_MIN_GAIN, AC_BUFF_MAX, wardAdd, killResist } from './combat.js';
+import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, RECOVERY, WARD_MAX, WARD_MIN_GAIN, AC_BUFF_MAX, wardAdd, killResist } from './combat.js';
 
 export const UTILITY = {
   on: true,           // true：有用度で選ぶ／false：もとの決まりで選ぶ（比較用）
@@ -29,10 +29,11 @@ export const UTILITY = {
   temperAll: null,    // 測定用：全員をこの気質とみなす（temper.js の id）
   horizon: 8,         // 見通す長さの上限（ターン）
 };
-const avgTurns = (kind) => (BIND_TURNS[kind][0] + BIND_TURNS[kind][1]) / 2;
+// 眠りで休む番の平均：かけたターンは、相手がもう動いたあとのことが半分ほどあるので、続く長さより半ターン短い
+const avgTurns = (kind) => (kind === 'asleep' ? 1 / RECOVERY.sleep - 0.5 : (BIND_TURNS[kind][0] + BIND_TURNS[kind][1]) / 2);
 const SOFT_MELEE = 1.4, STONE_MELEE = 0.2;   // 眠り・麻痺の相手には打撃が約2.4倍、石の相手には約1.2倍（当たりやすさを含む）
 const drainMean = (hp) => Math.max(0, hp - 4.5);   // 〈生命の収奪〉は1d8だけ残して吸い取る
-const FEAR_TURNS = 1.9;                      // 怯え：2〜3ターン、半分の確率で動けず、動けてもダメージは半分 ≒ 1.9行動分
+const fearTurns = () => 0.75 / RECOVERY.fear;   // 怯え：半分の確率で動けず、動けてもダメージは半分なので、1ターンにつき0.75行動分。続く長さは平均で数える
 // 行動の種類が、気質の好み（temper.js）のどれに当てはまるか。書いていない効果（攻撃・即死・祓う呪文）と打撃は attack
 const KIND = {
   sleep: { bind: 1 }, paralyze: { bind: 1 }, stone: { bind: 1 }, silence: { bind: 1 }, fear: { bind: 1 }, debuff: { bind: 0.5 },
@@ -67,7 +68,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
   const U = [];
   for (const x of G) {
     x.units = x.g.units.filter(u => u.hp > 0).map(u => ({
-      x, u, s: 1, h: u.hp, bs: u.asleep || 0, bh: Math.max(u.paralyzed || 0, u.stoned || 0, u.afraid > 0 ? Math.min(FEAR_TURNS, u.afraid * 0.75) : 0),
+      x, u, s: 1, h: u.hp, bs: u.asleep ? 1 / RECOVERY.sleep : 0, bh: Math.max(u.paralyzed || 0, u.stoned || 0, u.afraid ? fearTurns() : 0),
       soft: u.asleep > 0 || u.paralyzed > 0 ? 1 : 0, stone: u.stoned > 0 ? 1 : 0, sil: u.silenced ? 1 : 0,
     }));
     U.push(...x.units);
@@ -125,7 +126,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       t += v.s * D[i];
       const E = H * (1 - Math.exp(-t / H));
       // 呪文封じはターンの終わりごとに解けうるので、見通すあいだのうち、封じられている見込みの割合だけ効くと数える
-      const sealed = v.sil ? v.x.threat(v.h, v.sil * Math.min(1, (1 - (1 - SILENCE_END) ** t) / SILENCE_END / E)) : T[i];
+      const sealed = v.sil ? v.x.threat(v.h, v.sil * Math.min(1, (1 - (1 - RECOVERY.silence) ** t) / RECOVERY.silence / E)) : T[i];
       J += v.s * sealed * Math.max(0, E - Math.max(v.bs * UTILITY.sleepKeep, v.bh) * UTILITY.bindWorth);
     }
     return J;
@@ -145,7 +146,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     v[k] += p * Math.max(0, avgTurns(kind) - v[k]);
     if (kind === 'stoned') v.stone = 1 - (1 - v.stone) * (1 - p); else v.soft = 1 - (1 - v.soft) * (1 - p);
   };
-  const scare = (v, p) => { v.bh += p * Math.max(0, FEAR_TURNS - v.bh); };
+  const scare = (v, p) => { v.bh += p * Math.max(0, fearTurns() - v.bh); };
   function hit(c, sp, v) {
     const g = v.x.g, F = g.mon.flags;
     if (sp.effect === 'debuff' || !affects(sp, g)) return;
