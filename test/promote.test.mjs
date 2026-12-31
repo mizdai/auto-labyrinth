@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { ITEMS } from '../src/items.js';
-import { restarts } from '../src/character.js';
+import { restarts, expFor, drainLevel, tryLevelUp } from '../src/character.js';
 import { strengthLevel, partyLevel } from '../src/ai.js';
 import { R } from '../src/rng.js';
 
@@ -12,7 +12,7 @@ function setup({ goal, identified = true, cls = 'thief' } = {}) {
   R.s = 1;
   const g = Game.newGame({}, 1), c = g.party[0];
   for (const p of g.party) if (p.cls === 'thief' || p.cls === 'ninja') p.cls = 'fighter';
-  Object.assign(c, { cls, align: 'N', level: 29, exp: 5_000_000, goal });
+  Object.assign(c, { cls, align: 'N', level: 29, exp: expFor('thief', 29), goal });
   c.equip.weapon = { id: 'shadowknife', identified: true };
   g.gold = 200_000;
   g.bag = [{ id: KNIFE, identified }];
@@ -21,19 +21,38 @@ function setup({ goal, identified = true, cls = 'thief' } = {}) {
 }
 const run = (it) => { for (const _ of it); };
 
-test('中立で能力値が足りない盗賊も、レベルも能力値もそのままで忍者になり、苦無は砕ける', () => {
+test('中立で能力値が足りない盗賊も、経験値も能力値もそのままで忍者になり、レベルは経験値に合わせて下がり、苦無は砕ける', () => {
   const { g, c, lines } = setup();
-  const before = structuredClone({ level: c.level, exp: c.exp, stats: c.stats, maxhp: c.maxhp, age: c.age, align: c.align });
+  const before = structuredClone({ exp: c.exp, stats: c.stats, maxhp: c.maxhp, age: c.age, align: c.align });
   const strength = strengthLevel(g) - partyLevel(g);
   run(g.promote());
   assert.equal(c.cls, 'ninja');
-  assert.deepEqual({ level: c.level, exp: c.exp, stats: c.stats, maxhp: c.maxhp, age: c.age, align: c.align }, before);
+  assert.deepEqual({ exp: c.exp, stats: c.stats, maxhp: c.maxhp, age: c.age, align: c.align }, before);
+  assert.equal(c.level, 22);
+  assert.ok(expFor('ninja', 22) <= c.exp && c.exp < expFor('ninja', 23));
   assert.deepEqual(c.history, ['thief']);
   assert.equal(restarts(c), 0);
-  assert.equal(strengthLevel(g) - partyLevel(g), strength);   // レベルを保った転職は、強さの見積もりに上乗せしない
+  assert.equal(strengthLevel(g) - partyLevel(g), strength);   // 経験値を保った転職は、強さの見積もりに上乗せしない
   assert.equal(g.bag.length, 0);
-  assert.deepEqual(lines, [`${c.name}は盗賊の苦無を装備した。`, '盗賊の苦無に秘められた力が解き放たれた！', `${c.name}は忍者になった！`, '盗賊の苦無は砕け散った。']);
+  assert.deepEqual(lines, [`${c.name}は盗賊の苦無を装備した。`, '盗賊の苦無に秘められた力が解き放たれた！', `${c.name}は忍者になった！`, 'レベル 29→22', '盗賊の苦無は砕け散った。']);
   assert.equal(Game.deserialize(g.serialize()).party[0].kept, 1);
+});
+
+test('経験値が忍者の今のレベルに足りていれば、レベルは変わらず、レベルの行も出ない', () => {
+  const { g, c, lines } = setup();
+  c.exp = expFor('ninja', 29);
+  run(g.promote());
+  assert.equal(c.level, 29);
+  assert.ok(!lines.some(t => t.startsWith('レベル')));
+});
+
+test('苦無で忍者になった仲間も、レベルを吸われたら、次のレベルアップで元に戻る', () => {
+  const { g, c } = setup();
+  run(g.promote());
+  drainLevel(c, 1);
+  assert.equal(c.level, 21);
+  c.exp += 1; tryLevelUp(c);
+  assert.equal(c.level, 22);
 });
 
 test('町では、鑑定→忍者になる→武器を外して装備を整える、の順に進む', () => {

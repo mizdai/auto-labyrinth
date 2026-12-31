@@ -354,16 +354,17 @@ export function changeClass(c, cls) {
   restoreMP(c);
   return { from, removed };
 }
-// 品の力による転職（〈盗賊の苦無〉）：レベル・経験値・能力値・HP・年齢・覚えた呪文はすべてそのままで、職業だけが変わる。
-// 次のレベルまでの経験値は、新しい職業のもので数える
+// 品の力による転職（〈盗賊の苦無〉）：経験値・能力値・最大HP・年齢・覚えた呪文はそのままで、職業が変わる。
+// レベルは、今の経験値で新しい職業なら届くレベルに合わせる（必要な経験値の多い職業になれば下がる。上がりはしない）
 export function promoteClass(c, cls) {
   const from = c.cls;
   c.history = [...(c.history || []), from];
   c.kept = (c.kept || 0) + 1;
   c.cls = cls;
+  while (c.level > 1 && c.exp < expFor(cls, c.level)) c.level--;
   return { from, removed: takeOffUnfit(c) };
 }
-// レベル1からやり直した転職の回数（レベルを保った転職は数えない）。レベルの割に強い分を、AIが見積もるのに使う
+// レベル1からやり直した転職の回数（経験値を保った転職は数えない）。レベルの割に強い分を、AIが見積もるのに使う
 export const restarts = (c) => (c.history || []).length - (c.kept || 0);
 // 性格の変化：友好的な魔物を襲うと善の仲間が悪に、立ち去ると悪の仲間が善に変わることがある（中立は変わらない）。
 // 今の職業に関係なく変わる（悪の君主や善の忍者もありうる）。職業の性格の条件は、作成時と転職時だけに効く
