@@ -553,7 +553,7 @@ function stonedAfter(m, trigger, setup = () => {}) {
     let from = '';
     for (const t of lines) {
       if (t.startsWith(m.name)) from = t;
-      if (t.endsWith('は石になった！') && from.includes(trigger)) { n++; break; }
+      if (t.endsWith('は石になった。') && from.includes(trigger)) { n++; break; }
     }
   }
   return n;
@@ -862,7 +862,7 @@ test('〈死の囁き〉はLv8以下の冒険者だけの命を奪い、いな�
 
 test('魔物の〈災厄の嵐〉は、眠り・麻痺・沈黙・恐怖・石化のどれかを冒険者にかける', () => {
   const seen = new Set();
-  const DID = ['眠ってしまった', '麻痺した', '声が出なくなった', '怯えた', '石になった'];
+  const DID = ['眠りに落ちた', '麻痺した', '声が出なくなった', '恐怖した', '石になった'];
   for (let seed = 1; seed <= 40; seed++) {
     const g = partyAt(seed, 12, 9);
     for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
@@ -1217,7 +1217,7 @@ test('全体に効く呪文で変わる「動ける数」は、それを伝え�
           if (result) groups.forEach((grp, k) => {
             if (now[k] === next[k]) return;
             assert.ok(x.startsWith(grp.mon.name), `「${x}」で、${grp.mon.name}の動ける数が変わった（${now[k]}→${next[k]}）`);
-            const n = Number(/(\d+)体(?:を眠らせた|を麻痺させた|を石にした|を倒した|の命を奪った)/.exec(x)?.[1] ?? (/倒した！|の命を奪った|を眠らせた|を麻痺させた|を石にした/.test(x) ? 1 : 0));
+            const n = Number(/(\d+)体(?:は眠りに落ちた|は麻痺した|は石になった|を倒した|の命を奪った)/.exec(x)?.[1] ?? (/倒した！|の命を奪った|は眠りに落ちた|は麻痺した|は石になった/.test(x) ? 1 : 0));
             if (next[k] < now[k]) assert.ok(now[k] - next[k] <= n, `「${x}」で、動ける数が減りすぎた（${now[k]}→${next[k]}）`);
             else assert.match(x, /のダメージ/);
             if (i > 0) later++;
@@ -1339,7 +1339,7 @@ test('パーティ欄の状態は、いちばん重いものを1つだけ出し�
   assert.deepEqual(got, ['毒', '沈黙', '恐怖', '睡眠', '麻痺', '石化', '死亡']);
 
   const seen = { 沈黙: 0, 恐怖: 0, 睡眠: 0 };
-  const word = { 沈黙: 'は声が出なくなった。', 恐怖: 'は怯えた。', 睡眠: 'は眠ってしまった。' };
+  const word = { 沈黙: 'は声が出なくなった。', 恐怖: 'は恐怖した。', 睡眠: 'は眠りに落ちた。' };
   for (const id of ['lich', 'greaterdemon', 'gorgon', 'chaosbeast', 'vampire', 'witchdoctor']) for (let seed = 1; seed <= 12; seed++) {
     const g = partyAt(seed, 14, 8), look = () => new Map(g.party.map(c => [c.name, rowOf(c).st]));
     let prev = look();
@@ -1359,11 +1359,12 @@ test('パーティ欄の状態は、いちばん重いものを1つだけ出し�
 });
 
 test('自然に治ったことをログで伝え、状態欄と「動ける数」は、その行と同時に変わる', () => {
-  const seen = { 目: 0, 恐: 0, 動: 0, 沈: 0 };
+  const seen = { 目: 0, 恐: 0, 動: 0, 敵目: 0, 敵麻: 0, 敵石: 0, 敵恐: 0, 沈: 0 };
   for (let seed = 1; seed <= 40; seed++) {
     const g = partyAt(seed, 9, 6), groups = ['witchdoctor', 'lich', 'orc'].map(id => makeGroup(MONSTERS[id], 4)), queue = [];
     for (const x of groups) for (const u of x.units) { u.hp = u.max = 300; }
     groups[2].units.forEach((u, i) => { u[['asleep', 'paralyzed', 'stoned', 'asleep'][i]] = 1 + i % 2; });
+    for (const u of groups[0].units) u.afraid = 1;
     for (const c of g.party) { c.hp = c.maxhp = 400; }
     const rows = () => new Map(g.party.map(c => [c.name, rowOf(c).st]));
     g.onLog = (x, cls, fx) => queue.push([x, fx, rows()]);
@@ -1372,7 +1373,7 @@ test('自然に治ったことをログで伝え、状態欄と「動ける数�
     for (const it = battle(g, groups, { noRun: true }); !it.next().done && g.battle.round <= 8;) while (queue.length) {
       const [x, , snap] = queue.shift(), next = able(), row = queue.length ? snap : rows();
       for (const [n, v] of row) if (prev.get(n) !== v && ['睡眠', '恐怖'].includes(prev.get(n)) && ['', '沈黙', '毒', '恐怖'].includes(v)) {
-        assert.ok(x === `${n}は目を覚ました。` || x === `${n}は恐怖から立ち直った。` || /楽になった|完全に回復/.test(x)
+        assert.ok(x === `${n}は目を覚ました。` || x === `${n}は恐怖から立ち直った。` || /が治った|完全に回復/.test(x)
           || prev.get(n) === '睡眠' && (x === `${n}は${/は(\d+)の/.exec(x)?.[1]}のダメージを受けた。` || /^パーティは.*ダメージを受けた|^\d+回ヒット/.test(x)), `「${x}」で、${n}が${prev.get(n)}→${v}`);
       }
       // 沈黙は、解けたことを伝える行と同時に消える
@@ -1381,11 +1382,15 @@ test('自然に治ったことをログで伝え、状態欄と「動ける数�
       }
       if (/目を覚ました/.test(x)) seen.目++;
       if (/立ち直った。$/.test(x) && x.includes('恐怖')) seen.恐++;
-      const m = /^(.+?)(\d+)体が動けるようになった。$/.exec(x);
+      if (/\d体は恐怖から立ち直った。$/.test(x)) seen.敵恐++;
+      if (/\d体は目を覚ました。$/.test(x)) seen.敵目++;
+      if (/\d体の麻痺が治った。$/.test(x)) seen.敵麻++;
+      if (/\d体の石化が治った。$/.test(x)) seen.敵石++;
+      const m = /^(.+?)(\d+)体(?:は目を覚ました|の(?:麻痺|石化)が治った)。$/.exec(x);
       groups.forEach((grp, k) => {
         const mine = m && m[1] === grp.mon.name;
         if (mine) { assert.equal(next[k] - now[k], Number(m[2]), x); seen.動++; }
-        else if (next[k] > now[k]) assert.match(x, /ダメージ|回復|解けた|吸い取った|仲間を呼んだ|傷が癒えた/, `「${x}」で、${grp.mon.name}の動ける数が増えた`);
+        else if (next[k] > now[k]) assert.match(x, /ダメージ|回復|が治った|吸い取った|仲間を呼んだ|傷が癒えた/, `「${x}」で、${grp.mon.name}の動ける数が増えた`);
       });
       prev = row; now = next;
     }
@@ -1394,7 +1399,7 @@ test('自然に治ったことをログで伝え、状態欄と「動ける数�
 });
 
 test('呪文が効かなかった魔物は、群れごとに、効いた行のすぐ次の行で数を伝え、2行の数を足すと狙った数になる', () => {
-  const HIT = /^(.+?)(?:(\d+)体)?(?:に[\d〜]+のダメージ。(?:(?:(\d+)体を)?倒した！)?(?:\*軽減\*)?|(?:を眠らせた|を麻痺させた|を石にした|は声が出なくなった|の命を奪った|が塵と消えた)。)$/;
+  const HIT = /^(.+?)(?:(\d+)体)?(?:に[\d〜]+のダメージ。(?:(?:(\d+)体を)?倒した！)?(?:\*軽減\*)?|(?:は眠りに落ちた|は麻痺した|は石になった|は声が出なくなった|の命を奪った|が塵と消えた)。)$/;
   const MISS = /^(.+?)(?:(\d+)体)?には効かなかった。$/;
   for (const spell of ['homura', 'metsubou', 'nemuri', 'shibire', 'ishikure', 'shizumari', 'shinokaze', 'shinigami', 'shinotsukai', 'harai', 'nirami', 'inochitori', 'akumabarai']) forcing(spell, () => {
     let both = 0, none = 0, casts = 0;
@@ -1442,12 +1447,12 @@ test('冒険者の眠りは、ターンの終わりに50%で覚め、ダメー�
     g.log = (t, ...a) => {
       for (const c of g.party) {
         const was = since.get(c.id);
-        if (t.startsWith(`${c.name}は眠ってしまった`)) { slept++; since.set(c.id, 0); }
+        if (t.startsWith(`${c.name}は眠りに落ちた`)) { slept++; since.set(c.id, 0); }
         else if (was != null) {
           if (t.startsWith('──')) { since.set(c.id, was + 1); nights++; }
           if (t === `${c.name}は目を覚ました。`) { rested++; assert.equal(c.status, 'ok'); since.delete(c.id); }
           else if (c.hp < hp.get(c.id)) { assert.equal(c.status, 'ok', 'ダメージを受けても眠っている'); hurtAwake++; since.delete(c.id); }
-          else assert.ok(!t.startsWith(`${c.name}は`) || /声が出|目を|麻痺|石に|死んだ|怯え/.test(t), `眠ったまま動いた：${t}`);
+          else assert.ok(!t.startsWith(`${c.name}は`) || /声が出|目を|麻痺|石に|死んだ|恐怖/.test(t), `眠ったまま動いた：${t}`);
         }
         hp.set(c.id, c.hp);
       }

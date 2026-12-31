@@ -364,7 +364,8 @@ export class Game {
       if (this.gold < cost) { if (this.party.includes(c)) { this.log(`${c.name}の治療費${cost}Gが足りない。`); yield 1; } break; }
       this.gold -= cost;
       if (c.status === 'paralyzed' || c.status === 'stoned') {
-        c.status = 'ok'; this.log(`寺院で${c.name}を治療した。（${cost}G）`, 'good', FXP([c], 'heal'));
+        const ill = STATUS_NAMES[c.status];
+        c.status = 'ok'; this.log(`寺院で${c.name}の${ill}が治った。（${cost}G）`, 'good', FXP([c], 'heal'));
       } else if (c.status === 'dead') {
         if (R.chance(Math.min(0.95, 0.5 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = 1; const ag = this.ageOnRevive(c); this.log(`${c.name}は蘇った！（${cost}G）`, 'good', FXP([c], 'heal')); if (ag) this.log(ag, 'stats'); }
         else { c.status = 'ash'; this.log(`${c.name}の蘇生に失敗し、灰になってしまった…`, 'bad', FXP([c], 'dmg')); yield 2; continue; }
@@ -505,7 +506,7 @@ export class Game {
       const poisoned = [...this.party, ...this.reserve].filter(c => c.poison);
       if (poisoned.length) {
         for (const c of poisoned) c.poison = false;
-        this.log(`${namesOf(poisoned)}の毒を治療した。`, 'good', FXP(poisoned.filter(c => this.party.includes(c)), 'heal'));
+        this.log(`${namesOf(poisoned)}の毒が治った。`, 'good', FXP(poisoned.filter(c => this.party.includes(c)), 'heal'));
         yield 1;
       }
       yield* this.levelUps();
@@ -1576,9 +1577,12 @@ export class Game {
   healOne(sp, t, h = sp.effect === 'heal' ? R.roll(sp.dice) : 0) {
     if (sp.effect === 'heal') { t.hp = Math.min(t.maxhp, t.hp + h); return `${t.name}のHPが${h}回復。`; }
     if (sp.effect === 'fullheal') t.hp = t.maxhp;
+    const { poison, status } = t;
     t.poison = false;
     if (t.status === 'paralyzed' || (t.status === 'stoned' && sp.effect === 'fullheal')) t.status = 'ok';
-    return sp.effect === 'fullheal' ? `${t.name}は完全に回復した。` : `${t.name}の体が楽になった。`;
+    if (sp.effect === 'fullheal') return `${t.name}は完全に回復した。`;
+    const names = [status !== t.status ? STATUS_NAMES[status] : '', poison ? '毒' : ''].filter(Boolean);
+    return names.length ? `${t.name}の${names.join('と')}が治った。` : `${t.name}には効かなかった。`;
   }
 
   // 野営で、同じ癒やしの呪文が続くあいだは、術者ごとに「〇〇は〈△△〉を5回唱えた。」にまとめる。

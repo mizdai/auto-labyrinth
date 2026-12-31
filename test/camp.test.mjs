@@ -212,8 +212,8 @@ test('毒を治しに帰るときは名前を出し、宿屋に泊まると治�
   assert.equal(g.goalText(), '毒を治すため帰還する');
   g.location = 'town';
   for (const _ of g.town());
-  assert.equal(lines.filter(t => t.endsWith('の毒を治療した。')).length, 1, lines.join('\n'));
-  assert.ok(lines.indexOf('大部屋で1週間休んだ。') < lines.findIndex(t => t.endsWith('の毒を治療した。')));
+  assert.equal(lines.filter(t => t.endsWith('の毒が治った。')).length, 1, lines.join('\n'));
+  assert.ok(lines.indexOf('大部屋で1週間休んだ。') < lines.findIndex(t => t.endsWith('の毒が治った。')));
   assert.ok(![...g.party, ...g.reserve].some(c => c.poison));
 });
 
@@ -259,4 +259,19 @@ test('毒消し薬は、〈解毒の祈り〉を唱えられる仲間がいな�
   };
   assert.equal(buys(['hogushi', 'ooiyashi']), 2, '僧侶Lv3・Lv4の回数があっても、〈解毒の祈り〉を覚えていなければ買う');
   assert.equal(buys(['gedoku']), 0);
+});
+
+test('麻痺や毒は、呪文でも寺院でも「〇〇の麻痺が治った」の形で伝える', () => {
+  const g = Game.newGame({}, 38), t = g.party[0];
+  const cure = (id) => SPELLS.find(s => s.id === id);
+  t.status = 'paralyzed'; t.poison = false;
+  assert.equal(g.healOne(cure('hogushi'), t), `${t.name}の麻痺が治った。`);
+  t.poison = true;
+  assert.equal(g.healOne(cure('gedoku'), t), `${t.name}の毒が治った。`);
+  for (const [status, name] of [['paralyzed', '麻痺'], ['stoned', '石化']]) {
+    const lines = []; g.log = (x) => lines.push(x);
+    t.status = status; g.gold = 1e6;
+    for (const it = g.temple(); !it.next().done;);
+    assert.ok(lines.some(x => new RegExp(`^寺院で${t.name}の${name}が治った。（\\d+G）$`).test(x)), lines.join('\n'));
+  }
 });
