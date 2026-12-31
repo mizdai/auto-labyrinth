@@ -606,7 +606,7 @@ export class Game {
     if (changes.length) this.log(changes.join('　'), 'stats', { look: [c.id, removed.length ? { ...rowOf(c), ac: before.row.ac } : null] });   // 光らせず、変化後の値を色分けする
     for (const e of removed) this.bag.push(e);
     // 外れた装備は1品ずつ知らせる。パーティ欄のACは、最後の行で変える
-    removed.forEach((e, i) => this.log(`${itemName(e)}は装備できなくなった。`, '', { look: [c.id, i < removed.length - 1 ? { ...rowOf(c), ac: before.row.ac } : null] }));
+    removed.forEach((e, i) => this.log(`${itemName(e)}は装備できなくなったので、外した。`, '', { look: [c.id, i < removed.length - 1 ? { ...rowOf(c), ac: before.row.ac } : null] }));
     yield 2;
     if (bench) {
       this.party.splice(this.party.indexOf(bench), 1);
@@ -718,7 +718,7 @@ export class Game {
       yield 1;
       this.log(`${it.name}は砕け散った。`); yield 1;
       for (const x of removed) this.bag.push(x);
-      for (const x of removed) this.log(`${itemName(x)}は装備できなくなった。`);
+      for (const x of removed) this.log(`${itemName(x)}は装備できなくなったので、外した。`);
       if (removed.length) yield 1;
     }
   }

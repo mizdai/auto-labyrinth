@@ -44,7 +44,7 @@ test('忍者が装備できない品は、外して袋に入れ、1品ずつ知�
   c.equip.armor = { id: 'plate', identified: true };
   c.equip.helm = { id: 'helm2', identified: true };
   run(g.promote());
-  assert.deepEqual(lines.filter(t => t.includes('装備できなくなった')).sort(), two.map(it => `${it.name}は装備できなくなった。`).sort());
+  assert.deepEqual(lines.filter(t => t.includes('装備できなくなった')).sort(), two.map(it => `${it.name}は装備できなくなったので、外した。`).sort());
   assert.deepEqual(g.bag.map(e => e.id).sort(), two.map(it => it.id).sort());
 });
 
