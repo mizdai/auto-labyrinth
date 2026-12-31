@@ -113,6 +113,9 @@ const logResults = (game, { aimed, was }, hit, did, kind) => {
 };
 const addHit = (hit, g, u) => hit.set(g, [...(hit.get(g) || []), u]);
 
+// 呪文封じ（敵も味方も）：ターンの終わりに、この確率で解ける（平均4ターン）
+export const SILENCE_END = 0.25;
+
 // 「素早い」魔物（swift）の、行動順の補正
 const SWIFT_INIT = 3;
 // 「鈍い」魔物（slow）は、行動順の値からこれを引く
@@ -162,10 +165,11 @@ export function* battle(game, groups, opts = {}) {
     const acts = [];
     B.surprise = surprise;   // 不意打ちのターンは、先手を取った側も呪文を唱えられない（ブレスは吐ける）
     if (surprise !== 'monster') {
-      const choices = chooseActions(game, B);
+      const choices = chooseActions(game, B), ran = choices === RUN;
       // 逃走は行動順に入れず、パーティ全体の行動として、敵味方の誰よりも先に決める。失敗したら、このターンは敵だけが動く
-      if (choices === RUN) { yield* tryRun(game, B); if (B.result) break; }
-      else for (const c of party) if (canAct(c) && choices.has(c)) acts.push({ who: c, side: 'p', act: choices.get(c), init: R.d(10) + initBonus(c) });
+      if (ran) { yield* tryRun(game, B); if (B.result) break; }
+      // 眠っている仲間（このターンに眠らされる仲間も）は、自分の番が来るたびに眠りが浅くなるので、行動がなくても順番には入れる
+      for (const c of party) if (canAct(c) || c.status === 'asleep') acts.push({ who: c, side: 'p', act: ran ? null : choices.get(c), init: R.d(10) + initBonus(c) });
     }
     if (surprise !== 'party') {
       for (const g of B.groups) for (const u of g.units) if (u.hp > 0) acts.push({ who: u, g, side: 'm', init: R.d(10) + Math.floor(g.mon.lv / 4) + (g.mon.flags.swift ? SWIFT_INIT : 0) - (g.mon.flags.slow ? SLOW_INIT : 0), tie: R.next() });
@@ -175,7 +179,11 @@ export function* battle(game, groups, opts = {}) {
     acts.sort((a, b) => b.init - a.init || (a.side === 'm' && b.side === 'm' ? a.tie - b.tie : 0));
     for (const a of acts) {
       if (B.result) break;
-      if (a.side === 'p') { if (!canAct(a.who)) continue; yield* partyAction(game, B, a.who, a.act); }
+      if (a.side === 'p') {
+        if (isAsleep(a.who)) a.who._asleep--;
+        if (!canAct(a.who) || !a.act) continue;
+        yield* partyAction(game, B, a.who, a.act);
+      }
       else { if (a.who.hp <= 0) continue; yield* monsterAction(game, B, a.g, a.who); }
       if (!liveGroups(B).length) B.result = 'win';
       else if (!party.some(c => canAct(c) || c.status === 'asleep')) B.result = 'wipe';
@@ -184,9 +192,10 @@ export function* battle(game, groups, opts = {}) {
     if (B.result) break;
     // ラウンド終了処理
     // 自然に治ったことは、ほかの変化を済ませてから、下でまとめて伝える（状態はその行を出すときに変える）
-    const woke = [], calmed = [];
+    const woke = [], calmed = [], voiced = [];
     for (const c of party) {
-      if (c.status === 'asleep' && R.chance(0.5)) woke.push(c);
+      if (c.status === 'asleep' && !isAsleep(c)) woke.push(c);
+      if (c._silenced && R.chance(SILENCE_END)) voiced.push(c);
       if (c._afraid === 1) calmed.push(c); else if (c._afraid > 0) c._afraid--;
       if (isAlive(c) && c.poison) {
         c.hp -= 1;
@@ -198,11 +207,19 @@ export function* battle(game, groups, opts = {}) {
     for (const g of B.groups) for (const u of g.units) {
       if (u.hp <= 0) continue;
       if (u.afraid > 0) u.afraid--;
+      if (u.silenced && R.chance(SILENCE_END)) { u.silenced = false; u.voiced = true; }
       if (g.mon.flags.regen) u.hp = Math.min(u.max, u.hp + Math.max(1, Math.floor(g.mon.lv / 2)));
     }
     logEach(game, woke.filter(c => c.status === 'asleep'), 'は目を覚ました。', '', c => { c.status = 'ok'; }, 'heal');
     // 倒れたり眠ったりしている仲間の恐怖は、何も言わずに消える
     for (const c of calmed) if (c.status === 'ok') logEach(game, [c], 'は恐怖から立ち直った。', '', () => { c._afraid = 0; }, 'heal'); else c._afraid = 0;
+    // 呪文封じが解けたことは、封じられたときと同じく、仲間なら誰の分も伝える（状態欄と行をそろえる）。動けない仲間と、呪文を使わない魔物の分は、何も言わずに消える
+    for (const c of voiced) if (c.status === 'ok') logEach(game, [c], 'は呪文を唱えられるようになった。', '', () => { c._silenced = false; }, 'heal'); else c._silenced = false;
+    for (const g of B.groups) {
+      const us = liveUnits(g).filter(u => u.voiced);
+      for (const u of g.units) u.voiced = false;
+      if (us.length && castRate(g.mon)) game.log(`${g.mon.name}${us.length}体が呪文を唱えられるようになった。`, 'bad', FX(null, [[G(g), 'heal']]));
+    }
     // 魔物の眠り・麻痺・石化は1体ずつの番で解けるが、動けるのは次のターンからなので、群れごとに1行にまとめて伝える
     for (const g of B.groups) {
       const us = liveUnits(g).filter(u => u.freed && !isBound(u));
@@ -232,7 +249,7 @@ export function* battle(game, groups, opts = {}) {
     if (B.round > 60 && !B.result) { game.log('パーティは戦いを切り上げて退いた。', '', END); B.result = 'fled'; }
   }
 
-  for (const c of party) { if (c.status === 'asleep') c.status = 'ok'; c._silenced = false; c._acBuff = 0; c._haste = 0; c._afraid = 0; }
+  for (const c of party) { if (c.status === 'asleep') c.status = 'ok'; c._asleep = 0; c._silenced = false; c._acBuff = 0; c._haste = 0; c._afraid = 0; }
   if (B.result === 'win') {
     const alive = party.filter(isAlive);
     const each = Math.floor(B.exp / Math.max(1, alive.length));
@@ -628,7 +645,7 @@ function* castSpell(game, B, c, sp, target) {
     }
   }
 }
-// 敵の眠り・麻痺・石化：行動を飛ばす回数。敵の行動順が来るたびに1減り、0になると次から動ける（重ねてかけたら長いほう）
+// 敵の眠り・麻痺・石化と、冒険者の眠り：行動を飛ばす回数。行動順が来るたびに1減り、0になると次から動ける（敵に重ねてかけたら長いほう）
 export const BIND_TURNS = { asleep: [1, 2], paralyzed: [2, 3], stoned: [2, 4] };
 function bind(u, kind) {
   u[kind] = Math.max(u[kind] || 0, R.range(...BIND_TURNS[kind]));
@@ -869,7 +886,7 @@ function* monsterAction(game, B, g, u) {
     const spellHit = (t, dice) => wardCut(B, scaredCut(u.afraid, Math.round(R.roll(dice) * (1 - statPct(t.stats.pie)))));
     if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, spellHit(t, sp.single)); }
     else if (sp.all) damageParty(game, alive.map(t => [t, spellHit(t, sp.all)]));
-    else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は眠ってしまった。', 'bad', become('asleep')); else game.log('パーティには効かなかった。'); }
+    else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は眠ってしまった。', 'bad', fallAsleep); else game.log('パーティには効かなかった。'); }
     else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad', t => { t._silenced = true; }); else game.log('パーティには効かなかった。'); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad', become('paralyzed')); else game.log('パーティには効かなかった。'); }
     else if (sp.stone) { const hit = []; for (const t of alive) if (t.status !== 'stoned' && R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は石になった！', 'bad', become('stoned')); else game.log('パーティには効かなかった。'); }
@@ -896,6 +913,7 @@ function* monsterAction(game, B, g, u) {
         if (!isAlive(t) || !ks.has(k)) continue;
         if (k === 'silenced') t._silenced = true;
         else if (k === 'afraid') t._afraid = R.range(2, 3);
+        else if (k === 'asleep' && t.status === 'ok') fallAsleep(t);
         else if (k === 'stoned' ? t.status !== 'stoned' : t.status === 'ok') t.status = k;
         else continue;
         logEach(game, [t], DID[k], 'bad'); any = true;
@@ -931,8 +949,8 @@ function* monsterAction(game, B, g, u) {
   let hits = 0, dmg = 0;
   for (const a of m.atk) {
     const roll = R.d(20);
-    const need = 19 - m.lv * MON_HIT_LV - charAC(t, acBuffOf(B, t)) + (t.status === 'asleep' || t.status === 'paralyzed' ? -5 : 0);
-    if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += R.roll(a) * (t.status === 'asleep' ? 2 : 1); }
+    const need = 19 - m.lv * MON_HIT_LV - charAC(t, acBuffOf(B, t)) + (isAsleep(t) || t.status === 'paralyzed' ? -5 : 0);
+    if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += R.roll(a) * (isAsleep(t) ? 2 : 1); }
   }
   dmg = scaredCut(u.afraid, dmg);
   const atk = `${m.name}は${t.name}を攻撃。`;
@@ -988,7 +1006,7 @@ export function damageParty(game, hits) {
   if (!hits.length) return;
   const everyone = hits.length === game.party.filter(isAlive).length && hits.length > 1;
   if (!everyone) { for (const [c, d] of hits) damageChar(game, c, d); return; }
-  for (const [c, d] of hits) c.hp = Math.max(0, c.hp - d);
+  for (const [c, d] of hits) wound(c, d);
   game.log(`パーティは${rangeStr(hits.map(([, d]) => d))}のダメージを受けた。`, 'hurt', FX(null, hits.map(([c]) => [P(c), 'dmg'])));
   for (const [c] of hits) fallIfDown(game, c);
 }
@@ -997,11 +1015,16 @@ export function damageParty(game, hits) {
 // パーティ欄は、ログを出したときの姿を行と同時に見せる（main.js）ので、仲間の値は、それを伝える行のすぐ前に1人ずつ変える
 export const logEach = (game, cs, text, cls = '', apply = () => {}, kind = 'st') => { for (const c of cs) { apply(c); game.log(`${c.name}${text}`, cls, FX(null, [[P(c), kind]])); } };
 const become = (status) => (c) => { c.status = status; };
+// 冒険者の眠り：魔物の眠りと同じく、自分の番を BIND_TURNS.asleep の回数だけ休む（_asleep は残り）。ダメージを受けると覚める（毒の1ダメージでは覚めない）。
+// 数え終えても、ターンの終わりの「目を覚ました」の行までは、状態は眠りのまま見せる
+const fallAsleep = (c) => { c.status = 'asleep'; c._asleep = R.range(...BIND_TURNS.asleep); };
+const isAsleep = (c) => c.status === 'asleep' && c._asleep > 0;
+const wound = (c, d) => { c.hp = Math.max(0, c.hp - d); if (d > 0 && c.status === 'asleep') c.status = 'ok'; };
 
 // say：ダメージを伝える行（省くと「〇〇は12のダメージを受けた。」）
 export function damageChar(game, c, d, say = () => game.log(`${c.name}は${d}のダメージを受けた。`, 'hurt', FX(null, [[P(c), 'dmg']]))) {
   if (!isAlive(c)) return;
-  c.hp = Math.max(0, c.hp - d);
+  wound(c, d);
   say();
   fallIfDown(game, c);
 }

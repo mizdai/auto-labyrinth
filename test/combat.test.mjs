@@ -1359,7 +1359,7 @@ test('パーティ欄の状態は、いちばん重いものを1つだけ出し�
 });
 
 test('自然に治ったことをログで伝え、状態欄と「動ける数」は、その行と同時に変わる', () => {
-  const seen = { 目: 0, 恐: 0, 動: 0 };
+  const seen = { 目: 0, 恐: 0, 動: 0, 沈: 0 };
   for (let seed = 1; seed <= 40; seed++) {
     const g = partyAt(seed, 9, 6), groups = ['witchdoctor', 'lich', 'orc'].map(id => makeGroup(MONSTERS[id], 4)), queue = [];
     for (const x of groups) for (const u of x.units) { u.hp = u.max = 300; }
@@ -1372,7 +1372,12 @@ test('自然に治ったことをログで伝え、状態欄と「動ける数�
     for (const it = battle(g, groups, { noRun: true }); !it.next().done && g.battle.round <= 8;) while (queue.length) {
       const [x, , snap] = queue.shift(), next = able(), row = queue.length ? snap : rows();
       for (const [n, v] of row) if (prev.get(n) !== v && ['睡眠', '恐怖'].includes(prev.get(n)) && ['', '沈黙', '毒', '恐怖'].includes(v)) {
-        assert.ok(x === `${n}は目を覚ました。` || x === `${n}は恐怖から立ち直った。` || /楽になった|完全に回復/.test(x), `「${x}」で、${n}が${prev.get(n)}→${v}`);
+        assert.ok(x === `${n}は目を覚ました。` || x === `${n}は恐怖から立ち直った。` || /楽になった|完全に回復/.test(x)
+          || prev.get(n) === '睡眠' && (x === `${n}は${/は(\d+)の/.exec(x)?.[1]}のダメージを受けた。` || /^パーティは.*ダメージを受けた|^\d+回ヒット/.test(x)), `「${x}」で、${n}が${prev.get(n)}→${v}`);
+      }
+      // 沈黙は、解けたことを伝える行と同時に消える
+      for (const [n, v] of row) if (prev.get(n) === '沈黙' && ['', '毒'].includes(v)) {
+        assert.equal(x, `${n}は呪文を唱えられるようになった。`); seen.沈++;
       }
       if (/目を覚ました/.test(x)) seen.目++;
       if (/立ち直った。$/.test(x) && x.includes('恐怖')) seen.恐++;
@@ -1425,4 +1430,60 @@ test('呪文が効かなかった魔物は、群れごとに、効いた行の�
     assert.ok(casts > 0 && none > 0, `${spell} ${casts}・${none}`);
     if (SPELL_BY_ID[spell].target !== 'enemy') assert.ok(both > 0, `${spell}で、一部にだけ効く場面がない`);
   });
+});
+
+test('冒険者の眠りは、自分の番を1〜2回休むと覚め、ダメージを受けても覚める', () => {
+  // 眠らせる魔物と戦わせ、眠っている間に動かないこと、傷ついたら覚めることを確かめる
+  let slept = 0, rested = 0, hurtAwake = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = partyAt(seed, 8, 5), log = g.log.bind(g), since = new Map();
+    for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
+    const hp = new Map();
+    g.log = (t, ...a) => {
+      for (const c of g.party) {
+        const was = since.get(c.id);
+        if (t.startsWith(`${c.name}は眠ってしまった`)) { slept++; since.set(c.id, 0); assert.ok(c._asleep >= 1 && c._asleep <= 2); }
+        else if (was != null) {
+          if (t.startsWith('──')) { since.set(c.id, was + 1); assert.ok(was + 1 <= 3, '2回休んでも覚めない'); }
+          if (t === `${c.name}は目を覚ました。`) { rested++; assert.equal(c.status, 'ok'); assert.equal(c._asleep, 0); since.delete(c.id); }
+          else if (c.hp < hp.get(c.id)) { assert.equal(c.status, 'ok', 'ダメージを受けても眠っている'); hurtAwake++; since.delete(c.id); }
+          else assert.ok(!t.startsWith(`${c.name}は`) || /封じ|目を|麻痺|石に|死んだ|怯え/.test(t), `眠ったまま動いた：${t}`);
+        }
+        hp.set(c.id, c.hp);
+      }
+      log(t, ...a);
+    };
+    const grp = makeGroup(MONSTERS.hedgewitch, 3);
+    for (const u of grp.units) u.hp = u.max = 400;
+    const it = battle(g, [grp], { noRun: true });
+    for (let i = 0; i < 400 && !it.next().done; i++);
+  }
+  assert.ok(slept >= 10 && rested >= 3 && hurtAwake >= 3, JSON.stringify({ slept, rested, hurtAwake }));
+});
+
+test('呪文封じは、敵も味方も、ターンの終わりに25%で解け、呪文を使わない魔物の分だけはログに出さない', () => {
+  const freed = { p: 0, m: 0 }, seen = { p: 0, m: 0 }, lines = [];
+  for (let seed = 1; seed <= 60; seed++) {
+    const g = partyAt(seed, 8, 5), log = g.log.bind(g);
+    for (const c of g.party) { c.hp = c.maxhp = 99999; c.spells = c.cls === 'fighter' ? [] : c.spells; }
+    const grp = makeGroup(MONSTERS.archmage, 2), beast = makeGroup(MONSTERS.titan, 1);
+    for (const u of [...grp.units, ...beast.units]) u.hp = u.max = 99999;
+    g.log = (t, ...a) => { lines.push(t); log(t, ...a); };
+    const it = battle(g, [grp, beast], { noRun: true });
+    let first = true;
+    // 1ターン目の初めに全員を封じ、2ターン目の初めにどれだけ解けたかを見る
+    for (let i = 0; i < 400; i++) {
+      if (it.next().done) break;
+      if (first && g.battle && g.battle.round === 1) { first = false; for (const c of g.party) c._silenced = true; for (const u of [...grp.units, ...beast.units]) u.silenced = true; }
+      if (g.battle && g.battle.round === 2) {
+        for (const c of g.party) { seen.p++; freed.p += !c._silenced; }
+        for (const u of [...grp.units, ...beast.units]) { seen.m++; freed.m += !u.silenced; }
+        break;
+      }
+    }
+  }
+  for (const k of ['p', 'm']) assert.ok(Math.abs(freed[k] / seen[k] - 0.25) < 0.12, `${k} ${freed[k]}/${seen[k]}`);
+  assert.ok(lines.some(t => /^アーチメイジ\d体が呪文を唱えられるようになった。$/.test(t)));
+  assert.ok(lines.some(t => /[^体]は呪文を唱えられるようになった。$/.test(t)));
+  assert.ok(!lines.some(t => t.startsWith(`${MONSTERS.titan.name}1体が呪文`)), '呪文を使えない魔物までログに出た');
 });
