@@ -2,7 +2,7 @@
 import { TEMPERS } from './temper.js';
 import { floorName } from './floorname.js';
 import { Game, SAVE_KEY, FORMATIONS, formationKey, formationText, ALIGN_POLICIES, FRIENDLY_POLICIES, RESERVE_MAX } from './game.js';
-import { POLICIES, SPELL_USE, partyLevel, targetFloor, goalOf, goalReachable } from './ai.js';
+import { POLICIES, SPELL_USE, partyLevel, goalOf, goalReachable } from './ai.js';
 import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest, preloadTown } from './render.js';
 import { MONSTERS } from './monsters.js';
 import { untoldUnits } from './combat.js';
@@ -513,7 +513,7 @@ function rosterHtml(key, list, head, last) {
   }).join('')}</table>`;
 }
 const bindRoster = (key, list, open) => { for (const tr of document.querySelectorAll(`#modalBody table.${key} tr[data-r]`)) tr.onclick = () => open(list[+tr.dataset.r]); };
-const reserveHtml = () => `<h3 class="part">控えの冒険者 ${game.reserve.length}/${RESERVE_MAX}</h3>${rosterHtml('reserve', game.reserve, '状態', c =>
+const reserveHtml = () => `<h3>控えの冒険者 ${game.reserve.length}/${RESERVE_MAX}</h3>${rosterHtml('reserve', game.reserve, '状態', c =>
   [STATUS_NAMES[c.status] || '待機', ['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : '', needsCure(STATUS_NAMES[c.status]) ? 'ill' : ''])}`;
 // 失われた冒険者（蘇生の失敗・老衰・墓地に葬った仲間）：新しい順。記録を始める前と、上限を超えて消えた分は、人数だけがわかる
 const lostCount = () => game.stats.deaths + game.stats.buried;
@@ -522,30 +522,25 @@ const lastPlace = (c) => c.oldAge ? '老衰' : c.fell ? `地下${c.fell}階` : [
 function lostHtml() {
   const more = lostCount() - game.lost.length;
   const table = game.lost.length || !more ? rosterHtml('lost', lostList(), '最期', c => [lastPlace(c), '', '']) : '';
-  return `<h3 class="part">失われた冒険者 ${lostCount()}人</h3>${table}${more ? `<div class="note">（${game.lost.length ? 'ほかに' : ''}記録のない仲間 ${more}人）</div>` : ''}`;
+  return `<h3>失われた冒険者 ${lostCount()}人</h3>${table}${more ? `<div class="note">（${game.lost.length ? 'ほかに' : ''}記録のない仲間 ${more}人）</div>` : ''}`;
 }
 
 function openInfo(scroll = 0) {
   const st = game.stats;
   const bag = game.bag.map(e => rareHTML(itemName(e))).join('、') || 'なし';
   openModal(`<div class="sheetScroll"><h2>冒険の記録</h2>
-  <table>
-  <tr><td>到達した最深部</td><td>地下${game.deepest}階</td></tr>
-  <tr><td>現在の目標</td><td>地下${targetFloor(game)}階</td></tr>
-  <tr><td>平均レベル</td><td>${partyLevel(game).toFixed(1)}</td></tr>
+  <table class="sec">
   <tr><td>迷宮への出発</td><td>${st.trips}回</td></tr>
   <tr><td>戦闘勝利</td><td>${st.battles}回</td></tr>
   <tr><td>開けた宝箱</td><td>${st.chests}個</td></tr>
   <tr><td>全滅</td><td>${st.wipes}回</td></tr>
-  <tr><td>失われた仲間</td><td>${lostCount()}人</td></tr>
   <tr><td>経過週</td><td>${st.weeks}週</td></tr>
   <tr><td>プレイ開始から</td><td>${fmtTime(Date.now() - st.startedAt)}</td></tr>
-  <tr><td>迷宮制覇</td><td>${game.cleared ? `達成！（迷宮の主の撃破${st.bossKills || 1}回）` : 'まだ'}</td></tr>
   </table>
-  <h3 class="part">持ち物 ${game.bag.length}/${BAG_MAX}</h3><div>${bag}</div>
+  <h3>持ち物 ${game.bag.length}/${BAG_MAX}</h3><div>${bag}</div>
   ${reserveHtml()}
   ${lostHtml()}</div>
-  <div class="navRow"><button id="iCopy">ログをコピー</button><button id="iClose">閉じる</button></div>`, 'sheet');
+  <div class="navRow"><button id="iCopy">ログをコピー</button><button id="iClose">閉じる</button></div>`, 'sheet recordSheet');
   $('#iClose').onclick = closeModal;
   $('#iCopy').onclick = async (e) => {
     const btn = e.currentTarget;
