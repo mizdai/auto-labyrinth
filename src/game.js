@@ -110,7 +110,7 @@ export const FRIENDLY_POLICIES = { auto: 'おまかせ', fight: '襲いかかる
 function addBio(c, text, age = c.age, extra = {}) { (c.bio || (c.bio = [])).push({ age, text, ...extra }); }
 const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}として加入${c.bonus != null ? `（ボーナスポイント${c.bonus}）` : ''}`;
 
-export const RESERVE_MAX = 6;   // 控えの冒険者の上限（町に戻ったとき、超えた分は有用さの低い者から引退・埋葬）
+export const RESERVE_MAX = 20;   // 控えの冒険者の上限（町に戻ったとき、超えた分は有用さの低い者から引退・埋葬）
 
 // 失われた冒険者の記録の上限（超えたら古い順に消し、人数だけが残る）。1人およそ900字で、保存が大きくなりすぎないように
 export const LOST_MAX = 300;
@@ -380,6 +380,24 @@ export class Game {
 
   templeCost(c) { return (TEMPLE_COST[c.status] || 0) * c.level; }
 
+  // 控えの r が元気なら、パーティの誰と入れ替わって復帰するか（いなければ null）。治る前の仲間について、転職を待つかの判断にも使う（ai.js の classChangePlan）。
+  // 有用さ（レベル・転職前の呪文・HP）で比べる。転職して育て直し中（Lv10未満）の仲間は外さない
+  swapFor(r) {
+    const retraining = (p) => p.history && p.history.length && p.level < 10;
+    // 呪文を全部覚えた司教がパーティにいるあいだは、覚えきっていない司教は戻さない（覚えきった司教なら2人でもよい）
+    const knowsAll = (x) => SPELLS.every(s => knowsSpell(x, s));
+    if (r.cls === 'bishop' && !knowsAll(r) && this.party.some(p => p.cls === 'bishop' && knowsAll(p))) return null;
+    // ただ一人の罠を外せる仲間（盗賊・忍者）を、罠を外せない仲間と入れ替えない。盗賊と呪文職も入れ替えない
+    const trapper = (x) => x.cls === 'thief' || x.cls === 'ninja';
+    const lastTrapper = (p) => trapper(p) && !trapper(r) && this.party.filter(trapper).length === 1;
+    const weaker = this.party.filter(p => !retraining(p) && !lastTrapper(p) && charValue(p) < charValue(r) - 1 && (p.cls === r.cls || (roleOf(p) === roleOf(r) && (p.cls === 'thief') === (r.cls === 'thief')))).sort((a, b) => (a.cls === r.cls ? -1 : 0) - (b.cls === r.cls ? -1 : 0) || charValue(a) - charValue(b))[0];
+    if (!weaker) return null;
+    // 編成方針の役割を崩す入れ替えはしない（どの役割も、目標を下回る分が入れ替え前より増えないこと）
+    const target = formationOf(this.settings, this.seed).target;
+    const before = headcountTotals(this.party), after = headcountTotals(this.party.map(p => p === weaker ? r : p));
+    return KINDS.some(k => Math.max(0, target[k] - after[k]) > Math.max(0, target[k] - before[k]) + 1e-9) ? null : weaker;
+  }
+
   *temple() {
     const order = ['paralyzed', 'stoned', 'dead', 'ash'];
     const patients = [...this.party, ...this.reserve].filter(c => order.includes(c.status));
@@ -405,23 +423,8 @@ export class Game {
     this.leave();
     this.loseMembers();
     // 復帰した控えを戦力として戻す
-    // 有用さ（レベル・転職前の呪文・HP）で比べる。転職して育て直し中（Lv10未満）の仲間は外さない
-    const retraining = (p) => p.history && p.history.length && p.level < 10;
-    // 呪文を全部覚えた司教がパーティにいるあいだは、覚えきっていない司教は戻さない（覚えきった司教なら2人でもよい）
-    const knowsAll = (x) => SPELLS.every(s => knowsSpell(x, s));
-    const fullBishop = () => this.party.some(p => p.cls === 'bishop' && knowsAll(p));
     for (const r of this.reserve.filter(c => c.status === 'ok').sort((a, b) => charValue(b) - charValue(a))) {
-      if (r.cls === 'bishop' && !knowsAll(r) && fullBishop()) continue;
-      // ただ一人の罠を外せる仲間（盗賊・忍者）を、罠を外せない仲間と入れ替えない。盗賊と呪文職も入れ替えない
-      const trapper = (x) => x.cls === 'thief' || x.cls === 'ninja';
-      const lastTrapper = (p) => trapper(p) && !trapper(r) && this.party.filter(trapper).length === 1;
-      const weaker = this.party.filter(p => !retraining(p) && !lastTrapper(p) && charValue(p) < charValue(r) - 1 && (p.cls === r.cls || (roleOf(p) === roleOf(r) && (p.cls === 'thief') === (r.cls === 'thief')))).sort((a, b) => (a.cls === r.cls ? -1 : 0) - (b.cls === r.cls ? -1 : 0) || charValue(a) - charValue(b))[0];
-      // 編成方針の役割を崩す入れ替えはしない（どの役割も、目標を下回る分が入れ替え前より増えないこと）
-      if (weaker) {
-        const target = formationOf(this.settings, this.seed).target;
-        const before = headcountTotals(this.party), after = headcountTotals(this.party.map(p => p === weaker ? r : p));
-        if (KINDS.some(k => Math.max(0, target[k] - after[k]) > Math.max(0, target[k] - before[k]) + 1e-9)) continue;
-      }
+      const weaker = this.swapFor(r);
       if (weaker) {
         this.party[this.party.indexOf(weaker)] = r;
         this.reserve.splice(this.reserve.indexOf(r), 1);
