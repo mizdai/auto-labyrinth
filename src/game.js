@@ -201,6 +201,9 @@ export class Game {
     if (this.onLog) this.onLog(text, cls, fx);
   }
 
+  // 物語の行（迷宮の主の気配とセリフ・討伐・お触れ・制覇後の城下町）：重要なメッセージとして、長めに見せる（main.js の step）
+  tell(text, cls = '') { this.log(text, cls, { important: true }); }
+
   // 呪文で下がっているACの分：戦闘中は全体の分＋1人分（〈魔力の盾〉など）、迷宮では〈守護の聖域〉の分
   acBuff(c) {
     if (this.battle) return this.battle.partyAC + (c._acBuff || 0);
@@ -304,9 +307,9 @@ export class Game {
     if (!this.stats.trips) {
       yield 2;
       // 冒険の始まり：迷宮へ挑む理由
-      this.log('城門に、お触れが貼り出されている。', 'sys');
+      this.tell('城門に、お触れが貼り出されている。', 'sys');
       yield 2;
-      for (const line of ['「迷宮の主が目覚めてより、瘴気が地上へあふれ、田畑は枯れ、病が広がっている。', 'このままでは、国は滅びるほかない。', '主の首を持ち帰った者には、莫大な報奨金を与える」']) { this.log(line); yield 2; }
+      for (const line of ['「迷宮の主が目覚めてより、瘴気が地上へあふれ、田畑は枯れ、病が広がっている。', 'このままでは、国は滅びるほかない。', '主の首を持ち帰った者には、莫大な報奨金を与える」']) { this.tell(line); yield 2; }
     }
     if (this.victoryPending && !this.cleared) yield* this.arriveVictorious();
     else if (this.markPending) yield* this.arriveWithHead();
@@ -1006,7 +1009,7 @@ export class Game {
         if (F.boss && bx === F.boss.x && by === F.boss.y && !this.bossBeaten && !this.bossSensed) {
           this.bossSensed = true;
           if (d !== this.dir) { this.dir = d; yield 1; }
-          this.log('この先から、とてつもなく邪悪な気配が漂ってくる…。', 'bad');
+          this.tell('この先から、とてつもなく邪悪な気配が漂ってくる…。', 'bad');
           yield 2;
           if (!this.bossReady()) {
             this.log(this.bossWorthy() ? '傷を負ったままでは危険だ。手当てをしてから挑もう。' : '今の力では太刀打ちできそうにない。いったん引き返そう。', 'sys');
@@ -1109,7 +1112,7 @@ export class Game {
         }
       } else if (cell.type === 'boss' && !this.bossBeaten) {
         const bossId = this.currentBoss();
-        for (const line of BOSSES[bossId].intro) { this.log(line, 'bad'); yield 2; }
+        for (const line of BOSSES[bossId].intro) { this.tell(line, 'bad'); yield 2; }
         res = yield* battle(this, bossEncounter(bossId), { boss: true });
         if (res.result === 'win' && res.bossKilled) yield* this.victory();
       } else if (sinceBattle > 2 && R.chance(this.encounterRate(cell))) {
@@ -1861,7 +1864,7 @@ export class Game {
     this.stats.bossKills = (this.stats.bossKills || 0) + 1;
     if (this.cleared) {
       // 制覇後の再戦
-      this.log(`${name}を打ち倒した！（迷宮の主の撃破${this.stats.bossKills}回目）`, 'good');
+      this.tell(`${name}を打ち倒した！（迷宮の主の撃破${this.stats.bossKills}回目）`, 'good');
       yield 3;
       yield* this.takeHead(name);
       this.mode = 'return'; this.returnWhy = 'victory';
@@ -1869,22 +1872,22 @@ export class Game {
     }
     // 初めて倒したとき：迷宮制覇は、城下町に生きて帰り着いた時点（arriveVictorious）で決まる
     this.victoryPending = true;
-    this.log(`${name}は崩れ落ちた！`, 'good');
+    this.tell(`${name}は崩れ落ちた！`, 'good');
     yield 3;
     yield* this.takeHead(name);
     this.mode = 'return'; this.returnWhy = 'victory';
   }
   // 討伐の証に首を取る。首の呪いのため、帰りは帰還の呪文を使えない（castReturn）
   *takeHead(name) {
-    this.log(`討伐の証に、${name}の首を取った。`, 'good');
+    this.tell(`討伐の証に、${name}の首を取った。`, 'good');
     yield 3;
-    this.log('首にかかった呪いが、帰還の呪文を拒んでいる…。', 'bad');
+    this.tell('首にかかった呪いが、帰還の呪文を拒んでいる…。', 'bad');
     yield 3;
   }
   *sealHead() {
-    this.log('衛兵に、迷宮の主を討ち果たしたと告げた。', 'good');
+    this.tell('衛兵に、迷宮の主を討ち果たしたと告げた。', 'good');
     yield 3;
-    this.log('迷宮の主の首は、寺院で封印された。', 'good');
+    this.tell('迷宮の主の首は、寺院で封印された。', 'good');
     yield 3;
   }
   // 制覇したあとの再戦で、迷宮の主の首を持ち帰ったとき
@@ -1893,9 +1896,9 @@ export class Game {
     yield* this.sealHead();
     this.awardMarks();
     this.gold += 10000;
-    this.log('国王から、報奨金として10000Gが支払われた。', 'good');
+    this.tell('国王から、報奨金として10000Gが支払われた。', 'good');
     yield 3;
-    this.log(EMBERS, 'sys');
+    this.tell(EMBERS, 'sys');
     yield 3;
   }
   // 迷宮の主を倒したパーティが城下町に帰り着いた：全員の、名前の横の印（bossKills）を1つ増やし、経歴に記す
@@ -1917,12 +1920,12 @@ export class Game {
     yield* this.sealHead();
     for (const c of this.party) if (isAlive(c)) c.exp += 50000;
     this.gold += 50000;
-    this.log('国王から、報奨金として50000Gが支払われた。', 'good');
+    this.tell('国王から、報奨金として50000Gが支払われた。', 'good');
     yield 3;
     this.awardMarks();
     if (this.onVictory) this.onVictory();
     yield 1;   // おめでとう画面を閉じたあとに出す
-    this.log(EMBERS, 'sys');
+    this.tell(EMBERS, 'sys');
     yield 3;
   }
 }

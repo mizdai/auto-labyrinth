@@ -22,6 +22,7 @@ test('通しプレイで迷宮を制覇できる', { concurrency: true }, async 
     const r = await play({ seed, reloadEvery, maxTicks: MAX_TICKS });
     t.diagnostic(JSON.stringify(r));
     assert.ok(r.cleared, `${MAX_TICKS}手で制覇できなかった：${JSON.stringify(r)}`);
+    assert.ok(r.story.length >= 2 && !r.unmarked.length, `重要なメッセージの印がない行：${JSON.stringify(r)}`);   // 主の前口上2行は必ず出る（首の呪いの行は、直前で読み込み直すと出ない）
     if (reloadEvery) assert.ok(r.reloads > 10, '保存と再開が行われていない');
   })));
 });

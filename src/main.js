@@ -114,7 +114,7 @@ function frame(now) {
 // 1手進める。戻り値は次の手までの間（手の数）。
 // 歩くだけの手（ログなし）は1手。ログが出た手は、1行につき2手、重要なメッセージは3手（複数行なら合計）
 // 重要なメッセージ：敵の出現、仲間が倒れた・灰・失われた、全滅、迷宮制覇、戦闘の勝利、
-// レベルアップと転職（数値の変化・覚えた呪文・外した装備の行も含めて全部）
+// レベルアップと転職（数値の変化・覚えた呪文・外した装備の行も含めて全部）。物語の行（game.tell）は、文面ではなく fx の印（important）で決める
 const IMPORTANT = /と遭遇した|と対峙した|は死んだ|灰になって|は失われた|全滅した|老衰|戦闘に勝利した|レベル\d+に上がった|^HP \d|の呪文を覚えた|に転職した|は忍者になった！$|^年齢 \d|は装備できなくなり/;
 // ログは表示待ちの列（logQueue）に入れ、メインループが1行ずつ、その行の間をあけて表示する
 const logQueue = [];
@@ -125,7 +125,7 @@ function step() {
   const before = pendingLogs.length;
   const r = runner.next();
   const weight = typeof r.value === 'number' ? r.value : 1;
-  for (const [t, c, fx, rows] of pendingLogs.splice(before)) logQueue.push([t, c, IMPORTANT.test(t) ? 3 : 2, fx, rows]);
+  for (const [t, c, fx, rows] of pendingLogs.splice(before)) logQueue.push([t, c, fx?.important || IMPORTANT.test(t) ? 3 : 2, fx, rows]);
   return weight;
 }
 
