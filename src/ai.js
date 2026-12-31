@@ -448,7 +448,7 @@ export function shouldReturn(game) {
   if (c.hasHealer && c.healMP < 0.15 && c.mageMP < 0.15) return '呪文が尽きた';
   // 袋がいっぱいで、未鑑定の品を抱えているなら、売りに戻る（町を出たときすでにいっぱいだった場合は、戻っても片付かないので戻らない）
   if (game.bag.length >= BAG_MAX && !game.bagFullAtStart && game.bag.some(e => !e.identified)) return '持ち物がいっぱい';
-  if (game.party.some(x => x.poison) && !game.party.some(x => canCast(x, SPELL_BY_ID.gedoku)) && !game.bag.some(e => e.identified && ITEMS[e.id].use === 'cure')) return '毒を治すため';
+  if (game.party.some(x => x.poison) && !game.party.some(x => canCast(x, SPELL_BY_ID.gedoku)) && !game.bag.some(e => e.identified && ITEMS[e.id].use === 'cure')) return '仲間の毒を治すため';
   // レベル上げ：宿屋で上がるはずのレベルがたまっていたら戻る
   {
     const al = game.party.filter(isAlive);
