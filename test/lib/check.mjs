@@ -31,4 +31,5 @@ export function checkGame(g) {
     assert.ok(g.x >= 0 && g.x < W && g.y >= 0 && g.y < H, `位置がおかしい ${g.x},${g.y}`);
   }
   for (const c of g.party) checkChar(c);
+  assert.ok(g.lost.every(c => c.status === 'lost') && ![...g.party, ...g.reserve].some(c => g.lost.includes(c)), '失われた冒険者の記録がおかしい');
 }

@@ -503,12 +503,31 @@ function swapSave(raw) {
 
 function fmtTime(ms) { const m = Math.floor(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}時間${m % 60}分` : `${m}分`; }
 
+// 記録画面の冒険者の表（控え・失われた冒険者）。先の3列（名前・職・Lv）はパーティ欄と同じ形で、4列目に last の内容を出す。
+// key は、行を押したときに、どの一覧の何番目かを見分ける印（bindRoster）
+function rosterHtml(key, list, head, last) {
+  if (!list.length) return '<div>なし</div>';
+  return `<table class="roster ${key}"><colgroup><col class="c-name"><col class="c-cls"><col class="c-lv"><col class="c-st"><col></colgroup><tr><th>名前</th><th>職</th><th>Lv</th><th colspan="2">${head}</th></tr>${list.map((c, i) => {
+    const [text, row, cell] = last(c);
+    return `<tr data-r="${i}" class="${row}"><td>${c.name}${markHtml(c, true)}</td><td>${clsLabel(c)}</td><td>${c.level}</td><td colspan="2" class="${cell}">${text}</td></tr>`;
+  }).join('')}</table>`;
+}
+const bindRoster = (key, list, open) => { for (const tr of document.querySelectorAll(`#modalBody table.${key} tr[data-r]`)) tr.onclick = () => open(list[+tr.dataset.r]); };
+const reserveHtml = () => `<h3>控えの冒険者 ${game.reserve.length}/${RESERVE_MAX}</h3>${rosterHtml('reserve', game.reserve, '状態', c =>
+  [STATUS_NAMES[c.status] || '待機', ['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : '', needsCure(STATUS_NAMES[c.status]) ? 'ill' : ''])}`;
+// 失われた冒険者（蘇生の失敗・老衰・墓地に葬った仲間）：新しい順。記録を始める前と、上限を超えて消えた分は、人数だけがわかる
+const lostCount = () => game.stats.deaths + game.stats.buried;
+const lostList = () => [...game.lost].reverse();
+const lastPlace = (c) => c.oldAge ? '老衰' : c.fell ? `地下${c.fell}階` : ['stoned', 'paralyzed'].includes(c.buried) ? STATUS_NAMES[c.buried] : '不明';
+function lostHtml() {
+  const more = lostCount() - game.lost.length;
+  const table = game.lost.length || !more ? rosterHtml('lost', lostList(), '最期', c => [lastPlace(c), '', '']) : '';
+  return `<h3>失われた冒険者 ${lostCount()}人</h3>${table}${more ? `<div class="note">（${game.lost.length ? 'ほかに' : ''}記録のない仲間 ${more}人）</div>` : ''}`;
+}
+
 function openInfo(scroll = 0) {
   const st = game.stats;
   const bag = game.bag.map(e => rareHTML(itemName(e))).join('、') || 'なし';
-  // 控えの冒険者：パーティ欄と同じ形の表（名前・職・Lv・状態）。行を押すとステータス画面
-  const reserve = game.reserve.length ? `<table class="roster"><colgroup><col class="c-name"><col class="c-cls"><col class="c-lv"><col class="c-st"><col></colgroup><tr><th>名前</th><th>職</th><th>Lv</th><th>状態</th><th></th></tr>${game.reserve.map((c, i) =>
-    `<tr data-r="${i}" class="${['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : ''}"><td>${c.name}</td><td>${clsLabel(c)}</td><td>${c.level}</td><td class="${needsCure(STATUS_NAMES[c.status]) ? 'ill' : ''}">${STATUS_NAMES[c.status] || '待機'}</td><td></td></tr>`).join('')}</table>` : '<div>なし</div>';
   openModal(`<div class="sheetScroll"><h2>冒険の記録</h2>
   <table>
   <tr><td>到達した最深部</td><td>地下${game.deepest}階</td></tr>
@@ -518,13 +537,14 @@ function openInfo(scroll = 0) {
   <tr><td>戦闘勝利</td><td>${st.battles}回</td></tr>
   <tr><td>開けた宝箱</td><td>${st.chests}個</td></tr>
   <tr><td>全滅</td><td>${st.wipes}回</td></tr>
-  <tr><td>失われた仲間</td><td>${st.deaths}人</td></tr>
+  <tr><td>失われた仲間</td><td>${lostCount()}人</td></tr>
   <tr><td>経過週</td><td>${st.weeks}週</td></tr>
   <tr><td>プレイ開始から</td><td>${fmtTime(Date.now() - st.startedAt)}</td></tr>
   <tr><td>迷宮制覇</td><td>${game.cleared ? `達成！（迷宮の主の撃破${st.bossKills || 1}回）` : 'まだ'}</td></tr>
   </table>
   <h3>持ち物 ${game.bag.length}/${BAG_MAX}</h3><div>${bag}</div>
-  <h3>控えの冒険者 ${game.reserve.length}/${RESERVE_MAX}</h3>${reserve}</div>
+  ${reserveHtml()}
+  ${lostHtml()}</div>
   <div class="navRow"><button id="iCopy">ログをコピー</button><button id="iClose">閉じる</button></div>`, 'sheet');
   $('#iClose').onclick = closeModal;
   $('#iCopy').onclick = async (e) => {
@@ -534,11 +554,11 @@ function openInfo(scroll = 0) {
     setTimeout(() => { btn.textContent = 'ログをコピー'; }, 1500);
   };
   if (scroll) $('#modalBody .sheetScroll').scrollTop = scroll;   // 控えのステータスから戻ったときは、元の位置に
-  for (const tr of document.querySelectorAll('#modalBody table.roster tr[data-r]')) tr.onclick = () => { const top = $('#modalBody .sheetScroll').scrollTop; openChar(game.reserve[+tr.dataset.r], () => openInfo(top)); };
+  const open = (c) => { const top = $('#modalBody .sheetScroll').scrollTop; openChar(c, () => openInfo(top)); };
+  bindRoster('reserve', game.reserve, open); bindRoster('lost', lostList(), open);
   // 列の幅は、パーティ欄の実際の列の幅（px）をそのまま使う（割合だと、窓が狭いぶん細くなる）
   const ths = document.querySelectorAll('#party thead th');
-  const cols = document.querySelectorAll('#modalBody table.roster col');
-  if (ths.length >= 7 && cols.length >= 4) [0, 1, 2, 6].forEach((k, j) => { cols[j].style.width = `${ths[k].getBoundingClientRect().width}px`; });
+  if (ths.length >= 7) for (const table of document.querySelectorAll('#modalBody table.roster')) [0, 1, 2, 6].forEach((k, j) => { table.querySelectorAll('col')[j].style.width = `${ths[k].getBoundingClientRect().width}px`; });
 }
 
 // ログのコピー：今の状況（場所・目標・所持金・パーティ）と、残っているログ（最大300行）をテキストにする
@@ -584,7 +604,7 @@ function openVictory() {
   <tr><td>迷宮への出発</td><td>${st.trips}回</td></tr>
   <tr><td>戦闘勝利</td><td>${st.battles}回</td></tr>
   <tr><td>全滅</td><td>${st.wipes}回</td></tr>
-  <tr><td>失われた仲間</td><td>${st.deaths}人</td></tr>
+  <tr><td>失われた仲間</td><td>${lostCount()}人</td></tr>
   </table></div>
   <div class="navRow"><button id="vClose">冒険を続ける</button></div>`, 'sheet');
   $('#vClose').onclick = () => { closeModal(); paused = false; updateSpeedLabel(); };
@@ -616,7 +636,7 @@ const SPELL_HEAD = { mage: '魔術師呪文', priest: '僧侶呪文' };
 // back：閉じたときに戻る画面（記録画面の控えから開いたとき）。なければ閉じる
 function openChar(c, back = null) {
   if (!c) return;
-  const cl = CLASSES[c.cls];
+  const cl = CLASSES[c.cls], gone = c.status === 'lost';
   const stats = STATS.map(k => `<td>${STAT_NAMES[k]}</td><td>${c.stats[k]}</td>`);
   // 装備名の横に性能：武器はダメージ（例 1d8+1）、防具・装身具はACの下がる量
   const perf = (it) => {
@@ -662,16 +682,16 @@ function openChar(c, back = null) {
   <div>性格 ${ALIGN_NAMES[c.align]}　気質 ${TEMPERS[c.temper].name}</div>
   <div>HP ${c.hp}/${c.maxhp}　AC ${charAC(c)}　${STATUS_NAMES[c.status] || '健康'}${c.poison ? '・毒' : ''}</div>
   <div>経験値 ${c.exp.toLocaleString()}（次まで ${Math.max(0, expNext(c) - c.exp).toLocaleString()}）　倒した数 ${c.kills || 0}</div>
-  ${goalRow(c)}
+  ${gone ? '' : goalRow(c)}
   <table class="sec"><tr>${stats.slice(0, 3).join('')}</tr><tr>${stats.slice(3).join('')}</tr></table>
   <table class="sec">${eq}</table>
   ${slots ? `<table class="spellTbl">${slots}</table>` : ''}
   <h3>経歴</h3>${bioHtml(c)}</div>
   <div class="navRow"><button id="cPrev">◀</button><button id="cClose">閉じる</button><button id="cNext">▶</button></div>`, 'sheet charSheet');
   $('#cClose').onclick = back || closeModal;
-  $('#cGoal').onchange = (e) => { c.goal = e.target.value; save(); openChar(c, back); };
+  if (!gone) $('#cGoal').onchange = (e) => { c.goal = e.target.value; save(); openChar(c, back); };
   // 前後の仲間に切り替え（パーティの並び順、端から端へは折り返す）
-  const list = game.party.includes(c) ? game.party : game.reserve.includes(c) ? game.reserve : [c];
+  const list = game.party.includes(c) ? game.party : game.reserve.includes(c) ? game.reserve : game.lost.includes(c) ? lostList() : [c];
   const i = list.indexOf(c);
   $('#cPrev').onclick = () => openChar(list[(i - 1 + list.length) % list.length], back);
   $('#cNext').onclick = () => openChar(list[(i + 1) % list.length], back);

@@ -481,7 +481,7 @@ export function tryLevelUp(c) {
     for (const n of learned) lines.push([`〈${n}〉の呪文を覚えた！`, now]);
     // 生命力が2以下になったら老衰で亡くなる（蘇生できない）
     if (c.stats.vit <= 2) {
-      c.status = 'lost'; c.hp = 0;
+      c.status = 'lost'; c.hp = 0; c.oldAge = true;
       lines.push([`${c.name}は老いて力尽きた…（老衰）`, null]);
       break;
     }
