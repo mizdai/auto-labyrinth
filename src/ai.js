@@ -686,7 +686,7 @@ export function friendlyChoice(game, group) {
   if (al.some(c => wantsAlign(c, 'E'))) p += 0.3;
   return R.chance(Math.max(0.05, Math.min(0.9, p))) ? 'fight' : 'leave';
 }
-// 転職のための品（〈盗賊の短刀〉）を使う仲間を決める。使わないなら null（品は袋に残る）。
+// 転職のための品（〈盗賊の苦無〉）を使う仲間を決める。使わないなら null（品は袋に残る）。
 // 目標の職業が「おまかせ」かその職業の使い手がいれば、すぐに使う（いちばんレベルの高い仲間）。「転職しない」やほかの職業にしている仲間には使わない
 export function promoteTarget(game, item) {
   return game.party.filter(c => c.status === 'ok' && canEquip(c, item) && ['auto', item.promote].includes(goalOf(c)))

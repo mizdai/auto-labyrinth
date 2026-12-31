@@ -322,7 +322,7 @@ export class Game {
     }
     yield* this.training(); this.leave();
     yield* this.identify(); this.leave();
-    yield* this.promote();    // 鑑定でわかった〈盗賊の短刀〉を、装備を整える前に使う
+    yield* this.promote();    // 鑑定でわかった〈盗賊の苦無〉を、装備を整える前に使う
     yield* this.ninjaArm();   // 外した武器を、このあとの店で仲間が使うか売るかする
     yield* this.shop(); this.leave();
     this.sortParty();
@@ -660,7 +660,7 @@ export class Game {
   }
 
   // 予備に残すレアの品か：水色・金色の品は、パーティか控えの誰かが装備できるなら、同じ品を1個まで売らずに袋に残す
-  // （転職や仲間の入れ替えで、あとから使い手が現れることがある）。〈盗賊の短刀〉は、いま使い手がいなくても1本残す
+  // （転職や仲間の入れ替えで、あとから使い手が現れることがある）。〈盗賊の苦無〉は、いま使い手がいなくても1本残す
   isSpare(e) {
     const it = ITEMS[e.id];
     if (!it.rare || it.cursed) return false;
@@ -669,7 +669,7 @@ export class Game {
   }
 
   bestScoreFor(c, slot) { const e = c.equip[slot]; return e ? itemScore(c, ITEMS[e.id]) : 0; }
-  // 〈盗賊の短刀〉：鑑定済みのものがあれば、盗賊が装備し、レベルも能力値もそのままで忍者になる。短刀は砕ける。
+  // 〈盗賊の苦無〉：鑑定済みのものがあれば、盗賊が装備し、レベルも能力値もそのままで忍者になる。苦無は砕ける。
   // 誰に使うか（使わないか）は ai.js の promoteTarget が決める
   *promote() {
     for (const e of this.bag.filter(x => x.identified && ITEMS[x.id].promote)) {
@@ -677,7 +677,7 @@ export class Game {
       const c = promoteTarget(this, it);
       if (!c) return;
       this.log(`${c.name}は${it.name}を装備した。`); yield 1;
-      this.log('短刀に秘められた力が解き放たれた！', 'sys'); yield 1;
+      this.log('苦無に秘められた力が解き放たれた！', 'sys'); yield 1;
       this.bag.splice(this.bag.indexOf(e), 1);
       const { removed } = promoteClass(c, cls);
       addBio(c, `レベル${c.level}で${it.name}の力により${CLASSES[cls].name}に転職`);

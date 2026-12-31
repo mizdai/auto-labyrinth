@@ -354,7 +354,7 @@ export function changeClass(c, cls) {
   restoreMP(c);
   return { from, removed };
 }
-// 品の力による転職（〈盗賊の短刀〉）：レベル・経験値・能力値・HP・年齢・覚えた呪文はすべてそのままで、職業だけが変わる。
+// 品の力による転職（〈盗賊の苦無〉）：レベル・経験値・能力値・HP・年齢・覚えた呪文はすべてそのままで、職業だけが変わる。
 // 次のレベルまでの経験値は、新しい職業のもので数える
 export function promoteClass(c, cls) {
   const from = c.cls;
