@@ -323,6 +323,16 @@ export function canCast(c, sp) {
   return canAct(c) && c.mp[sp.school][sp.lv - 1] > 0 && knowsSpell(c, sp);
 }
 
+// 今の職業で装備できない品を外し、外した品を返す
+function takeOffUnfit(c) {
+  const removed = [];
+  for (const s of SLOTS) {
+    const e = c.equip[s];
+    if (e && !canEquip(c, ITEMS[e.id])) { removed.push(e); c.equip[s] = null; }
+  }
+  return removed;
+}
+
 // 転職：レベル1・経験値0に戻り、能力値は8ずつ下がる（種族の基本値が下限）。
 // 最大HPと、それまでに覚えた呪文は残る（呪文の回数は、覚えている呪文の数だけ残る）
 export const CLASS_CHANGE_WEEKS = 252;
@@ -338,16 +348,23 @@ export function changeClass(c, cls) {
   c.stats = Object.fromEntries(STATS.map(k => [k, Math.max(base[k], c.stats[k] - CLASS_CHANGE_STAT_LOSS)]));
   c.status = 'ok'; c.hp = c.maxhp;
   passWeeks(c, CLASS_CHANGE_WEEKS);   // 転職の修行で、そのキャラだけ時間が経つ
-  const removed = [];
-  for (const s of SLOTS) {
-    const e = c.equip[s];
-    if (e && !canEquip(c, ITEMS[e.id])) { removed.push(e); c.equip[s] = null; }
-  }
+  const removed = takeOffUnfit(c);
   if (c.heldWeapon) { removed.push(c.heldWeapon); c.heldWeapon = null; }   // 以前の版の保存データで、忍者が別に持ち歩いていた武器
   learnSpells(c);   // 転職先の職業でレベル1から使える呪文の習得判定
   restoreMP(c);
   return { from, removed };
 }
+// 品の力による転職（〈盗賊の苦無〉）：レベル・経験値・能力値・HP・年齢・覚えた呪文はすべてそのままで、職業だけが変わる。
+// 次のレベルまでの経験値は、新しい職業のもので数える
+export function promoteClass(c, cls) {
+  const from = c.cls;
+  c.history = [...(c.history || []), from];
+  c.kept = (c.kept || 0) + 1;
+  c.cls = cls;
+  return { from, removed: takeOffUnfit(c) };
+}
+// レベル1からやり直した転職の回数（レベルを保った転職は数えない）。レベルの割に強い分を、AIが見積もるのに使う
+export const restarts = (c) => (c.history || []).length - (c.kept || 0);
 // 性格の変化：友好的な魔物を襲うと善の仲間が悪に、立ち去ると悪の仲間が善に変わることがある（中立は変わらない）。
 // 今の職業に関係なく変わる（悪の君主や善の忍者もありうる）。職業の性格の条件は、作成時と転職時だけに効く
 export const ALIGN_SHIFT = { fight: { from: 'G', to: 'E', p: 0.2 }, leave: { from: 'E', to: 'G', p: 0.1 } };
@@ -487,6 +504,7 @@ export function drainLevel(c, n) {
 
 export function itemScore(c, item) {
   if (!canEquip(c, item) || item.cursed) return -1;
+  if (item.promote) return 0;   // 転職のための品。武器としては欲しがらない
   if (item.type === 'weapon') {
     if (ninjaWantsBare(c, item)) return 0;   // 素手で戦う忍者は、武器を欲しがらない
     let s = diceAvg(item.dmg) + item.hit * 1.2;

@@ -38,6 +38,8 @@ const RAW = [
   ['starsword',   '星銀の剣',     '剣',       'weapon', 60000, 'FSL',     { rare: 2, dmg: '2d10+5', hit: 6, extraAtk: 1 }, 9],
   ['rasetsu',     '羅刹の爪',     '鉤爪',     'weapon', 70000, 'N',       { rare: 2, dmg: '2d10+4', hit: 6 }, 9],   // 忍者専用。これを持つ忍者は、レベルが上がっても素手にならない
   ['greatkatana', '鬼哭丸', '刀',       'weapon', 80000, 'S',       { rare: 2, dmg: '3d10+3', hit: 7, crit: 0.15 }, 9],
+  // 盗賊がこれを装備すると、能力値も性格も問わず、レベルも能力値もそのまま忍者になり、苦無は砕ける（game.js の promote）。武器としては使わない
+  ['thiefkunai',   '盗賊の苦無', '短い刃物', 'weapon', 50000, 'T',       { rare: 2, dmg: '1d6+3', hit: 4, promote: 'ninja' }, 9],
   // 鎧
   ['robe',        '長衣',         '衣',   'armor', 15,    ALL,       { ac: 1 }, 0],
   ['leather',     '革鎧',         '鎧',   'armor', 50,    'FPTBSLN', { ac: 2 }, 0],
@@ -102,7 +104,7 @@ export const SHOP_BASE = RAW.filter(r => r[7] === 0).map(r => r[0]);
 //   rare: 1 … 普通レア（水色）。その階の品より一段強い品で、制覇までに各1.5個ほど（地下6階からの4品と地下8階からの5品）
 // 名前はメンテ画面で上書きされることがあるので、その都度いまの名前を返す
 export const rareNames = (tier) => Object.values(ITEMS).filter(it => tier ? it.rare === tier : it.rare).map(it => it.name);
-export const RARE_WEIGHT = { 1: 0.07, 2: 0.025 };   // 宝箱から出るときの重みの倍率。最上位は、その階でほかの品より重くなり、出る階に長くいるので、普通レアより小さくする（制覇までに、5種類のうち半分ほどが出る目安）
+export const RARE_WEIGHT = { 1: 0.07, 2: 0.025 };   // 宝箱から出るときの重みの倍率。最上位は、その階でほかの品より重くなり、出る階に長くいるので、普通レアより小さくする（制覇までに、6種類のうち半分ほどが出る目安）
 
 export function itemName(entry) {
   const it = ITEMS[entry.id];
