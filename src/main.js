@@ -384,11 +384,9 @@ function openSettings() {
   <label>編成方針（新しい冒険・欠員補充に使用）</label>
   <select id="sComp">${options(FORMATIONS, formationKey(s))}</select>
   <div class="note" id="sCompGoal"></div>
-  <hr class="sep">
   <h2>セーブデータ</h2>
   <label>別の端末で続きを遊ぶとき、控えを残すとき。</label>
   <button id="sSave">書き出し・読み込み</button>
-  <hr class="sep">
   <h2>やり直し</h2>
   <label>上の構成で初期化して、最初から始めます。</label>
   <button id="sNew" class="danger">新しい冒険を始める</button></div>
@@ -529,7 +527,7 @@ function openInfo(scroll = 0) {
   const st = game.stats;
   const bag = game.bag.map(e => rareHTML(itemName(e))).join('、') || 'なし';
   openModal(`<div class="sheetScroll"><h2>冒険の記録</h2>
-  <table class="sec">
+  <table class="sec top">
   <tr><td>迷宮への出発</td><td>${st.trips}回</td></tr>
   <tr><td>戦闘勝利</td><td>${st.battles}回</td></tr>
   <tr><td>開けた宝箱</td><td>${st.chests}個</td></tr>
@@ -541,7 +539,7 @@ function openInfo(scroll = 0) {
   <h3>持ち物 ${game.bag.length}/${BAG_MAX}</h3><div>${bag}</div>
   ${reserveHtml()}
   ${lostHtml()}</div>
-  <div class="navRow"><button id="iCopy">ログをコピー</button><button id="iClose">閉じる</button></div>`, 'sheet recordSheet');
+  <div class="navRow"><button id="iCopy">ログをコピー</button><button id="iClose">閉じる</button></div>`, 'sheet');
   $('#iClose').onclick = closeModal;
   $('#iCopy').onclick = async (e) => {
     const btn = e.currentTarget;
@@ -592,9 +590,9 @@ function openVictory() {
   openModal(`<div class="sheetScroll"><h2 class="congrats">＊ おめでとう！ ＊</h2>
   <p>${game.lastBossName || '迷宮の主'}の首は寺院に封印され、国を覆っていた瘴気は晴れた。</p>
   <p>勇気ある者たちには、勲章が授けられた。</p>
-  <table>${members}</table>
-  <h3 class="record">冒険の記録</h3>
-  <table>
+  <table class="heroes">${members}</table>
+  <h3>冒険の記録</h3>
+  <table class="sec top">
   <tr><td>プレイ時間</td><td>${fmtTime((st.clearedAt || Date.now()) - st.startedAt)}</td></tr>
   <tr><td>迷宮での経過週</td><td>${st.weeks}週</td></tr>
   <tr><td>迷宮への出発</td><td>${st.trips}回</td></tr>
@@ -667,7 +665,7 @@ function openChar(c, back = null) {
   const slots = schools.map(sc => {
     const rows = ms[sc].map((m, i) => {
       if (!m) return '';
-      const names = known.filter(s => s.school === sc && s.lv === i + 1).map(s => `<span class="spn">${s.name}</span>`).join('、') || '―';
+      const names = known.filter(s => s.school === sc && s.lv === i + 1).map(s => `<span class="spn">${s.name}</span>`).join(' ') || '―';
       const v = Math.min(c.mp[sc][i], m);
       return `<tr class="${v ? '' : 'spent'}"><td>Lv${i + 1}</td><td class="cnt">${v}/${m}</td><td class="spells">${names}</td></tr>`;
     }).join('');

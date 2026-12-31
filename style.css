@@ -77,35 +77,35 @@ body { overscroll-behavior: none; }
 #party tbody tr { cursor: pointer; } #party tbody tr.empty { cursor: default; }
 #modal { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 10; }
 #modal.hidden { display: none; }
-#modalBody { background: #0b1118; border: 1px solid #456; border-radius: 8px; width: min(94vw, 480px); max-height: 86dvh; overflow-y: auto; padding: 12px; font-size: 14px; }
-#modalBody h2 { font-size: 16px; margin: 0 0 8px; }
-#modalBody h3 { font-size: 14px; margin: 12px 0 4px; color: #9cf; }
-#modalBody label { display: block; margin: 8px 0 2px; color: #aab; font-size: 13px; }
-#modalBody select { width: 100%; padding: 8px; background: #111a24; color: #d8e0e8; border: 1px solid #456; border-radius: 6px; font-size: 15px; }
+#modalBody { background: #0b1118; border: 1px solid #456; border-radius: 8px; width: min(94vw, 480px); max-height: 86dvh; overflow-y: auto; padding: 12px; }
+/* 窓の中の文字は、メッセージ欄と同じ大きさにそろえる。見出しは太字だけで示す（水色にすると、レアの品（.rare1）と紛らわしい）。
+   例外：ボタン、貼り付け欄（小さいと iPhone で拡大される） */
+#modalBody, #modalBody :is(h2, h3, table, label, select, .note) { font-size: 13px; line-height: 1.5; }
+#modalBody h2 { margin: 0 0 2px; }
+#modalBody h3 { margin: 14px 0 2px; }
+#modalBody label { display: block; margin: 8px 0 2px; color: #aab; }
+#modalBody select { width: 100%; padding: 8px; background: #111a24; color: #d8e0e8; border: 1px solid #456; border-radius: 6px; }
 #modalBody button { margin-top: 12px; width: 100%; padding: 10px; background: #1a2a3a; color: #d8e0e8; border: 1px solid #567; border-radius: 6px; font-size: 15px; }
 #modalBody button.danger { background: #3a1a1a; border-color: #855; }
-#modalBody table { width: 100%; border-collapse: collapse; font-size: 13px; }
-#modalBody td { padding: 2px 4px; border-bottom: 1px solid #223; }
-.note { font-size: 12px; color: #889; }
+#modalBody table { border-collapse: collapse; }
+#modalBody td { padding: 0; }
+.note { color: #889; }
 #modalBody table.sec { margin-top: 12px; }
 /* ステータス画面：罫線なし、項目名と値を詰める */
-#modalBody table.sec { width: auto; border-collapse: collapse; }
-#modalBody table.sec td { border: none; padding: 1px 0; }
+#modalBody table.sec td { padding: 1px 0; }
 #modalBody table.sec td:nth-child(odd) { padding-right: 10px; color: #aab; }
 #modalBody table.sec td:nth-child(even) { padding-right: 22px; }
 #modalBody .slot { display: inline-block; margin-right: 0.75em; }
-/* ステータス画面：文字の大きさと行間はメッセージ欄と同じ */
-#modalBody.charSheet, #modalBody.charSheet table, #modalBody.charSheet h2 { font-size: 13px; line-height: 1.5; }
 #modalBody.charSheet h2 { margin-bottom: 4px; }
 #modalBody.charSheet table.sec { margin-top: 8px; }
 #modalBody.charSheet td.spells { white-space: normal; color: #c8d0d8; padding-right: 0; }
-#modalBody td.spells .spn { white-space: nowrap; }
-/* ステータス画面の呪文：レベルごとに1行（少し小さい文字）。残りが0のレベルは暗く */
-#modalBody table.spellTbl { width: 100%; margin-top: 8px; font-size: 12px; line-height: 1.45; }
-#modalBody table.spellTbl td { border: none; padding: 0 8px 0 0; vertical-align: top; }
-#modalBody table.spellTbl td:first-child { white-space: nowrap; color: #aab; padding-left: 0.6em; }
+#modalBody td.spells .spn { white-space: nowrap; margin-right: 0.3em; } #modalBody td.spells .spn:last-child { margin-right: 0; }
+/* ステータス画面の呪文：レベルごとに1行。呪文4つまでが1行に収まるように、読点を使わず間を空けて並べ、余白も詰める。残りが0のレベルは暗く */
+#modalBody table.spellTbl { width: 100%; margin-top: 8px; }
+#modalBody table.spellTbl td { padding: 0 6px 0 0; vertical-align: top; }
+#modalBody table.spellTbl td:first-child { white-space: nowrap; color: #aab; }
 #modalBody table.spellTbl td.cnt { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
-#modalBody table.spellTbl td.school { color: #aab; padding: 4px 0 0; font-size: 13px; }
+#modalBody table.spellTbl td.school { color: #aab; padding: 4px 0 0; }
 #modalBody table.spellTbl td.spells { width: 100%; white-space: normal; color: #c8d0d8; padding-right: 0; }
 #modalBody table.spellTbl tr.spent td { opacity: 0.45; }
 #modalBody .navRow { display: flex; gap: 8px; margin-top: 12px; }
@@ -117,46 +117,44 @@ body { overscroll-behavior: none; }
 #modalBody.sheet .sheetScroll { flex: 1; min-height: 0; overflow-y: auto; background: #0b1118; border: 1px solid #456; border-radius: 8px; padding: 12px; }
 #modalBody.sheet .navRow { flex: none; margin-top: 0; background: #0b1118; border: 1px solid #456; border-radius: 8px; padding: 8px; }
 #modalBody .goalRow { margin-top: 6px; }
-#modalBody select.goal { width: auto; padding: 2px 6px; font-size: 13px; display: inline-block; }
+#modalBody select.goal { width: auto; padding: 2px 6px; display: inline-block; }
 #modalBody .goalNote { color: #aab; margin-left: 4px; }
 
 #modalBody.sheet .sheetScroll > button { width: 100%; }
 #modalBody.sheet .navRow button { flex: 1; }
-#modalBody hr.sep { border: none; border-top: 1px solid #456; margin: 16px 0 4px; }
 /* スクロールする枠では、Safari で下の余白（padding）が効かないことがあるので、最後に余白の要素を置く */
 #modalBody.sheet .sheetScroll { padding-bottom: 0; }
 #modalBody.sheet .sheetScroll::after { content: ''; display: block; height: 12px; }
-/* 設定画面：項目の間隔を少し詰める */
+/* 設定画面：まとまりの間を空ける */
 #modalBody.settings select { padding: 6px 8px; }
-/* やり直し：上の「方針の設定／探索方針／選択欄」と同じ間隔（見出し・説明・ボタン） */
-#modalBody.settings hr.sep { margin: 16px 0 12px; }
+#modalBody.settings table + .note { margin-top: 6px; }
+#modalBody.settings * ~ h2 { margin-top: 24px; }
+#modalBody.settings * ~ h3 { margin-top: 20px; }
 #modalBody.settings #sNew, #modalBody.settings #sSave { margin-top: 0; }
 /* セーブの書き出し・読み込み */
 #modalBody #vCopy, #modalBody #vPaste, #modalBody #vUndo { margin-top: 8px; }
 /* 文字の大きさが16px未満だと、iPhone では入力欄に触れたとき画面が拡大される */
 #modalBody textarea { display: block; width: 100%; margin-top: 8px; padding: 8px; background: #111a24; color: #d8e0e8; border: 1px solid #456; border-radius: 6px; font-size: 16px; line-height: 1.4; resize: none; }
-#modalBody .saveMsg { color: #80e0a0; font-size: 13px; line-height: 1.5; } #modalBody .saveMsg.bad { color: #ffb060; }
+#modalBody .saveMsg { color: #80e0a0; } #modalBody .saveMsg.bad { color: #ffb060; }
 #modalBody .saveMsg:not(:empty) { margin: 8px 0; }
-#modalBody table.saveInfo td { vertical-align: top; } #modalBody table.saveInfo td:first-child { white-space: nowrap; color: #aab; width: 8em; }
+#modalBody table.saveInfo td { vertical-align: top; } #modalBody table.saveInfo td:first-child { white-space: nowrap; color: #aab; padding-right: 14px; }
 /* 記録画面の控えの冒険者：パーティ欄と同じ見た目の表 */
 /* 列の幅はパーティ欄と同じ（main.js で実際の幅を測って入れる。下の割合は測れなかったとき用）。状態のあとは空けておく */
-#modalBody table.roster { font-variant-numeric: tabular-nums; table-layout: fixed; font-size: 13px; }
+#modalBody table.roster { width: 100%; font-variant-numeric: tabular-nums; table-layout: fixed; }
 #modalBody table.roster col.c-name { width: 24.6%; } #modalBody table.roster col.c-cls { width: 23.6%; }
 #modalBody table.roster col.c-lv { width: 6.5%; } #modalBody table.roster col.c-st { width: 15%; }
 #modalBody table.roster td:nth-child(4), #modalBody table.roster th:nth-child(4) { padding-left: 6px; }
 #modalBody table.roster th { font-weight: normal; color: #8899aa; text-align: left; padding: 0 2px; }
-#modalBody table.roster td { border: none; padding: 0 2px; line-height: 1.5; white-space: nowrap; overflow: hidden; }
+#modalBody table.roster td { padding: 0 2px; white-space: nowrap; overflow: hidden; }
 #modalBody table.roster th:nth-child(3), #modalBody table.roster td:nth-child(3) { text-align: right; }
 #modalBody table.roster tr[data-r] { cursor: pointer; }
 #modalBody table.roster tr.dead td { color: #ff7070; } #modalBody table.roster td.ill { color: #e8d060; }
-/* 記録画面：文字の大きさはすべて同じ（ステータス画面・メッセージ欄と同じ13px）にし、見出しは太字だけで示す。見出しを水色にすると、レアの品（.rare1）と紛らわしい */
-#modalBody.recordSheet .sheetScroll, #modalBody.recordSheet .sheetScroll :is(h2, h3, table, .note) { font-size: 13px; line-height: 1.5; }
-#modalBody.recordSheet h2 { margin: 0 0 2px; }
-#modalBody.recordSheet h3 { margin: 14px 0 2px; color: inherit; }
-#modalBody.recordSheet table.sec { margin-top: 0; }
 /* 迷宮の主を倒した印（名前の横） */
 .bossMark { color: #ffc63a; font-size: 0.8em; margin-left: 1px; letter-spacing: -0.5px; }
 /* キャラ詳細の見出しでは、名前と印の間を少し空ける */
 #modalBody h2.congrats { text-align: center; color: #ffc63a; text-shadow: 0 0 6px rgba(255, 198, 58, 0.55); }
-#modalBody h3.record { margin-top: 26px; }
+/* 制覇画面の仲間の表 */
+#modalBody table.heroes td { padding-right: 14px; }
+#modalBody.sheet p { margin: 10px 0; }
+#modalBody table.sec.top { margin-top: 0; }
 #modalBody h2 .bossMark { margin-left: 4px; }
