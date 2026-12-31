@@ -1487,3 +1487,26 @@ test('呪文封じは、敵も味方も、ターンの終わりに25%で解け�
   assert.ok(lines.some(t => /[^体]は呪文を唱えられるようになった。$/.test(t)));
   assert.ok(!lines.some(t => t.startsWith(`${MONSTERS.titan.name}1体が呪文`)), '呪文を使えない魔物までログに出た');
 });
+
+test('恐怖は、敵も味方も、ターンの終わりに1人・1体ずつ40%で治り、治るターンはそろわない', () => {
+  const freed = { p: 0, m: 0 }, seen = { p: 0, m: 0 };
+  let split = 0;   // 一部の仲間だけが治った回数
+  for (let seed = 1; seed <= 60; seed++) {
+    const g = partyAt(seed, 8, 5), grp = makeGroup(MONSTERS.titan, 4);
+    for (const c of g.party) { c.hp = c.maxhp = 99999; c.spells = []; }
+    for (const u of grp.units) u.hp = u.max = 99999;
+    const it = battle(g, [grp], { noRun: true });
+    let first = true;
+    for (let i = 0; i < 400 && !it.next().done; i++) {
+      if (first && g.battle.round === 1) { first = false; for (const c of g.party) c._afraid = 1; for (const u of grp.units) u.afraid = 1; }
+      if (g.battle.round === 2) {
+        const well = g.party.filter(c => !c._afraid).length;
+        seen.p += g.party.length; freed.p += well; split += well > 0 && well < g.party.length;
+        seen.m += grp.units.length; freed.m += grp.units.filter(u => !u.afraid).length;
+        break;
+      }
+    }
+  }
+  for (const k of ['p', 'm']) assert.ok(Math.abs(freed[k] / seen[k] - 0.4) < 0.12, `${k} ${freed[k]}/${seen[k]}`);
+  assert.ok(split > 30, `${split}`);
+});

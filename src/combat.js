@@ -113,8 +113,8 @@ const logResults = (game, { aimed, was }, hit, did, kind) => {
 };
 const addHit = (hit, g, u) => hit.set(g, [...(hit.get(g) || []), u]);
 
-// 呪文封じ（敵も味方も）：ターンの終わりに、この確率で解ける（平均4ターン）
-export const SILENCE_END = 0.25;
+// ターンの終わりごとに、自然に治る確率（敵も味方も同じ。平均は、かかったターンも数えて、呪文封じ4ターン・恐怖2.5ターン）
+export const RECOVERY = { silence: 0.25, fear: 0.4 };
 
 // 「素早い」魔物（swift）の、行動順の補正
 const SWIFT_INIT = 3;
@@ -195,8 +195,8 @@ export function* battle(game, groups, opts = {}) {
     const woke = [], calmed = [], voiced = [];
     for (const c of party) {
       if (c.status === 'asleep' && !isAsleep(c)) woke.push(c);
-      if (c._silenced && R.chance(SILENCE_END)) voiced.push(c);
-      if (c._afraid === 1) calmed.push(c); else if (c._afraid > 0) c._afraid--;
+      if (c._silenced && R.chance(RECOVERY.silence)) voiced.push(c);
+      if (c._afraid && R.chance(RECOVERY.fear)) calmed.push(c);
       if (isAlive(c) && c.poison) {
         c.hp -= 1;
         if (c.hp <= 0) { c.hp = 0; c.status = 'dead'; game.log(`${c.name}は毒で力尽きた…`, 'bad'); yield 1; }
@@ -206,8 +206,8 @@ export function* battle(game, groups, opts = {}) {
     }
     for (const g of B.groups) for (const u of g.units) {
       if (u.hp <= 0) continue;
-      if (u.afraid > 0) u.afraid--;
-      if (u.silenced && R.chance(SILENCE_END)) { u.silenced = false; u.voiced = true; }
+      if (u.afraid && R.chance(RECOVERY.fear)) u.afraid = 0;
+      if (u.silenced && R.chance(RECOVERY.silence)) { u.silenced = false; u.voiced = true; }
       if (g.mon.flags.regen) u.hp = Math.min(u.max, u.hp + Math.max(1, Math.floor(g.mon.lv / 2)));
     }
     logEach(game, woke.filter(c => c.status === 'asleep'), 'は目を覚ました。', '', c => { c.status = 'ok'; }, 'heal');
@@ -533,7 +533,7 @@ function* castSpell(game, B, c, sp, target) {
       const at = aimAt(gs), scared = new Map();   // ACは必ず変わるが、怯えは1体ごとに抵抗される（ボスは怯えない）
       for (const g of gs) {
         g.acMod = (g.acMod || 0) + sp.amount;
-        if (sp.effect === 'fear') for (const u of liveUnits(g)) if (!g.mon.flags.boss && !(isResisted(B, g)) && R.chance(vsMon(sp, c, g.mon))) { u.afraid = R.range(2, 3); addHit(scared, g, u); }
+        if (sp.effect === 'fear') for (const u of liveUnits(g)) if (!g.mon.flags.boss && !(isResisted(B, g)) && R.chance(vsMon(sp, c, g.mon))) { u.afraid = 1; addHit(scared, g, u); }
       }
       const who = sp.target === 'all' ? '魔物たち' : (gs[0] ? gs[0].mon.name : '魔物');
       game.log(sp.effect === 'fear' ? `${who}に隙ができた（AC+${sp.amount}）。` : `${who}は闇に包まれた（AC+${sp.amount}）。`, '', FX(null, gs.map(g => [G(g), 'st'])));
@@ -587,7 +587,7 @@ function* castSpell(game, B, c, sp, target) {
         if (ks.has('asleep') && !g.mon.flags.noSleep) { bind(u, 'asleep'); hit(g, u, 'を眠らせた'); }
         if (ks.has('paralyzed')) { bind(u, 'paralyzed'); hit(g, u, 'を麻痺させた'); }
         if (ks.has('silenced')) { u.silenced = true; hit(g, u, 'の呪文を封じた'); }
-        if (ks.has('afraid')) { u.afraid = R.range(2, 3); hit(g, u, 'を怯えさせた'); }
+        if (ks.has('afraid')) { u.afraid = 1; hit(g, u, 'を怯えさせた'); }
         if (ks.has('stoned') && !g.mon.flags.noStone) { bind(u, 'stoned'); hit(g, u, 'を石にした'); }
       }
       for (const [k, m] of did) {
@@ -895,7 +895,7 @@ function* monsterAction(game, B, g, u) {
       game.log(sp.fear ? `パーティに隙ができた（AC+${sp.weaken}）。` : `パーティは闇に包まれた（AC+${sp.weaken}）。`, 'bad', FX(null, alive.map(t => [P(t), 'st'])));
       if (sp.fear) {   // ACは必ず上がるが、怯えは1人ずつ抵抗できる
         const hit = alive.filter(t => R.chance(statusChance(sp.id, m.lv, t.level)));
-        if (hit.length) logEach(game, hit, 'は怯えた。', 'bad', t => { t._afraid = R.range(2, 3); });
+        if (hit.length) logEach(game, hit, 'は怯えた。', 'bad', t => { t._afraid = 1; });
       }
     }
     else if (sp.stoneOne) { const t = R.pick(alive.filter(x => x.status !== 'stoned')); if (t && R.chance(statusChance(sp.id, m.lv, t.level))) { t.status = 'stoned'; logEach(game, [t], 'は石になった！', 'bad'); } else game.log(`${t ? t.name : 'パーティ'}には効かなかった。`); }
@@ -912,7 +912,7 @@ function* monsterAction(game, B, g, u) {
       for (const k in DID) for (const [t, ks] of struck) {
         if (!isAlive(t) || !ks.has(k)) continue;
         if (k === 'silenced') t._silenced = true;
-        else if (k === 'afraid') t._afraid = R.range(2, 3);
+        else if (k === 'afraid') t._afraid = 1;
         else if (k === 'asleep' && t.status === 'ok') fallAsleep(t);
         else if (k === 'stoned' ? t.status !== 'stoned' : t.status === 'ok') t.status = k;
         else continue;
