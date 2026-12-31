@@ -700,7 +700,7 @@ export class Game {
   }
 
   bestScoreFor(c, slot) { const e = c.equip[slot]; return e ? itemScore(c, ITEMS[e.id]) : 0; }
-  // 〈盗賊の苦無〉：鑑定済みのものがあれば、盗賊が装備し、レベルも能力値もそのままで忍者になる。苦無は砕ける。
+  // 〈盗賊の苦無〉：鑑定済みのものがあれば、盗賊が装備し、忍者になる。経験値・能力値・最大HPはそのままで、レベルは忍者の必要経験値に合わせて下がる。苦無は砕ける。
   // 誰に使うか（使わないか）は ai.js の promoteTarget が決める
   *promote() {
     for (const e of this.bag.filter(x => x.identified && ITEMS[x.id].promote)) {
@@ -710,10 +710,12 @@ export class Game {
       this.log(`${c.name}は${it.name}を装備した。`); yield 1;
       this.log(`${it.name}に秘められた力が解き放たれた！`, 'sys'); yield 1;
       this.bag.splice(this.bag.indexOf(e), 1);
-      const { removed } = promoteClass(c, cls);
-      addBio(c, `レベル${c.level}で${it.name}の力により${CLASSES[cls].name}に転職`);
+      const level = c.level, { removed } = promoteClass(c, cls);
+      addBio(c, `レベル${level}で${it.name}の力により${CLASSES[cls].name}に転職`);
       if (c.goal === cls) c.goal = 'auto';
-      this.log(`${c.name}は${CLASSES[cls].name}になった！`, 'good', FXP([c], 'lvup')); yield 1;
+      this.log(`${c.name}は${CLASSES[cls].name}になった！`, 'good', { ...FXP([c], 'lvup'), look: [c.id, c.level !== level ? { ...rowOf(c), level } : null] });
+      if (c.level !== level) this.log(`レベル ${level}→${c.level}`, 'stats', { look: [c.id, null] });   // 転職のときと同じ書き方（下がった値は赤）。パーティ欄のLvも、この行で変える
+      yield 1;
       this.log(`${it.name}は砕け散った。`); yield 1;
       for (const x of removed) this.bag.push(x);
       if (removed.length) { this.log(`${removed.map(x => itemName(x)).join('、')}は装備できなくなり、袋にしまった。`); yield 1; }
