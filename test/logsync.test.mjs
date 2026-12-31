@@ -29,7 +29,7 @@ test('冒険を通して、パーティ欄の値は、その仲間のことを�
           if (!diff.length) continue;
           changes++;
           const about = text.includes(r.name) || (/唱えた。$/.test(text) && fx?.t?.some(([w, kind]) => w.p === id && kind === 'heal')) || /^パーティは|週間休んだ/.test(text);
-          const own = (diff.includes('level') && /レベル \d+→1(?!\d)/.test(text)) || (diff.join() === 'ac' && text.includes('装備できなくなり'));   // 転職の、名前の出ない2・3行目
+          const own = (diff.includes('level') && /レベル \d+→1(?!\d)/.test(text)) || (diff.join() === 'ac' && text.includes('装備できなくなった'));   // 転職の、名前の出ない2・3行目
           assert.ok(about || own, `「${text}」で、${r.name}の${diff}が変わった`);
           if (own) retrained++;
         }

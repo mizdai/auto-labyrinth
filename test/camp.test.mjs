@@ -197,7 +197,7 @@ test('傷がなくても、〈解毒の祈り〉が尽きていれば〈生命�
   assert.equal(planned(g), null);
 });
 
-test('毒を治しに帰るときは名前を出し、宿屋に泊まると治療した仲間をまとめて知らせる', () => {
+test('毒を治しに帰るときは名前を並べず、宿屋に泊まると治った仲間を1人ずつ知らせる', () => {
   const { g, front, back, hurt } = campParty();
   for (const c of [front, back]) { c.level = 13; c.mp.priest = [9, 9, 9, 0, 9, 0, 9]; }   // 解毒に使える回数だけがない
   Object.assign(g, { location: 'dungeon', floor: 1, mode: 'explore', lairsCleared: [], lairsFled: [], lairBreak: null, dir: 0, bag: [] });
@@ -205,14 +205,14 @@ test('毒を治しに帰るときは名前を出し、宿屋に泊まると治�
   front.poison = hurt.poison = true;
   const lines = [];
   g.onLog = (t) => lines.push(t);
-  const names = g.party.filter(c => c.poison).map(c => c.name).join('、');
+  const cured = g.party.filter(c => c.poison).map(c => `${c.name}の毒が治った。`);
   const it = g.dungeon();
   for (let i = 0; i < 40 && g.mode !== 'return'; i++) it.next();
-  assert.ok(lines.includes(`${names}の毒を治すため、地上へ引き返す。`), lines.join('\n'));
-  assert.equal(g.goalText(), '毒を治すため帰還する');
+  assert.ok(lines.includes('仲間の毒を治すため、地上へ引き返す。'), lines.join('\n'));
+  assert.equal(g.goalText(), '仲間の毒を治すため帰還する');
   g.location = 'town';
   for (const _ of g.town());
-  assert.equal(lines.filter(t => t.endsWith('の毒が治った。')).length, 1, lines.join('\n'));
+  assert.deepEqual(lines.filter(t => t.endsWith('の毒が治った。')).sort(), cured.sort(), lines.join('\n'));
   assert.ok(lines.indexOf('大部屋で1週間休んだ。') < lines.findIndex(t => t.endsWith('の毒が治った。')));
   assert.ok(![...g.party, ...g.reserve].some(c => c.poison));
 });
