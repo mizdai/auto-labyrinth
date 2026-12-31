@@ -29,7 +29,8 @@ export const UTILITY = {
   temperAll: null,    // 測定用：全員をこの気質とみなす（temper.js の id）
   horizon: 8,         // 見通す長さの上限（ターン）
 };
-const avgTurns = (kind) => (BIND_TURNS[kind][0] + BIND_TURNS[kind][1]) / 2;
+// 眠りで休む番の平均：かけたターンは、相手がもう動いたあとのことが半分ほどあるので、続く長さより半ターン短い
+const avgTurns = (kind) => (kind === 'asleep' ? 1 / RECOVERY.sleep - 0.5 : (BIND_TURNS[kind][0] + BIND_TURNS[kind][1]) / 2);
 const SOFT_MELEE = 1.4, STONE_MELEE = 0.2;   // 眠り・麻痺の相手には打撃が約2.4倍、石の相手には約1.2倍（当たりやすさを含む）
 const drainMean = (hp) => Math.max(0, hp - 4.5);   // 〈生命の収奪〉は1d8だけ残して吸い取る
 const fearTurns = () => 0.75 / RECOVERY.fear;   // 怯え：半分の確率で動けず、動けてもダメージは半分なので、1ターンにつき0.75行動分。続く長さは平均で数える
@@ -67,7 +68,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
   const U = [];
   for (const x of G) {
     x.units = x.g.units.filter(u => u.hp > 0).map(u => ({
-      x, u, s: 1, h: u.hp, bs: u.asleep || 0, bh: Math.max(u.paralyzed || 0, u.stoned || 0, u.afraid ? fearTurns() : 0),
+      x, u, s: 1, h: u.hp, bs: u.asleep ? 1 / RECOVERY.sleep : 0, bh: Math.max(u.paralyzed || 0, u.stoned || 0, u.afraid ? fearTurns() : 0),
       soft: u.asleep > 0 || u.paralyzed > 0 ? 1 : 0, stone: u.stoned > 0 ? 1 : 0, sil: u.silenced ? 1 : 0,
     }));
     U.push(...x.units);

@@ -1432,9 +1432,9 @@ test('呪文が効かなかった魔物は、群れごとに、効いた行の�
   });
 });
 
-test('冒険者の眠りは、自分の番を1〜2回休むと覚め、ダメージを受けても覚める', () => {
+test('冒険者の眠りは、ターンの終わりに50%で覚め、ダメージを受けても覚める', () => {
   // 眠らせる魔物と戦わせ、眠っている間に動かないこと、傷ついたら覚めることを確かめる
-  let slept = 0, rested = 0, hurtAwake = 0;
+  let slept = 0, rested = 0, hurtAwake = 0, nights = 0;   // nights：ターンの終わりに覚めなかった回数
   for (let seed = 1; seed <= 40; seed++) {
     const g = partyAt(seed, 8, 5), log = g.log.bind(g), since = new Map();
     for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
@@ -1442,10 +1442,10 @@ test('冒険者の眠りは、自分の番を1〜2回休むと覚め、ダメー
     g.log = (t, ...a) => {
       for (const c of g.party) {
         const was = since.get(c.id);
-        if (t.startsWith(`${c.name}は眠ってしまった`)) { slept++; since.set(c.id, 0); assert.ok(c._asleep >= 1 && c._asleep <= 2); }
+        if (t.startsWith(`${c.name}は眠ってしまった`)) { slept++; since.set(c.id, 0); }
         else if (was != null) {
-          if (t.startsWith('──')) { since.set(c.id, was + 1); assert.ok(was + 1 <= 3, '2回休んでも覚めない'); }
-          if (t === `${c.name}は目を覚ました。`) { rested++; assert.equal(c.status, 'ok'); assert.equal(c._asleep, 0); since.delete(c.id); }
+          if (t.startsWith('──')) { since.set(c.id, was + 1); nights++; }
+          if (t === `${c.name}は目を覚ました。`) { rested++; assert.equal(c.status, 'ok'); since.delete(c.id); }
           else if (c.hp < hp.get(c.id)) { assert.equal(c.status, 'ok', 'ダメージを受けても眠っている'); hurtAwake++; since.delete(c.id); }
           else assert.ok(!t.startsWith(`${c.name}は`) || /封じ|目を|麻痺|石に|死んだ|怯え/.test(t), `眠ったまま動いた：${t}`);
         }
@@ -1458,7 +1458,8 @@ test('冒険者の眠りは、自分の番を1〜2回休むと覚め、ダメー
     const it = battle(g, [grp], { noRun: true });
     for (let i = 0; i < 400 && !it.next().done; i++);
   }
-  assert.ok(slept >= 10 && rested >= 3 && hurtAwake >= 3, JSON.stringify({ slept, rested, hurtAwake }));
+  assert.ok(slept >= 10 && hurtAwake >= 3 && rested + nights >= 30, JSON.stringify({ slept, rested, hurtAwake, nights }));
+  assert.ok(Math.abs(rested / (rested + nights) - 0.5) < 0.2, JSON.stringify({ rested, nights }));
 });
 
 test('呪文封じは、敵も味方も、ターンの終わりに25%で解け、呪文を使わない魔物の分だけはログに出さない', () => {
