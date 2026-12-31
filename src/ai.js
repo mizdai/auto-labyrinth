@@ -179,7 +179,7 @@ function chooseActionsInner(game, B) {
     if (!canAct(c)) return;
     const inFront = idx < 3;
     let strike = null;   // 有用度で選んだ打撃の相手
-    // 呪文を封じられているあいだは、呪文を選ばない（打撃・防御・道具だけ）
+    // 沈黙しているあいだは、呪文を選ばない（打撃・防御・道具だけ）
     const healRule = !plan || !UTILITY.heal, guardRule = !plan || !UTILITY.guard;   // 回復・守りと補助を、もとの決まりで選ぶか
     if (!c._silenced && healRule) {
     // 1. 回復：3人以上が深手なら、味方全体の回復
@@ -245,7 +245,7 @@ function chooseActionsInner(game, B) {
         acts.set(c, { type: 'spell', spell: 'osore' }); for (const g of groups) groupSpellsCast.add(g); return;
       }
       if (allSp && (groups.length >= 2 || B.boss) && !allTooWeak) { acts.set(c, { type: 'spell', spell: allSp.id }); return; }
-      // 呪文封じ（強い術者がいる場合）
+      // 沈黙（強い術者がいる場合）
       const casterGs = groups.filter(g => (g.mon.flags.mage || 0) + (g.mon.flags.priest || 0) >= 3 && !groupSpellsCast.has(g) && liveUnits(g).some(u => !u.silenced) && !g.mon.flags.boss);
       if (casterGs.length >= 2 && sdg > spellBar && usable(c, SPELL_BY_ID.shizumari)) {
         acts.set(c, { type: 'spell', spell: 'shizumari' }); for (const g of casterGs) groupSpellsCast.add(g); return;

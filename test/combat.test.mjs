@@ -675,7 +675,7 @@ test('魔物の守りの呪文は1回の戦闘に1度までで、そのあと魔
   } finally { UTILITY.cutoff = cutoff; }
 });
 
-test('魔術師呪文Lv5を使う魔物は〈静寂の帳〉を唱え、封じられた冒険者は戦闘が終わると元に戻る', () => {
+test('魔術師呪文Lv5を使う魔物は〈静寂の帳〉を唱え、沈黙した冒険者は戦闘が終わると元に戻る', () => {
   const run = (id) => {
     let casts = 0, sealed = 0;
     for (let seed = 1; seed <= 20; seed++) {
@@ -750,7 +750,7 @@ test('魔物の呪文は、使えるいちばん上のレベルから50・30・2
 });
 
 test('〈魔導の結界〉は呪文と息のダメージを減らし、状態異常は防がない', () => {
-  // 1体の敵と戦い、最初の1ターンに受けるダメージの合計と、麻痺・石化・封じの人数
+  // 1体の敵と戦い、最初の1ターンに受けるダメージの合計と、麻痺・石化・沈黙の人数
   const run = (id, walls) => {
     let dmg = 0, ail = 0;
     for (let seed = 1; seed <= 150; seed++) {
@@ -860,9 +860,9 @@ test('〈死の囁き〉はLv8以下の冒険者だけの命を奪い、いな�
   assert.ok(low > 0);
 });
 
-test('魔物の〈災厄の嵐〉は、眠り・麻痺・呪文封じ・恐怖・石化のどれかを冒険者にかける', () => {
+test('魔物の〈災厄の嵐〉は、眠り・麻痺・沈黙・恐怖・石化のどれかを冒険者にかける', () => {
   const seen = new Set();
-  const DID = ['眠ってしまった', '麻痺した', '呪文を封じられた', '怯えた', '石になった'];
+  const DID = ['眠ってしまった', '麻痺した', '声が出なくなった', '怯えた', '石になった'];
   for (let seed = 1; seed <= 40; seed++) {
     const g = partyAt(seed, 12, 9);
     for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 99999; }
@@ -1330,7 +1330,7 @@ test('自動戦闘は、守りの呪文が上限に届いていれば、もう�
   byRules(() => { assert.ok(cast(0) > 0); assert.equal(cast(AC_BUFF_MAX), 0); });
 });
 
-test('パーティ欄の状態は、いちばん重いものを1つだけ出し、呪文封じと怯えは、それを伝える行と同時に出て、戦闘が終わると消える', () => {
+test('パーティ欄の状態は、いちばん重いものを1つだけ出し、沈黙と怯えは、それを伝える行と同時に出て、戦闘が終わると消える', () => {
   const c = partyAt(1, 14, 8).party[0], st = () => rowOf(c).st, got = [];
   c.poison = true; got.push(st());
   c._silenced = true; got.push(st());
@@ -1339,7 +1339,7 @@ test('パーティ欄の状態は、いちばん重いものを1つだけ出し�
   assert.deepEqual(got, ['毒', '沈黙', '恐怖', '睡眠', '麻痺', '石化', '死亡']);
 
   const seen = { 沈黙: 0, 恐怖: 0, 睡眠: 0 };
-  const word = { 沈黙: 'は呪文を封じられた。', 恐怖: 'は怯えた。', 睡眠: 'は眠ってしまった。' };
+  const word = { 沈黙: 'は声が出なくなった。', 恐怖: 'は怯えた。', 睡眠: 'は眠ってしまった。' };
   for (const id of ['lich', 'greaterdemon', 'gorgon', 'chaosbeast', 'vampire', 'witchdoctor']) for (let seed = 1; seed <= 12; seed++) {
     const g = partyAt(seed, 14, 8), look = () => new Map(g.party.map(c => [c.name, rowOf(c).st]));
     let prev = look();
@@ -1377,7 +1377,7 @@ test('自然に治ったことをログで伝え、状態欄と「動ける数�
       }
       // 沈黙は、解けたことを伝える行と同時に消える
       for (const [n, v] of row) if (prev.get(n) === '沈黙' && ['', '毒'].includes(v)) {
-        assert.equal(x, `${n}は呪文を唱えられるようになった。`); seen.沈++;
+        assert.equal(x, `${n}は声が出るようになった。`); seen.沈++;
       }
       if (/目を覚ました/.test(x)) seen.目++;
       if (/立ち直った。$/.test(x) && x.includes('恐怖')) seen.恐++;
@@ -1394,7 +1394,7 @@ test('自然に治ったことをログで伝え、状態欄と「動ける数�
 });
 
 test('呪文が効かなかった魔物は、群れごとに、効いた行のすぐ次の行で数を伝え、2行の数を足すと狙った数になる', () => {
-  const HIT = /^(.+?)(?:(\d+)体)?(?:に[\d〜]+のダメージ。(?:(?:(\d+)体を)?倒した！)?(?:\*軽減\*)?|(?:を眠らせた|を麻痺させた|を石にした|の呪文を封じた|の命を奪った|が塵と消えた)。)$/;
+  const HIT = /^(.+?)(?:(\d+)体)?(?:に[\d〜]+のダメージ。(?:(?:(\d+)体を)?倒した！)?(?:\*軽減\*)?|(?:を眠らせた|を麻痺させた|を石にした|は声が出なくなった|の命を奪った|が塵と消えた)。)$/;
   const MISS = /^(.+?)(?:(\d+)体)?には効かなかった。$/;
   for (const spell of ['homura', 'metsubou', 'nemuri', 'shibire', 'ishikure', 'shizumari', 'shinokaze', 'shinigami', 'shinotsukai', 'harai', 'nirami', 'inochitori', 'akumabarai']) forcing(spell, () => {
     let both = 0, none = 0, casts = 0;
@@ -1447,7 +1447,7 @@ test('冒険者の眠りは、ターンの終わりに50%で覚め、ダメー�
           if (t.startsWith('──')) { since.set(c.id, was + 1); nights++; }
           if (t === `${c.name}は目を覚ました。`) { rested++; assert.equal(c.status, 'ok'); since.delete(c.id); }
           else if (c.hp < hp.get(c.id)) { assert.equal(c.status, 'ok', 'ダメージを受けても眠っている'); hurtAwake++; since.delete(c.id); }
-          else assert.ok(!t.startsWith(`${c.name}は`) || /封じ|目を|麻痺|石に|死んだ|怯え/.test(t), `眠ったまま動いた：${t}`);
+          else assert.ok(!t.startsWith(`${c.name}は`) || /声が出|目を|麻痺|石に|死んだ|怯え/.test(t), `眠ったまま動いた：${t}`);
         }
         hp.set(c.id, c.hp);
       }
@@ -1462,7 +1462,7 @@ test('冒険者の眠りは、ターンの終わりに50%で覚め、ダメー�
   assert.ok(Math.abs(rested / (rested + nights) - 0.5) < 0.2, JSON.stringify({ rested, nights }));
 });
 
-test('呪文封じは、敵も味方も、ターンの終わりに25%で解け、呪文を使わない魔物の分だけはログに出さない', () => {
+test('沈黙は、敵も味方も、ターンの終わりに25%で解け、呪文を使わない魔物の分だけはログに出さない', () => {
   const freed = { p: 0, m: 0 }, seen = { p: 0, m: 0 }, lines = [];
   for (let seed = 1; seed <= 60; seed++) {
     const g = partyAt(seed, 8, 5), log = g.log.bind(g);
@@ -1472,7 +1472,7 @@ test('呪文封じは、敵も味方も、ターンの終わりに25%で解け�
     g.log = (t, ...a) => { lines.push(t); log(t, ...a); };
     const it = battle(g, [grp, beast], { noRun: true });
     let first = true;
-    // 1ターン目の初めに全員を封じ、2ターン目の初めにどれだけ解けたかを見る
+    // 1ターン目の初めに全員を沈黙させ、2ターン目の初めにどれだけ解けたかを見る
     for (let i = 0; i < 400; i++) {
       if (it.next().done) break;
       if (first && g.battle && g.battle.round === 1) { first = false; for (const c of g.party) c._silenced = true; for (const u of [...grp.units, ...beast.units]) u.silenced = true; }
@@ -1484,9 +1484,9 @@ test('呪文封じは、敵も味方も、ターンの終わりに25%で解け�
     }
   }
   for (const k of ['p', 'm']) assert.ok(Math.abs(freed[k] / seen[k] - 0.25) < 0.12, `${k} ${freed[k]}/${seen[k]}`);
-  assert.ok(lines.some(t => /^アーチメイジ\d体が呪文を唱えられるようになった。$/.test(t)));
-  assert.ok(lines.some(t => /[^体]は呪文を唱えられるようになった。$/.test(t)));
-  assert.ok(!lines.some(t => t.startsWith(`${MONSTERS.titan.name}1体が呪文`)), '呪文を使えない魔物までログに出た');
+  assert.ok(lines.some(t => /^アーチメイジ\d体は声が出るようになった。$/.test(t)));
+  assert.ok(lines.some(t => /[^体]は声が出るようになった。$/.test(t)));
+  assert.ok(!lines.some(t => t.startsWith(`${MONSTERS.titan.name}1体は声`)), '呪文を使えない魔物までログに出た');
 });
 
 test('恐怖は、敵も味方も、ターンの終わりに1人・1体ずつ40%で治り、治るターンはそろわない', () => {

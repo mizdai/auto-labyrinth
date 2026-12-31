@@ -376,7 +376,7 @@ export function shiftAlignment(c, act) {
   return true;
 }
 
-// パーティ欄の「状態」：いちばん重いものを1つだけ（死亡など→石化→麻痺→睡眠→恐怖→沈黙→毒）。恐怖と沈黙は、戦闘中だけの怯えと呪文封じ
+// パーティ欄の「状態」：いちばん重いものを1つだけ（死亡など→石化→麻痺→睡眠→恐怖→沈黙→毒）。恐怖と沈黙は、戦闘中だけのもの
 const conditionOf = (c) => c.status !== 'ok' ? STATUS_NAMES[c.status] : c._afraid > 0 ? '恐怖' : c._silenced ? '沈黙' : c.poison ? '毒' : '';
 // 状態の欄を黄色にするもの：治すまで続く状態異常。睡眠・恐怖・沈黙は、放っておいても戦闘が終わるまでに消えるので色を付けない
 export const needsCure = (name) => ['毒', '麻痺', '石化'].includes(name);
