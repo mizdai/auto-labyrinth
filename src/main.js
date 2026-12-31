@@ -536,6 +536,7 @@ function openInfo(scroll = 0) {
   <tr><td>全滅</td><td>${st.wipes}回</td></tr>
   <tr><td>経過週</td><td>${st.weeks}週</td></tr>
   <tr><td>プレイ開始から</td><td>${fmtTime(Date.now() - st.startedAt)}</td></tr>
+  ${game.cleared ? `<tr><td>迷宮の主を倒した数</td><td>${st.bossKills || 1}回</td></tr>` : ''}
   </table>
   <h3>持ち物 ${game.bag.length}/${BAG_MAX}</h3><div>${bag}</div>
   ${reserveHtml()}
