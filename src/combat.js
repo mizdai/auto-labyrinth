@@ -395,7 +395,7 @@ const TAG_HALF = '*軽減*', TAG_DOUBLE = '*倍打*';
 function aimSpell(B, party, sp, target) {
   if (sp.target === 'enemy' || sp.target === 'group') {
     if (B.groups.includes(target) && liveUnits(target).length) return target;
-    const works = (g) => sp.effect === 'debuff' || affects(sp, g);
+    const works = (g) => (sp.effect === 'debuff' ? foeAcRoom(g) > 0 : affects(sp, g));
     return liveGroups(B).find(works) || null;
   }
   if (sp.target === 'ally') return aimAlly(party, sp.effect, target, sp.cures);
@@ -529,13 +529,18 @@ function* castSpell(game, B, c, sp, target) {
     case 'debuff':
     case 'fear': {
       const gs = sp.target === 'all' ? liveGroups(B) : [B.groups.includes(target) && liveUnits(target).length ? target : liveGroups(B)[0]].filter(Boolean);
-      const at = aimAt(gs), scared = new Map();   // ACは必ず変わるが、怯えは1体ごとに抵抗される（ボスは怯えない）
+      const at = aimAt(gs), scared = new Map(), got = [];   // ACは上限まで必ず変わるが、怯えは1体ごとに抵抗される（ボスは怯えない）
       for (const g of gs) {
-        g.acMod = (g.acMod || 0) + sp.amount;
+        const up = Math.min(sp.amount, foeAcRoom(g));
+        if (up > 0) { g.acMod = (g.acMod || 0) + up; got.push([g, up]); }
         if (sp.effect === 'fear') for (const u of liveUnits(g)) if (!g.mon.flags.boss && !(isResisted(B, g)) && R.chance(vsMon(sp, c, g.mon))) { u.afraid = 1; addHit(scared, g, u); }
       }
       const who = sp.target === 'all' ? '魔物たち' : (gs[0] ? gs[0].mon.name : '魔物');
-      game.log(sp.effect === 'fear' ? `${who}に隙ができた（AC+${sp.amount}）。` : `${who}は闇に包まれた（AC+${sp.amount}）。`, '', FX(null, gs.map(g => [G(g), 'st'])));
+      // 実際に上がった分を伝える。恐怖の呪文でACが上がらなければ、恐怖の結果だけを伝える
+      const ups = got.length ? `（AC+${rangeStr(got.map(([, d]) => d))}）。` : '';
+      if (ups) game.log(sp.effect === 'fear' ? `${who}に隙ができた${ups}` : `${who}は闇に包まれた${ups}`, '', FX(null, got.map(([g]) => [G(g), 'st'])));
+      else if (sp.effect === 'debuff') game.log(`${who}の守りは、これ以上崩れない。`);
+      else if (!scared.size) game.log(`${who}には効かなかった。`);
       logHits(game, at, scared, 'は恐怖した', 'st');
       yield 1; return;
     }
@@ -990,6 +995,9 @@ function addPartyAC(B, party, amount) {
   B.partyAC = Math.max(B.partyAC, Math.min(AC_BUFF_MAX, B.partyAC + amount));
   for (const c of party) c._acBuff = Math.min(c._acBuff || 0, Math.max(0, AC_BUFF_MAX - B.partyAC));
 }
+// 魔物の守りを崩す呪文で上がるACの上限：1グループごとに、〈惑わしの闇〉〈恐れの幻影〉〈恐怖の帳〉を合わせて数える
+export const FOE_AC_MAX = 5;
+export const foeAcRoom = (g) => Math.max(0, FOE_AC_MAX - (g.acMod || 0));   // あと何上げられるか
 // 味方の障壁〈魔導の結界〉：魔物の呪文と息のダメージを減らす。状態異常や即死は防がない
 export const WARD_MAX = 0.4;   // 重ねがけの上限
 export const WARD_MIN_GAIN = 0.05;   // AIは、軽減がこれ以上増えるときだけ重ねる

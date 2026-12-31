@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT, AC_BUFF_MAX, meleeOdds, shownUnits, shownAble, untoldUnits } from '../src/combat.js';
+import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT, AC_BUFF_MAX, FOE_AC_MAX, meleeOdds, shownUnits, shownAble, untoldUnits } from '../src/combat.js';
 import { chooseActions, campPlan, RUN, strikeChance } from '../src/ai.js';
 import { UTILITY } from '../src/utility.js';
 import { SPELLS, SPELL_BY_ID } from '../src/data.js';
@@ -1328,6 +1328,56 @@ test('自動戦闘は、守りの呪文が上限に届いていれば、もう�
   assert.ok(cast(0) > 0);
   assert.equal(cast(AC_BUFF_MAX), 0);
   byRules(() => { assert.ok(cast(0) > 0); assert.equal(cast(AC_BUFF_MAX), 0); });
+});
+
+test('魔物の守りを崩す呪文で上がるACは1グループ合計5までで、ログの上がり幅は実際と合い、上限のあとは恐怖だけが効く', () => {
+  assert.equal(FOE_AC_MAX, 5);
+  const seen = { full: 0, part: 0, none: 0, fearOnly: 0, miss: 0 };
+  for (const id of ['yamikumo', 'hirumi', 'osore']) for (let seed = 1; seed <= 8; seed++) {
+    const g = partyAt(seed, 14, 8);
+    g.party.forEach((c, i) => { c.hp = c.maxhp = 5000; c.spells = i < 3 ? [] : [id]; c.mp.mage.fill(9); c.mp.priest.fill(0); });
+    const gs = [makeGroup(MONSTERS.minotaur, 3), makeGroup(MONSTERS.ogre, 3)];
+    for (const x of gs) for (const u of x.units) u.hp = u.max = 5000;
+    let prev = [0, 0], cast = false, rose = false;
+    g.onLog = (x) => {
+      const now = gs.map(x => x.acMod || 0), diff = now.map((v, i) => v - prev[i]).filter(d => d);
+      assert.ok(now.every(v => v <= FOE_AC_MAX), `上限を超えた ${now}`);
+      const m = /(?:に隙ができた|は闇に包まれた)（AC\+(\d+)(?:〜(\d+))?）。$/.exec(x);
+      if (m && !x.startsWith('パーティ')) {
+        assert.equal(Math.min(...diff), +m[1]); assert.equal(Math.max(...diff), +(m[2] || m[1]));
+        seen[+m[1] < 3 ? 'part' : 'full']++; rose = true;
+      } else {
+        assert.equal(diff.length, 0, `ACの変化を伝えていない：${x}`);
+        if (/これ以上崩れない/.test(x)) seen.none++;
+        else if (cast && !rose && /は恐怖した。$/.test(x)) seen.fearOnly++;
+        else if (cast && !rose && /には効かなかった。$/.test(x)) seen.miss++;
+      }
+      if (/は〈(惑わしの闇|恐れの幻影|恐怖の帳)〉を唱えた。$/.test(x)) { cast = true; rose = false; } else if (/を攻撃。|は身構えて/.test(x)) cast = false;
+      prev = now;
+    };
+    // 上限に届いても、守りを崩す呪文を唱えさせる
+    UTILITY.probe = (c, cands, pick) => (c.spells.includes(id) ? { sp: SPELL_BY_ID[id], act: { type: 'spell', spell: id, target: id === 'osore' ? undefined : gs[0] }, on: [], f: () => {} } : pick);
+    try { const it = battle(g, gs, { noRun: true }); for (let i = 0; i < 400 && !it.next().done; i++); } finally { UTILITY.probe = null; }
+  }
+  assert.ok(seen.full && seen.part && seen.none && seen.fearOnly, JSON.stringify(seen));
+});
+
+test('自動戦闘は、ACが上限まで上がった魔物に〈惑わしの闇〉を唱えず、同じターンの仲間の分も数える', () => {
+  const cast = (acMod) => {
+    let n = 0, most = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const g = partyAt(seed, 12, 6);
+      for (const c of g.party) { c.spells = ['yamikumo']; c.mp.mage.fill(5); c.mp.priest.fill(0); }
+      const x = makeGroup(MONSTERS.minotaur, 3); x.acMod = acMod;
+      const B = { groups: [x], round: 1, partyAC: 0, baseAC: 0, monAC: 0, ward: 0, boss: false, noRun: true, aliveAtStart: g.party.map(c => c.id) };
+      const k = [...chooseActions(g, B).values()].filter(a => a.type === 'spell').length;
+      n += k; most = Math.max(most, k);
+    }
+    return [n, most];
+  };
+  const [n, most] = cast(0);
+  assert.ok(n > 0); assert.ok(most <= 2, `1ターンに${most}回`);
+  assert.equal(cast(FOE_AC_MAX)[0], 0);
 });
 
 test('パーティ欄の状態は、いちばん重いものを1つだけ出し、沈黙と怯えは、それを伝える行と同時に出て、戦闘が終わると消える', () => {
