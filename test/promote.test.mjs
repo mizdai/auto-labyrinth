@@ -32,7 +32,7 @@ test('中立で能力値が足りない盗賊も、レベルも能力値もそ�
   assert.equal(restarts(c), 0);
   assert.equal(strengthLevel(g) - partyLevel(g), strength);   // レベルを保った転職は、強さの見積もりに上乗せしない
   assert.equal(g.bag.length, 0);
-  assert.deepEqual(lines, [`${c.name}は盗賊の苦無を装備した。`, '苦無に秘められた力が解き放たれた！', `${c.name}は忍者になった！`, '盗賊の苦無は砕け散った。']);
+  assert.deepEqual(lines, [`${c.name}は盗賊の苦無を装備した。`, '盗賊の苦無に秘められた力が解き放たれた！', `${c.name}は忍者になった！`, '盗賊の苦無は砕け散った。']);
   assert.equal(Game.deserialize(g.serialize()).party[0].kept, 1);
 });
 
