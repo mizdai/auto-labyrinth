@@ -605,7 +605,8 @@ export class Game {
     this.log(`${c.name}が${CLASSES[from].name}から${CLASSES[cls].name}に転職した！`, 'good', { ...FXP([c], 'lvup'), look: [c.id, changes.length || removed.length ? { ...before.row, cls: c.cls, history: c.history } : null] });   // パーティ欄も、職・Lvなど・外した装備のACの順に、行に合わせて変える
     if (changes.length) this.log(changes.join('　'), 'stats', { look: [c.id, removed.length ? { ...rowOf(c), ac: before.row.ac } : null] });   // 光らせず、変化後の値を色分けする
     for (const e of removed) this.bag.push(e);
-    if (removed.length) this.log(`${removed.map(e => itemName(e)).join('、')}は装備できなくなり、袋にしまった。`, '', { look: [c.id, null] });
+    // 外れた装備は1品ずつ知らせる。パーティ欄のACは、最後の行で変える
+    removed.forEach((e, i) => this.log(`${itemName(e)}は装備できなくなった。`, '', { look: [c.id, i < removed.length - 1 ? { ...rowOf(c), ac: before.row.ac } : null] }));
     yield 2;
     if (bench) {
       this.party.splice(this.party.indexOf(bench), 1);
@@ -717,7 +718,8 @@ export class Game {
       yield 1;
       this.log(`${it.name}は砕け散った。`); yield 1;
       for (const x of removed) this.bag.push(x);
-      if (removed.length) { this.log(`${removed.map(x => itemName(x)).join('、')}は装備できなくなり、袋にしまった。`); yield 1; }
+      for (const x of removed) this.log(`${itemName(x)}は装備できなくなった。`);
+      if (removed.length) yield 1;
     }
   }
   // 忍者：Lv15から素手で戦う（武器は外して袋に入れる）。羅刹の爪だけは手にはめて戦う

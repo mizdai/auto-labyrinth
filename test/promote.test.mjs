@@ -38,6 +38,16 @@ test('中立で能力値が足りない盗賊も、経験値も能力値もそ�
   assert.equal(Game.deserialize(g.serialize()).party[0].kept, 1);
 });
 
+test('忍者が装備できない品は、外して袋に入れ、1品ずつ知らせる', () => {
+  const { g, c, lines } = setup();
+  const two = [ITEMS.plate, ITEMS.helm2];
+  c.equip.armor = { id: 'plate', identified: true };
+  c.equip.helm = { id: 'helm2', identified: true };
+  run(g.promote());
+  assert.deepEqual(lines.filter(t => t.includes('装備できなくなった')).sort(), two.map(it => `${it.name}は装備できなくなった。`).sort());
+  assert.deepEqual(g.bag.map(e => e.id).sort(), two.map(it => it.id).sort());
+});
+
 test('経験値が忍者の今のレベルに足りていれば、レベルは変わらず、レベルの行も出ない', () => {
   const { g, c, lines } = setup();
   c.exp = expFor('ninja', 29);
