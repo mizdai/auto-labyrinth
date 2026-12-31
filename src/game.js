@@ -201,7 +201,7 @@ export class Game {
     if (this.onLog) this.onLog(text, cls, fx);
   }
 
-  // 物語の行（迷宮の主のセリフ・討伐・お触れ・制覇後の城下町）：重要なメッセージとして、長めに見せる（main.js の step）
+  // 物語の行（迷宮の主の気配とセリフ・討伐・お触れ・制覇後の城下町）：重要なメッセージとして、長めに見せる（main.js の step）
   tell(text, cls = '') { this.log(text, cls, { important: true }); }
 
   // 呪文で下がっているACの分：戦闘中は全体の分＋1人分（〈魔力の盾〉など）、迷宮では〈守護の聖域〉の分
@@ -1009,7 +1009,7 @@ export class Game {
         if (F.boss && bx === F.boss.x && by === F.boss.y && !this.bossBeaten && !this.bossSensed) {
           this.bossSensed = true;
           if (d !== this.dir) { this.dir = d; yield 1; }
-          this.log('この先から、とてつもなく邪悪な気配が漂ってくる…。', 'bad');
+          this.tell('この先から、とてつもなく邪悪な気配が漂ってくる…。', 'bad');
           yield 2;
           if (!this.bossReady()) {
             this.log(this.bossWorthy() ? '傷を負ったままでは危険だ。手当てをしてから挑もう。' : '今の力では太刀打ちできそうにない。いったん引き返そう。', 'sys');
