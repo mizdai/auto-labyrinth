@@ -11,7 +11,7 @@ import { SPELLS } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { canAct, isAlive } from './character.js';
 import { taste } from './temper.js';
-import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, RECOVERY, WARD_MAX, WARD_MIN_GAIN, AC_BUFF_MAX, wardAdd, killResist } from './combat.js';
+import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, RECOVERY, WARD_MAX, WARD_MIN_GAIN, AC_BUFF_MAX, foeAcRoom, wardAdd, killResist } from './combat.js';
 
 export const UTILITY = {
   on: true,           // true：有用度で選ぶ／false：もとの決まりで選ぶ（比較用）
@@ -182,24 +182,24 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     hurt(v, 1, o.mean * k, o.var * k * k, o.crit);
   };
 
-  // 行動の候補 { act, on（相手になる魔物）, one（そのうち1体だけか）, f（1体への効き目）, ac（ACを上げる群れと量）}
+  // 行動の候補 { act, on（相手になる魔物）, one（そのうち1体だけか）, f（1体への効き目）, acOn（ACを上げる [群れ, 量]）}
   const save = (us) => us.map(v => KEYS.map(k => v[k]));
   const restore = (us, m) => us.forEach((v, i) => KEYS.forEach((k, j) => { v[k] = m[i][j]; }));
   function after(a) {
     const m = save(a.on);
-    for (const x of a.acOn || []) x.ac += a.ac;
+    for (const [x, d] of a.acOn || []) x.ac += d;
     let J = 0;
     const s0 = a.on.reduce((t, v) => t + v.s, 0);
     let s1 = 0;
     if (a.one) for (const v of a.on) { a.f(v); J += loss() / a.on.length; s1 += v.s; restore([v], [m[a.on.indexOf(v)]]); }
     else { for (const v of a.on) a.f(v); J = loss(); s1 = a.on.reduce((t, v) => t + v.s, 0); restore(a.on, m); }
     a.finish = s0 > 0 ? 1 - s1 / s0 : 0;   // 仕留められる見込み
-    for (const x of a.acOn || []) x.ac -= a.ac;
+    for (const [x, d] of a.acOn || []) x.ac -= d;
     return J;
   }
   // 選んだ行動の見込みを、次の仲間のために残す（1体だけなら、狙われる確率で薄める）
   function commit(a) {
-    for (const x of a.acOn || []) x.ac += a.ac;
+    for (const [x, d] of a.acOn || []) x.ac += d;
     const n = a.one ? a.on.length : 1;
     for (const v of a.on) { const m = KEYS.map(k => v[k]); a.f(v); KEYS.forEach((k, j) => { v[k] = m[j] + (v[k] - m[j]) / n; }); }
   }
@@ -315,15 +315,16 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     const live = (x) => x.units.filter(v => v.s > 0.02);
     if (inFront) for (const x of G.slice(0, 2)) if (live(x).length) cands.push({ act: { type: 'fight', group: x.g }, on: live(x), one: true, f: strike(meleeOdds(B, c, x.g, x.ac, V.haste.get(c))), cost: 0 });
     for (const sp of B.surprise === 'party' ? [] : spells.get(c)) {
-      const works = (x) => live(x).length && (affects(sp, x.g) || sp.effect === 'debuff' || sp.effect === 'fear');
+      // ACを上げる呪文：上限まであと何上げられるか（同じターンに仲間が上げる分も含めて数える）
+      const acUp = (x) => (sp.effect === 'debuff' || sp.effect === 'fear' ? Math.min(sp.amount, Math.max(0, foeAcRoom(x.g) - x.ac)) : 0);
+      const works = (x) => live(x).length && (affects(sp, x.g) || acUp(x) > 0);
       if (!['enemy', 'group', 'all'].includes(sp.target) || !G.some(works) || sp.effect === 'unresist') continue;
-      const acUp = sp.effect === 'debuff' || sp.effect === 'fear' ? sp.amount : 0;
       const f = (v) => hit(c, sp, v);
       const sets = sp.target === 'all' ? [G.filter(works)] : G.filter(works).map(x => [x]);
       for (const xs of sets) {
         let on = xs.flatMap(live);
         if (sp.target === 'enemy' && sp.effect === 'stone' && on.some(v => !v.u.stoned)) on = on.filter(v => !v.u.stoned);
-        cands.push({ sp, act: { type: 'spell', spell: sp.id, target: sp.target === 'all' ? undefined : xs[0].g }, on, one: sp.target === 'enemy', f, ac: acUp, acOn: acUp ? xs : [], W: sp.effect === 'drain' ? drained(c, xs[0].g, on) : null, cost: cost(c, sp) });
+        cands.push({ sp, act: { type: 'spell', spell: sp.id, target: sp.target === 'all' ? undefined : xs[0].g }, on, one: sp.target === 'enemy', f, acOn: xs.map(x => [x, acUp(x)]).filter(([, d]) => d > 0), W: sp.effect === 'drain' ? drained(c, xs[0].g, on) : null, cost: cost(c, sp) });
       }
     }
     if (B.surprise !== 'party') for (const sp of spells.get(c)) if (HEALING.includes(sp.effect) ? UTILITY.heal : UTILITY.guard) for (const t of alliesFor(sp, c)) {
