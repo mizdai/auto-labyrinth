@@ -2,7 +2,7 @@
 import { TEMPERS } from './temper.js';
 import { floorName } from './floorname.js';
 import { Game, SAVE_KEY, FORMATIONS, formationKey, formationText, ALIGN_POLICIES, FRIENDLY_POLICIES, RESERVE_MAX } from './game.js';
-import { POLICIES, SPELL_USE, partyLevel, targetFloor, goalOf, goalReachable } from './ai.js';
+import { POLICIES, SPELL_USE, partyLevel, goalOf, goalReachable } from './ai.js';
 import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest, preloadTown } from './render.js';
 import { MONSTERS } from './monsters.js';
 import { untoldUnits } from './combat.js';
@@ -529,23 +529,19 @@ function openInfo(scroll = 0) {
   const st = game.stats;
   const bag = game.bag.map(e => rareHTML(itemName(e))).join('、') || 'なし';
   openModal(`<div class="sheetScroll"><h2>冒険の記録</h2>
-  <table>
-  <tr><td>到達した最深部</td><td>地下${game.deepest}階</td></tr>
-  <tr><td>現在の目標</td><td>地下${targetFloor(game)}階</td></tr>
-  <tr><td>平均レベル</td><td>${partyLevel(game).toFixed(1)}</td></tr>
+  <table class="sec">
   <tr><td>迷宮への出発</td><td>${st.trips}回</td></tr>
   <tr><td>戦闘勝利</td><td>${st.battles}回</td></tr>
   <tr><td>開けた宝箱</td><td>${st.chests}個</td></tr>
   <tr><td>全滅</td><td>${st.wipes}回</td></tr>
-  <tr><td>失われた仲間</td><td>${lostCount()}人</td></tr>
   <tr><td>経過週</td><td>${st.weeks}週</td></tr>
   <tr><td>プレイ開始から</td><td>${fmtTime(Date.now() - st.startedAt)}</td></tr>
-  <tr><td>迷宮制覇</td><td>${game.cleared ? `達成！（迷宮の主の撃破${st.bossKills || 1}回）` : 'まだ'}</td></tr>
+  ${game.cleared ? `<tr><td>迷宮の主を倒した数</td><td>${st.bossKills || 1}回</td></tr>` : ''}
   </table>
   <h3>持ち物 ${game.bag.length}/${BAG_MAX}</h3><div>${bag}</div>
   ${reserveHtml()}
   ${lostHtml()}</div>
-  <div class="navRow"><button id="iCopy">ログをコピー</button><button id="iClose">閉じる</button></div>`, 'sheet');
+  <div class="navRow"><button id="iCopy">ログをコピー</button><button id="iClose">閉じる</button></div>`, 'sheet recordSheet');
   $('#iClose').onclick = closeModal;
   $('#iCopy').onclick = async (e) => {
     const btn = e.currentTarget;

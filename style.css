@@ -149,6 +149,11 @@ body { overscroll-behavior: none; }
 #modalBody table.roster th:nth-child(3), #modalBody table.roster td:nth-child(3) { text-align: right; }
 #modalBody table.roster tr[data-r] { cursor: pointer; }
 #modalBody table.roster tr.dead td { color: #ff7070; } #modalBody table.roster td.ill { color: #e8d060; }
+/* 記録画面：文字の大きさはすべて同じ（ステータス画面・メッセージ欄と同じ13px）にし、見出しは太字だけで示す。見出しを水色にすると、レアの品（.rare1）と紛らわしい */
+#modalBody.recordSheet .sheetScroll, #modalBody.recordSheet .sheetScroll :is(h2, h3, table, .note) { font-size: 13px; line-height: 1.5; }
+#modalBody.recordSheet h2 { margin: 0 0 2px; }
+#modalBody.recordSheet h3 { margin: 14px 0 2px; color: inherit; }
+#modalBody.recordSheet table.sec { margin-top: 0; }
 /* 迷宮の主を倒した印（名前の横） */
 .bossMark { color: #ffc63a; font-size: 0.8em; margin-left: 1px; letter-spacing: -0.5px; }
 /* キャラ詳細の見出しでは、名前と印の間を少し空ける */
