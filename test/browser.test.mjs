@@ -90,7 +90,7 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
   await t.test('新しい冒険が始まり、自動で迷宮へ進む', async () => {
     await page.send('Page.navigate', { url: `${base}/index.html` });
     await page.until("document.querySelectorAll('#party tbody tr[data-i]').length === 6", '仲間が6人表示されない');
-    await page.evaluate("document.querySelector('#btnX4').click()");
+    await page.evaluate("document.querySelector('#btnX2').click()");   // 初めは×4なので、×8になる（×4を押すと×1に落ち、20秒の待ちに間に合わないことがある）
     await page.until(`${logText}.includes('迷宮に入った')`, '迷宮に入らない');
     assert.deepEqual(page.errors, []);
   });
