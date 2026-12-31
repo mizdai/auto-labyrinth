@@ -7,7 +7,7 @@ import { CLASSES, SPELLS, SPELL_BY_ID, OLD_SPELLS, INN_ROOMS, TEMPLE_COST, STAT_
 import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee, RARE_WEIGHT } from './items.js';
 import {
   isAlive, canAct, restoreMP, tryLevelUp, rowOf, itemScore, canEquip,
-  canCast, roleOf, ninjaWantsBare, getNextId, setNextId, maxSlots, charAC, changeClass, charValue, knowsSpell, passWeeks,
+  canCast, roleOf, ninjaWantsBare, getNextId, setNextId, maxSlots, charAC, changeClass, promoteClass, charValue, knowsSpell, passWeeks,
   KINDS, headcountTotals, createRecruit, numAttacks, weaponDice, strBonus,
 } from './character.js';
 import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, THEME_VERSION, firstChangedFloor, OPEN } from './dungeon.js';
@@ -17,7 +17,7 @@ import { MONSTERS } from './monsters.js';
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
 const CROSS_GUESS = 44, LOW_HP = 0.4, LIFT_DETOUR = 12;
 import {
-  shouldReturn, targetFloor, readyFor, campPlan, canCureStone, canCureFallen, partyCondition, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, recruitAlign, rebuilding, retraining,
+  shouldReturn, targetFloor, readyFor, campPlan, canCureStone, canCureFallen, partyCondition, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, promoteTarget, recruitAlign, rebuilding, retraining,
 } from './ai.js';
 
 export const SAVE_KEY = 'autoLabyrinth.save.v1';
@@ -321,8 +321,9 @@ export class Game {
       yield* this.fillParty();
     }
     yield* this.training(); this.leave();
-    yield* this.ninjaArm();   // 外した武器を、このあとの店で仲間が使うか売るかする
     yield* this.identify(); this.leave();
+    yield* this.promote();    // 鑑定でわかった〈盗賊の短刀〉を、装備を整える前に使う
+    yield* this.ninjaArm();   // 外した武器を、このあとの店で仲間が使うか売るかする
     yield* this.shop(); this.leave();
     this.sortParty();
     if (this.onSave) this.onSave();
@@ -659,15 +660,34 @@ export class Game {
   }
 
   // 予備に残すレアの品か：水色・金色の品は、パーティか控えの誰かが装備できるなら、同じ品を1個まで売らずに袋に残す
-  // （転職や仲間の入れ替えで、あとから使い手が現れることがある）
+  // （転職や仲間の入れ替えで、あとから使い手が現れることがある）。〈盗賊の短刀〉は、いま使い手がいなくても1本残す
   isSpare(e) {
     const it = ITEMS[e.id];
     if (!it.rare || it.cursed) return false;
-    if (![...this.party, ...this.reserve].some(c => canEquip(c, it))) return false;
+    if (!it.promote && ![...this.party, ...this.reserve].some(c => canEquip(c, it))) return false;
     return this.bag.filter(x => x.identified && x.id === e.id)[0] === e;
   }
 
   bestScoreFor(c, slot) { const e = c.equip[slot]; return e ? itemScore(c, ITEMS[e.id]) : 0; }
+  // 〈盗賊の短刀〉：鑑定済みのものがあれば、盗賊が装備し、レベルも能力値もそのままで忍者になる。短刀は砕ける。
+  // 誰に使うか（使わないか）は ai.js の promoteTarget が決める
+  *promote() {
+    for (const e of this.bag.filter(x => x.identified && ITEMS[x.id].promote)) {
+      const it = ITEMS[e.id], cls = it.promote;
+      const c = promoteTarget(this, it);
+      if (!c) return;
+      this.log(`${c.name}は${it.name}を装備した。`); yield 1;
+      this.log('短刀に秘められた力が解き放たれた！', 'sys'); yield 1;
+      this.bag.splice(this.bag.indexOf(e), 1);
+      const { removed } = promoteClass(c, cls);
+      addBio(c, `レベル${c.level}で${it.name}の力により${CLASSES[cls].name}に転職`);
+      if (c.goal === cls) c.goal = 'auto';
+      this.log(`${c.name}は${CLASSES[cls].name}になった！`, 'good', FXP([c], 'lvup')); yield 1;
+      this.log(`${it.name}は砕け散った。`); yield 1;
+      for (const x of removed) this.bag.push(x);
+      if (removed.length) { this.log(`${removed.map(x => itemName(x)).join('、')}は装備できなくなり、袋にしまった。`); yield 1; }
+    }
+  }
   // 忍者：Lv15から素手で戦う（武器は外して袋に入れる）。羅刹の爪だけは手にはめて戦う
   *ninjaArm() {
     // 以前の版の保存データで、忍者が別に持ち歩いていた武器を袋に移す

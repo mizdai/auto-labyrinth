@@ -3,7 +3,7 @@ import { SPELLS, SPELL_BY_ID, TEMPLE_COST } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { ITEMS, BAG_MAX } from './items.js';
 import { R, diceAvg } from './rng.js';
-import { isAlive, isHealthy, canAct, canCast, mpRatio, maxSlots } from './character.js';
+import { canEquip, isAlive, isHealthy, canAct, canCast, mpRatio, maxSlots, restarts } from './character.js';
 import { UTILITY, makePlanner } from './utility.js';
 import { enemyPressure, WARD_MAX, WARD_MIN_GAIN, meleeYield, spellHitChance, acRoom } from './combat.js';
 
@@ -351,15 +351,15 @@ export function partyLevel(game) {
   const al = game.party.filter(isAlive);
   return al.length ? al.reduce((s, c) => s + c.level, 0) / al.length : 0;
 }
-// 迷宮の主に挑むかを決めるときの平均レベル：転職してもHPと呪文は残るので、転職1回につき1レベル高く見る
+// 迷宮の主に挑むかを決めるときの平均レベル：転職してもHPと呪文は残るので、レベル1からやり直した転職1回につき1レベル高く見る
 export function strengthLevel(game) {
   const al = game.party.filter(isAlive);
-  return al.length ? al.reduce((s, c) => s + c.level + (c.history || []).length, 0) / al.length : 0;
+  return al.length ? al.reduce((s, c) => s + c.level + restarts(c), 0) / al.length : 0;
 }
 // その階に挑むのに必要な平均レベル（seasonedLevel の平均と比べる）
 export function recommendedLevel(floor) { return [0, 1, 3, 5, 7, 8, 9, 11, 12, 13, 15][floor] || 15; }
-// 下りる階を決めるときのレベル（平均・最低とも）：転職した仲間はHPと呪文を引き継いでいるので、転職1回につき2レベル高く見る
-const seasonedLevel = (c) => c.level + 2 * (c.history || []).length;
+// 下りる階を決めるときのレベル（平均・最低とも）：転職した仲間はHPと呪文を引き継いでいるので、レベル1からやり直した転職1回につき2レベル高く見る
+const seasonedLevel = (c) => c.level + 2 * restarts(c);
 // その階に連れて行ける最低レベル（全員がこれ以上であること）
 export function minimumLevel(floor) { return Math.max(1, recommendedLevel(floor) - 4); }
 // 平均を出すとき、いちばん低い仲間よりこれを超えて高い分は数えない。
@@ -685,6 +685,12 @@ export function friendlyChoice(game, group) {
   if (al.some(c => wantsAlign(c, 'G'))) p -= 0.4;
   if (al.some(c => wantsAlign(c, 'E'))) p += 0.3;
   return R.chance(Math.max(0.05, Math.min(0.9, p))) ? 'fight' : 'leave';
+}
+// 転職のための品（〈盗賊の短刀〉）を使う仲間を決める。使わないなら null（品は袋に残る）。
+// 目標の職業が「おまかせ」かその職業の使い手がいれば、すぐに使う（いちばんレベルの高い仲間）。「転職しない」やほかの職業にしている仲間には使わない
+export function promoteTarget(game, item) {
+  return game.party.filter(c => c.status === 'ok' && canEquip(c, item) && ['auto', item.promote].includes(goalOf(c)))
+    .sort((a, b) => b.level - a.level)[0] || null;
 }
 export function classChangePlan(game) {
   const P = game.party;
