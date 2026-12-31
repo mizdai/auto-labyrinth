@@ -677,7 +677,7 @@ export class Game {
       const c = promoteTarget(this, it);
       if (!c) return;
       this.log(`${c.name}は${it.name}を装備した。`); yield 1;
-      this.log('苦無に秘められた力が解き放たれた！', 'sys'); yield 1;
+      this.log(`${it.name}に秘められた力が解き放たれた！`, 'sys'); yield 1;
       this.bag.splice(this.bag.indexOf(e), 1);
       const { removed } = promoteClass(c, cls);
       addBio(c, `レベル${c.level}で${it.name}の力により${CLASSES[cls].name}に転職`);
