@@ -113,7 +113,7 @@ const logResults = (game, { aimed, was }, hit, did, kind) => {
 };
 const addHit = (hit, g, u) => hit.set(g, [...(hit.get(g) || []), u]);
 
-// ターンの終わりごとに、自然に治る確率（敵も味方も同じ。平均は、かかったターンも数えて、呪文封じ4ターン・恐怖2.5ターン・眠り2ターン）
+// ターンの終わりごとに、自然に治る確率（敵も味方も同じ。平均は、かかったターンも数えて、沈黙4ターン・恐怖2.5ターン・眠り2ターン）
 export const RECOVERY = { silence: 0.25, fear: 0.4, sleep: 0.5 };
 
 // 「素早い」魔物（swift）の、行動順の補正
@@ -209,12 +209,12 @@ export function* battle(game, groups, opts = {}) {
     logEach(game, woke.filter(c => c.status === 'asleep'), 'は目を覚ました。', '', c => { c.status = 'ok'; }, 'heal');
     // 倒れたり眠ったりしている仲間の恐怖は、何も言わずに消える
     for (const c of calmed) if (c.status === 'ok') logEach(game, [c], 'は恐怖から立ち直った。', '', () => { c._afraid = 0; }, 'heal'); else c._afraid = 0;
-    // 呪文封じが解けたことは、封じられたときと同じく、仲間なら誰の分も伝える（状態欄と行をそろえる）。動けない仲間と、呪文を使わない魔物の分は、何も言わずに消える
-    for (const c of voiced) if (c.status === 'ok') logEach(game, [c], 'は呪文を唱えられるようになった。', '', () => { c._silenced = false; }, 'heal'); else c._silenced = false;
+    // 沈黙が解けたことは、沈黙したときと同じく、仲間なら誰の分も伝える（状態欄と行をそろえる）。動けない仲間と、呪文を使わない魔物の分は、何も言わずに消える
+    for (const c of voiced) if (c.status === 'ok') logEach(game, [c], 'は声が出るようになった。', '', () => { c._silenced = false; }, 'heal'); else c._silenced = false;
     for (const g of B.groups) {
       const us = liveUnits(g).filter(u => u.voiced);
       for (const u of g.units) u.voiced = false;
-      if (us.length && castRate(g.mon)) game.log(`${g.mon.name}${us.length}体が呪文を唱えられるようになった。`, 'bad', FX(null, [[G(g), 'heal']]));
+      if (us.length && castRate(g.mon)) game.log(`${g.mon.name}${us.length}体は声が出るようになった。`, 'bad', FX(null, [[G(g), 'heal']]));
     }
     // 魔物の眠り・麻痺・石化は1体ずつの番で解けるが、動けるのは次のターンからなので、群れごとに1行にまとめて伝える
     for (const g of B.groups) {
@@ -473,7 +473,7 @@ function* castSpell(game, B, c, sp, target) {
       if (!gs.length) return;
       const at = aimAt(gs), hit = new Map();
       for (const g of gs) for (const u of liveUnits(g)) if (!(isResisted(B, g)) && R.chance(vsMon(sp, c, g.mon))) { u.silenced = true; addHit(hit, g, u); }
-      logResults(game, at, hit, 'の呪文を封じた', 'st');
+      logResults(game, at, hit, 'は声が出なくなった', 'st');
       yield 1; return;
     }
     case 'death': {
@@ -567,7 +567,7 @@ function* castSpell(game, B, c, sp, target) {
       yield 1; return;
     }
     case 'chaos': {
-      // 敵1体ごとに、大きなダメージ・即死・眠り・麻痺・呪文封じ・恐怖・石化のどれかをランダムに起こす（ボスには効かない）
+      // 敵1体ごとに、大きなダメージ・即死・眠り・麻痺・沈黙・恐怖・石化のどれかをランダムに起こす（ボスには効かない）
       const { aimed } = aimAt(liveGroups(B)), struck = [];
       for (const g of liveGroups(B)) for (const u of liveUnits(g)) if (!g.mon.flags.boss && !isResisted(B, g) && R.chance(vsMon(sp, c, g.mon))) struck.push([g, u, chaosKinds()]);
       const did = new Map();   // 結果 → グループ → 魔物の配列
@@ -582,7 +582,7 @@ function* castSpell(game, B, c, sp, target) {
         if (u.hp <= 0) continue;
         if (ks.has('asleep') && !g.mon.flags.noSleep) { u.asleep = 1; hit(g, u, 'を眠らせた'); }
         if (ks.has('paralyzed')) { bind(u, 'paralyzed'); hit(g, u, 'を麻痺させた'); }
-        if (ks.has('silenced')) { u.silenced = true; hit(g, u, 'の呪文を封じた'); }
+        if (ks.has('silenced')) { u.silenced = true; hit(g, u, 'は声が出なくなった'); }
         if (ks.has('afraid')) { u.afraid = 1; hit(g, u, 'を怯えさせた'); }
         if (ks.has('stoned') && !g.mon.flags.noStone) { bind(u, 'stoned'); hit(g, u, 'を石にした'); }
       }
@@ -747,7 +747,7 @@ export function enemyPressure(game, B) {
 // 魔物1体の1行動が味方に与える損失の見込み（有用度で行動を選ぶAIの物差し。単位は「仲間1人の死」＝1）。
 // ダメージは、受けた仲間の残りHPに対する割合で数え、状態異常は LOSS_OF の重みで数える。
 // V は味方の側の見込み（partyAC・ward と、仲間ごとの hp・ac の Map）。省くと、いまの状態で見る。
-// 返す値は、魔物の残りHPと呪文封じの確率から損失を出す関数。下の monsterAction の決まりに合わせている
+// 返す値は、魔物の残りHPと沈黙の確率から損失を出す関数。下の monsterAction の決まりに合わせている
 export const LOSS_OF = { stone: 0.5, paralyze: 0.4, drain: 0.3, sleep: 0.2, silence: 0.15, afraid: 0.15, poison: 0.05, weaken: 0.2, heal: 0.15, guard: 0.05 };
 const BACK_MELEE = 0.5;   // 打撃の届かない後ろの群れ：前が倒れれば出てくるので、打撃を半分に数える
 export function monsterThreat(game, B, g, idx, V = B) {
@@ -883,7 +883,7 @@ function* monsterAction(game, B, g, u) {
     if (sp.single) { const t = R.pick(alive); if (t) damageChar(game, t, spellHit(t, sp.single)); }
     else if (sp.all) damageParty(game, alive.map(t => [t, spellHit(t, sp.all)]));
     else if (sp.sleep) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は眠ってしまった。', 'bad', become('asleep')); else game.log('パーティには効かなかった。'); }
-    else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は呪文を封じられた。', 'bad', t => { t._silenced = true; }); else game.log('パーティには効かなかった。'); }
+    else if (sp.silence) { const hit = []; for (const t of alive) if (R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は声が出なくなった。', 'bad', t => { t._silenced = true; }); else game.log('パーティには効かなかった。'); }
     else if (sp.paralyze) { const hit = []; for (const t of alive) if (t.status === 'ok' && R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は麻痺した！', 'bad', become('paralyzed')); else game.log('パーティには効かなかった。'); }
     else if (sp.stone) { const hit = []; for (const t of alive) if (t.status !== 'stoned' && R.chance(statusChance(sp.id, m.lv, t.level))) hit.push(t); if (hit.length) logEach(game, hit, 'は石になった！', 'bad', become('stoned')); else game.log('パーティには効かなかった。'); }
     else if (sp.weaken) {
@@ -903,7 +903,7 @@ function* monsterAction(game, B, g, u) {
       for (const t of slain) takeLife(game, t);
       const burnt = struck.filter(([t, ks]) => isAlive(t) && ks.has('damage')).map(([t]) => [t, spellHit(t, sp.burn)]);
       damageParty(game, burnt);
-      const DID = { asleep: 'は眠ってしまった。', paralyzed: 'は麻痺した！', silenced: 'は呪文を封じられた。', afraid: 'は怯えた。', stoned: 'は石になった！' };
+      const DID = { asleep: 'は眠ってしまった。', paralyzed: 'は麻痺した！', silenced: 'は声が出なくなった。', afraid: 'は怯えた。', stoned: 'は石になった！' };
       let any = false;
       for (const k in DID) for (const [t, ks] of struck) {
         if (!isAlive(t) || !ks.has(k)) continue;

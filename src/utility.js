@@ -3,7 +3,7 @@
 // 物差しは「この先、味方が受ける損失の見込み」（仲間1人の死＝1）。いまの敵を、手ごわいものから順に倒していくと考え、
 //   損失 J ＝ Σ（魔物が1ターンに与える損失 ×（倒れるまでのターン − 動けないターン））
 // とする。行動の有用度 ＝（いまの J − その行動のあとの J の見込み）− 呪文の回数の値打ち。
-// 倒す・削る・止める・封じる・弱らせるは、どれも J を減らす量として同じ単位になる。
+// 倒す・削る・止める・沈黙させる・弱らせるは、どれも J を減らす量として同じ単位になる。
 // 守りと回復は、味方の側の見込み（AC・障壁・残りHP・動ける人数）を変えて J を見積もり直す。
 // 効き目は呪文のデータ（effect・dice・target・成功率）と魔物の性質から出し、呪文ごとの特例は書かない。
 import { diceAvg, R } from './rng.js';
@@ -60,7 +60,7 @@ const killP = (hp, mean, v) => (v > 0 ? upper((hp - 0.5 - mean) / Math.sqrt(v)) 
 
 export function makePlanner(game, B, groups, { usable, affects, mult }) {
   const party = game.party, H = UTILITY.horizon;
-  // いまの魔物の見込み。s：残っている確率、h：残りHP、bs・bh：動けないターン（眠り・それ以外）、soft・stone：その状態の確率、sil：呪文封じの確率
+  // いまの魔物の見込み。s：残っている確率、h：残りHP、bs・bh：動けないターン（眠り・それ以外）、soft・stone：その状態の確率、sil：沈黙の確率
   // 味方の側の見込み。守りや回復の呪文は、ここを変えて損失を見積もり直す。up：治って動けるようになる仲間
   let V = { partyAC: B.partyAC, ward: B.ward || 0, resistCut: B.resistCut || 0, hp: new Map(party.map(c => [c, c.hp])), ac: new Map(party.map(c => [c, c._acBuff || 0])), haste: new Map(party.map(c => [c, c._haste || 0])), up: new Set() };
   const able = (c) => canAct(c) || V.up.has(c);
@@ -125,7 +125,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       const v = U[i];
       t += v.s * D[i];
       const E = H * (1 - Math.exp(-t / H));
-      // 呪文封じはターンの終わりごとに解けうるので、見通すあいだのうち、封じられている見込みの割合だけ効くと数える
+      // 沈黙はターンの終わりごとに解けうるので、見通すあいだのうち、沈黙している見込みの割合だけ効くと数える
       const sealed = v.sil ? v.x.threat(v.h, v.sil * Math.min(1, (1 - (1 - RECOVERY.silence) ** t) / RECOVERY.silence / E)) : T[i];
       J += v.s * sealed * Math.max(0, E - Math.max(v.bs * UTILITY.sleepKeep, v.bh) * UTILITY.bindWorth);
     }
