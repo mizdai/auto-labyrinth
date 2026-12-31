@@ -1,6 +1,7 @@
 // 盗賊の苦無：鑑定のあと、装備を整える前に、盗賊が装備して忍者になる
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Game } from '../src/game.js';
 import { ITEMS } from '../src/items.js';
 import { restarts, expFor, drainLevel, tryLevelUp } from '../src/character.js';
@@ -84,4 +85,10 @@ test('「転職しない」盗賊には使わず、売らずに残す。使い�
   b.g.bag.push({ id: KNIFE, identified: true });
   run(b.g.promote()); run(b.g.shop());
   assert.equal(b.g.bag.filter(e => e.id === KNIFE).length, 1);
+});
+
+test('外れた装備の行は、画面で重要なメッセージとして扱われる', () => {
+  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const important = new RegExp(/const IMPORTANT = \/(.+)\/;/.exec(src)[1]);
+  assert.match('不落の盾は装備できなくなったので、外した。', important);
 });

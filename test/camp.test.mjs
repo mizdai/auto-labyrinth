@@ -145,7 +145,7 @@ for (const [status, name] of [['dead', '倒れた'], ['stoned', '石化した'],
   test(`${name}仲間を野営で治せるなら、帰還を決める前に治し、寺院へは帰らない`, () => {
     const { g, hurt, lines } = fallenRun(status, [9, 9, 9, 9, 9, 9, 9]);
     assert.equal(hurt.status, 'ok', lines.join('\n'));
-    assert.ok(!lines.some(t => t.includes('寺院へ運ぶため')), lines.join('\n'));
+    assert.ok(!lines.some(t => t.includes('仲間の治療が必要だ')), lines.join('\n'));
     assert.notEqual(g.mode, 'return');
   });
 }
@@ -171,7 +171,7 @@ test('野営で手当てした直後にまた傷を負っても、歩き出す�
 
 test('倒れた仲間を治す呪文がなければ、寺院へ運ぶために引き返す', () => {
   const { g, lines } = fallenRun('dead', [9, 9, 9, 9, 0, 0, 0]);
-  assert.ok(lines.includes('倒れた仲間を寺院へ運ぶため、地上へ引き返す。'), lines.join('\n'));
+  assert.ok(lines.includes('仲間の治療が必要だ。地上へ引き返す。'), lines.join('\n'));
   assert.equal(g.mode, 'return');
 });
 
@@ -208,8 +208,8 @@ test('毒を治しに帰るときは名前を並べず、宿屋に泊まると�
   const cured = g.party.filter(c => c.poison).map(c => `${c.name}の毒が治った。`);
   const it = g.dungeon();
   for (let i = 0; i < 40 && g.mode !== 'return'; i++) it.next();
-  assert.ok(lines.includes('仲間の毒を治すため、地上へ引き返す。'), lines.join('\n'));
-  assert.equal(g.goalText(), '仲間の毒を治すため帰還する');
+  assert.ok(lines.includes('仲間の治療が必要だ。地上へ引き返す。'), lines.join('\n'));
+  assert.equal(g.goalText(), '仲間の治療をするため帰還する');
   g.location = 'town';
   for (const _ of g.town());
   assert.deepEqual(lines.filter(t => t.endsWith('の毒が治った。')).sort(), cured.sort(), lines.join('\n'));

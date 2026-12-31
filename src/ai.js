@@ -365,15 +365,14 @@ export function minimumLevel(floor) { return Math.max(1, recommendedLevel(floor)
 // 平均を出すとき、いちばん低い仲間よりこれを超えて高い分は数えない。
 // 全滅のあと高レベルの1人だけが残り、ほかが新人ばかりのとき、平均だけが高くなって新人に無理な階へ下りるのを防ぐ
 const LEVEL_GAP_MAX = 6;
-// avgOnly：いちばん低い仲間に合わせた条件（最低レベルと、平均の上限）を見ない（表示用：「鍛え直す」の判定）
-export function readyFor(game, floor, avgOnly = false) {
+export function readyFor(game, floor) {
   const margin = policy(game).levelMargin;
   const al = game.party.filter(isAlive);
   const levels = al.map(seasonedLevel);
   const weakest = al.length ? Math.min(...levels) : 0;
-  const counted = avgOnly ? levels : levels.map(v => Math.min(v, weakest + LEVEL_GAP_MAX));
+  const counted = levels.map(v => Math.min(v, weakest + LEVEL_GAP_MAX));
   const avg = al.length ? counted.reduce((s, v) => s + v, 0) / al.length : 0;
-  return avg >= recommendedLevel(floor) + margin && (avgOnly || weakest >= minimumLevel(floor) + Math.min(0, margin));
+  return avg >= recommendedLevel(floor) + margin && weakest >= minimumLevel(floor) + Math.min(0, margin);
 }
 // 行き先の設定（game.settings.dest）：'auto'（おまかせ：安全に行ける最深部）・'random'（到達済みの階からランダム）・
 // 数字（開始の階：まずその階へ行き、そこからはおまかせと同じく、安全に行ける階まで下りていく。開始の階は安全かどうかに関係なく指定どおり）
@@ -385,10 +384,10 @@ export function targetFloor(game) {
   return autoTargetFloor(game);
 }
 // レベルだけで決まる目標の階（お金のことは考えない）
-function levelTargetFloor(game, avgOnly = false) {
+function levelTargetFloor(game) {
   let f = 1;
   const deepest = game.deepest || 1;
-  while (f < Math.min(10, deepest + 1) && readyFor(game, f + 1, avgOnly)) f++;
+  while (f < Math.min(10, deepest + 1) && readyFor(game, f + 1)) f++;
   return f;
 }
 function autoTargetFloor(game) {
@@ -397,13 +396,9 @@ function autoTargetFloor(game) {
   const min = game.stats.wipes ? POOR_FLOOR_MIN : POOR_FLOOR_MIN_UNBEATEN;
   return Math.max(Math.min(f, min), f - povertyMargin(game));
 }
-// お金が足りないせいで、目標の階を浅くしているか（表示用：「体制を整える」）
+// お金が足りないせいで、目標の階を浅くしているか（表示用：「態勢を整える」）
 export function rebuilding(game) {
   return targetFloor(game) < levelTargetFloor(game) && povertyMargin(game) > 0;
-}
-// レベルの低い仲間（転職直後など）に合わせて、目標の階を浅くしているか（表示用：「鍛え直す」）
-export function retraining(game) {
-  return levelTargetFloor(game) < levelTargetFloor(game, true);
 }
 // 貧乏でも、この階までは足止めしない（1〜2階は稼ぎが少なすぎて、かえって抜け出せない）。
 // まだ一度も全滅していないうちは5階まで進む（蘇生代が貯まるのを待って、育ちすぎたまま3階に留まらないように）。
@@ -431,11 +426,13 @@ export function partyCondition(game) {
 
 // 野営で唱えられる癒やしの呪文がなく、HPの合計がこの割合を切っていたら、地上へ引き返す
 const HEAL_OUT_HP = 0.65;
+// 地上へ引き返す理由（なければ null）。ログの「〇〇。地上へ引き返す。」と、情報欄の目標（game.js の goalText）に使う
+const NEED_CURE = '仲間の治療が必要だ';
 export function shouldReturn(game) {
   const P = policy(game);
   const c = partyCondition(game);
   if (c.able <= 3) return '仲間を多く失った';
-  if (c.bad && game.floor >= 1) return '倒れた仲間を寺院へ運ぶため';
+  if (c.bad && game.floor >= 1) return NEED_CURE;
   const lowLv = partyLevel(game) < 4;
   if (c.hp < (lowLv ? Math.max(P.retreatHp, 0.65) : P.retreatHp)) return '傷が深い';
   const healAvail = game.party.some(x => canAct(x) && bestHeal(x, 1)) || game.bag.some(e => e.identified && ITEMS[e.id].use === 'heal');
@@ -443,12 +440,12 @@ export function shouldReturn(game) {
   if (c.hasHealer && c.healMP < 0.15 && c.hp < 0.8) return '回復の呪文が尽きた';
   // 残りMPには攻撃の呪文なども混ざるので、癒やしの呪文を実際に唱えられるかも見る
   if (c.hasHealer && c.hp < HEAL_OUT_HP && !canHealInCamp(game)) return '回復の呪文が尽きた';
-  if (c.mageMP < 0.1 && game.floor >= 3 && c.hp < 0.9) return '呪文が尽きた';
+  if (c.mageMP < 0.1 && game.floor >= 3 && c.hp < 0.9) return '戦うための呪文が尽きた';
   // 回復も攻撃も呪文がほぼ空なら、階やHPに関係なく戻る（呪文は宿屋でしか戻らない）
-  if (c.hasHealer && c.healMP < 0.15 && c.mageMP < 0.15) return '呪文が尽きた';
+  if (c.hasHealer && c.healMP < 0.15 && c.mageMP < 0.15) return '戦うための呪文が尽きた';
   // 袋がいっぱいで、未鑑定の品を抱えているなら、売りに戻る（町を出たときすでにいっぱいだった場合は、戻っても片付かないので戻らない）
-  if (game.bag.length >= BAG_MAX && !game.bagFullAtStart && game.bag.some(e => !e.identified)) return '持ち物がいっぱい';
-  if (game.party.some(x => x.poison) && !game.party.some(x => canCast(x, SPELL_BY_ID.gedoku)) && !game.bag.some(e => e.identified && ITEMS[e.id].use === 'cure')) return '仲間の毒を治すため';
+  if (game.bag.length >= BAG_MAX && !game.bagFullAtStart && game.bag.some(e => !e.identified)) return '持ち物がいっぱいだ';
+  if (game.party.some(x => x.poison) && !game.party.some(x => canCast(x, SPELL_BY_ID.gedoku)) && !game.bag.some(e => e.identified && ITEMS[e.id].use === 'cure')) return NEED_CURE;
   // レベル上げ：宿屋で上がるはずのレベルがたまっていたら戻る
   {
     const al = game.party.filter(isAlive);
@@ -460,7 +457,7 @@ export function shouldReturn(game) {
     // 「遅れている仲間」は、平均より3以上低く、かつ平均の7割以下（職業ごとの上がり方の差では反応しない）。
     // その仲間に2レベル分たまったら戻る（1レベルごとに戻ると往復が多すぎるため）
     const lagging = (x) => x.level <= Math.min(avg - 3, avg * 0.7);
-    if (ready.some(x => lagging(x) && pending(x) >= 2) || (!strongEnough && ready.some(x => pending(x) >= 3))) return 'レベルアップのため';
+    if (ready.some(x => lagging(x) && pending(x) >= 2) || (!strongEnough && ready.some(x => pending(x) >= 3))) return '十分な経験を積んだ';
   }
   return null;
 }

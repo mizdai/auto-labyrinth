@@ -45,7 +45,7 @@ test('司教がいなければ、店主への依頼から始まる', () => {
 
 test('お金が足りず1個も頼めなければ、依頼の行は出ない', () => {
   const { lines, shop } = identifyLog({ bishops: 0, items: [A.id], gold: 0 });
-  assert.deepEqual(lines, [shop, '所持金が少ないので、1個は鑑定をあきらめた。']);
+  assert.deepEqual(lines, [shop, '所持金が少ないので、1個は鑑定を諦めた。']);
 });
 
 test('未鑑定の品がなければ、何も出ない', () => {

@@ -17,7 +17,7 @@ import { MONSTERS } from './monsters.js';
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
 const CROSS_GUESS = 44, LOW_HP = 0.4, LIFT_DETOUR = 12;
 import {
-  shouldReturn, targetFloor, readyFor, campPlan, canCureStone, canCureFallen, partyCondition, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, promoteTarget, recruitAlign, rebuilding, retraining,
+  shouldReturn, targetFloor, readyFor, campPlan, canCureStone, canCureFallen, partyCondition, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, promoteTarget, recruitAlign, rebuilding,
 } from './ai.js';
 
 export const SAVE_KEY = 'autoLabyrinth.save.v1';
@@ -114,10 +114,18 @@ export const RESERVE_MAX = 20;   // 控えの冒険者の上限（町に戻っ�
 // 失われた冒険者の記録の上限（超えたら古い順に消し、人数だけが残る）。1人およそ900字で、保存が大きくなりすぎないように
 export const LOST_MAX = 300;
 
+// 帰り道で、逃げた玄室を通るしかないとき：入り直すときと、帰還の呪文を唱えるときに出す文
+const CANT_AVOID = '帰るにはこの部屋を避けられない。';
 // 帰り道で、逃げた玄室に入り直してからも、逃げてよい回数
 const LAIR_RETRY = 2;
 // 逃げた玄室に入り直すのに要る、HPの合計の割合と、呪文の残り（回復・攻撃それぞれの割合）
 const LAIR_RETRY_HP = 0.8, LAIR_RETRY_MP = 0.3;
+// 引き返す理由のうち、情報欄の目標で「〇〇ので帰還する」と書けないもの（下の2行は、以前の版のセーブに残っている理由）
+const WHY_GOAL = {
+  '仲間の治療が必要だ': '仲間の治療をするため', '持ち物がいっぱいだ': '持ち物がいっぱいなので',
+  '倒れた仲間を寺院へ運ぶため': '仲間の治療をするため', '毒を治すため': '仲間の治療をするため', '仲間の毒を治すため': '仲間の治療をするため',
+  '持ち物がいっぱい': '持ち物がいっぱいなので', 'レベルアップのため': '十分な経験を積んだので',
+};
 // 迷宮の主に挑むのに要る、HPの合計の割合（これを超える）と、呪文の残り（回復・攻撃それぞれの割合）
 const BOSS_HP = 0.9, BOSS_MP = 0.3;
 
@@ -429,7 +437,8 @@ export class Game {
         this.reserve.splice(this.reserve.indexOf(r), 1);
         this.reserve.push(weaker);
         addBio(r, 'パーティに復帰'); addBio(weaker, 'パーティを離れ、酒場で待機');
-        this.log(`${r.name}がパーティに復帰し、${weaker.name}は酒場で待機することになった。`);
+        this.logRejoin(r);
+        this.log(`${weaker.name}は酒場で待機することになった。`);
         yield 1;
       }
     }
@@ -442,6 +451,8 @@ export class Game {
       yield 1;
     }
   }
+
+  logRejoin(c) { this.log(`${c.name}がパーティに復帰した。`, 'sys'); }
 
   *fillParty() {
     // 治せなかった仲間は控えへ
@@ -467,7 +478,7 @@ export class Game {
         this.reserve.splice(this.reserve.indexOf(back), 1);
         this.party.push(back);
         addBio(back, 'パーティに復帰');
-        this.log(`${back.name}がパーティに復帰した。`, 'sys');
+        this.logRejoin(back);
         yield 1;
         continue;
       }
@@ -664,7 +675,7 @@ export class Game {
       }
     }
     if (paid > 1) { this.log(`鑑定料は${paid}個で合計${fees}Gだった。`); yield 1; }
-    if (gaveUp) { this.log(`所持金が少ないので、${gaveUp}個は鑑定をあきらめた。`); yield 1; }
+    if (gaveUp) { this.log(`所持金が少ないので、${gaveUp}個は鑑定を諦めた。`); yield 1; }
     yield* this.logSales('不要な品を売った。', sales);
   }
   // 袋の品を商店に売る（売値は値段の半分、呪いの品は1G）。売った品は店に並ぶ
@@ -829,7 +840,7 @@ export class Game {
       this.gold += 1; n++;
       if (it.floor > 0 && !it.cursed) this.stock[e.id] = (this.stock[e.id] || 0) + 1;
     }
-    if (n) { this.log(`持ち物を整理し、未鑑定の品${n}個を${n}Gで手放した。`); yield 1; }
+    if (n) { this.log(`持ち物を整理した。未鑑定の品${n}個を${n}Gで手放した。`); yield 1; }
   }
 
   equipFromBag() {
@@ -901,8 +912,7 @@ export class Game {
       if (this.mode !== 'return') {
         const why = shouldReturn(this);
         if (why) {
-          this.mode = 'return'; this.returnWhy = why;
-          this.log(`${why}、地上へ引き返す。`, 'sys');
+          this.turnBack(why);
           yield 1;
           if (this.floor >= 3 && (yield* this.castReturn())) return;
         }
@@ -1021,12 +1031,12 @@ export class Game {
         if (entering && nlid === mustLair) {
           const pc = partyCondition(this), last = this.lairsFled.filter(l => l === nlid).length > LAIR_RETRY;
           const spent = last || pc.bad || pc.able < this.party.length || (pc.hasHealer && pc.healMP < LAIR_RETRY_MP) || pc.mageMP < LAIR_RETRY_MP;
-          if (spent && (yield* this.castReturn('帰り道はここしかない。'))) return;
+          if (spent && (yield* this.castReturn(CANT_AVOID))) return;
           if (this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp)) {
             const did = yield* this.camp(1.0);
             if (did) continue;
           }
-          if (pc.hp < LAIR_RETRY_HP && (yield* this.castReturn('帰り道はここしかない。'))) return;
+          if (pc.hp < LAIR_RETRY_HP && (yield* this.castReturn(CANT_AVOID))) return;
         } else if (entering && partyCondition(this).hp < 0.8) {
           const did = yield* this.camp();
           if (did) continue;
@@ -1041,11 +1051,11 @@ export class Game {
           this.tell('この先から、とてつもなく邪悪な気配が漂ってくる…。', 'bad');
           yield 2;
           if (!this.bossReady()) {
-            this.log(this.bossWorthy() ? '傷を負ったままでは危険だ。手当てをしてから挑もう。' : '今の力では太刀打ちできそうにない。いったん引き返そう。', 'sys');
+            this.log(this.bossWorthy() ? '傷を負ったままでは危険だ。いったん引き返す。' : 'いまの力では太刀打ちできそうにない。いったん引き返す。', 'sys');
             yield 2;
             continue;
           }
-          this.log('覚悟を決めて、足を踏み入れた。', 'sys');
+          this.log('覚悟を決めて、部屋に足を踏み入れた。', 'sys');
           yield 1;
         }
       }
@@ -1123,8 +1133,8 @@ export class Game {
         const must = fromOutside && enteredLair === mustLair;
         const fledN = this.lairsFled.filter(l => l === enteredLair).length;   // この玄室から逃げた回数（最初の1回を含む）
         const forced = must && fledN > LAIR_RETRY;
-        this.log(forced ? '帰り道はここしかない。もう退かないと覚悟を決め、全力で踏み込んだ。'
-          : must ? '帰り道はここしかない。危なければ退くつもりで踏み込んだ。' : '玄室に入った。', 'sys');
+        this.log(forced ? 'もう退かないと覚悟を決めて、踏み込んだ。'
+          : must ? `${CANT_AVOID}もう一度、踏み込んだ。` : '玄室に入った。', 'sys');
         yield 1;
         res = yield* battle(this, makeEncounter(this.floor, { lair: true, seed: this.seed }), { lair: true, noRun: forced });
         if (res.result === 'win' || res.result === 'peace') this.lairsCleared.push(enteredLair);
@@ -1133,10 +1143,7 @@ export class Game {
           fledExploring = this.mode !== 'return';
           if (!fledExploring || !fledN) this.lairsFled.push(enteredLair);
           // 探索中にどうするかは、1歩下がって手当てをしてから決める（下を参照）
-          if (!fledExploring) {
-            if (!fledN) this.log('この玄室は避けて進もう。', 'sys');
-            else if (must) this.log(fledN < LAIR_RETRY ? '態勢を立て直して、もう一度挑もう。' : '次に踏み込むときは、もう退けない。', 'sys');
-          }
+          if (!fledExploring && must && fledN < LAIR_RETRY) this.logRetry();
         }
       } else if (cell.type === 'boss' && !this.bossBeaten) {
         const bossId = this.currentBoss();
@@ -1162,12 +1169,11 @@ export class Game {
           yield* this.camp(1.0);
           const why = this.lairUnready();
           if (why) {
-            this.mode = 'return'; this.returnWhy = why;
-            this.log(`${why}。いったん町へ戻ろう。`, 'sys');
+            this.turnBack(why);
             yield 1;
             if (this.floor >= 3 && (yield* this.castReturn())) return;
           } else {
-            this.log('態勢を立て直して、もう一度挑もう。', 'sys');
+            this.logRetry();
             yield 1;
           }
         }
@@ -1190,6 +1196,13 @@ export class Game {
 
   // 帰り道で避ける玄室：一度逃げて、まだ倒していないもの（探索中は避けず、態勢が整えば再挑戦する）
   fledLair(id) { return this.mode === 'return' && this.lairsFled.includes(id) && !this.lairsCleared.includes(id); }
+
+  logRetry() { this.log('態勢を立て直して、もう一度挑む。', 'sys'); }
+  // 探索をやめて地上へ引き返すと決める
+  turnBack(why) {
+    this.mode = 'return'; this.returnWhy = why;
+    this.log(`${why}。地上へ引き返す。`, 'sys');
+  }
 
   // 逃げた玄室に再挑戦できる態勢か。整っていなければその理由、整っていれば null
   lairUnready() {
@@ -1223,12 +1236,13 @@ export class Game {
   }
 
   // 帰還の呪文（〈帰還の祈り〉・〈転移の門〉）で地上へ。唱えられる仲間がいなければ false
-  *castReturn(prefix = '') {
+  *castReturn(reason = '') {
     if (this.markPending) return false;   // 迷宮の主の首の呪いが、帰還の呪文を拒む
     const caster = this.party.find(c => canCast(c, SPELL_BY_ID.kikan)) || this.party.find(c => canCast(c, SPELL_BY_ID.teni));
     if (!caster) return false;
     const sp = canCast(caster, SPELL_BY_ID.kikan) ? SPELL_BY_ID.kikan : SPELL_BY_ID.teni;
-    this.log(`${prefix}${caster.name}は〈${sp.name}〉を唱えた。`, 'spell', FXP([], '', caster));
+    if (reason) { this.log(reason, 'sys'); yield 1; }
+    this.log(`${caster.name}は〈${sp.name}〉を唱えた。`, 'spell', FXP([], '', caster));
     yield 1;
     caster.mp[sp.school][sp.lv - 1]--;
     this.log('パーティは光に包まれ、城下町へ戻った。');
@@ -1420,15 +1434,14 @@ export class Game {
     return [this.dungeonAC && '保護', this.dungeonFloat && '浮遊'].filter(Boolean).join('、');
   }
 
-  // 情報欄に出す、いまの目標（「地下6階の探索」「呪文が尽きたので帰還する」など）
+  // 情報欄に出す、いまの目標（「地下6階の探索」「傷が深いので帰還する」など）
   goalText() {
     if (this.location !== 'dungeon') return '出発の支度';
     if (this.mode === 'return') {
       const why = this.returnWhy;
       if (why === 'victory') return '迷宮の主の首を城下町へ持ち帰る';
       if (!why) return '地上へ帰還する';
-      if (why.endsWith('ため')) return `${why}帰還する`;
-      return `${why}${why.endsWith('いっぱい') ? 'な' : ''}ので帰還する`;
+      return `${WHY_GOAL[why] || `${why}ので`}帰還する`;
     }
     const tf = targetFloor(this), f = this.floor;
     // 玄室を倒し尽くしたあとの、上の階への往復（chooseGoal の lairBreak）
@@ -1445,8 +1458,8 @@ export class Game {
       case 'teleport': return f < tf ? `地下${tf}階を目指す` : `地下${f}階の奥を目指す`;
       case 'elevator': return '転移装置を作動させる';
       case 'unbar': return '近道の扉を開ける';
-      // お金がなくて目標の階を浅くしているときは「体制を整える」、レベルの低い仲間に合わせているときは「鍛え直す」
-      case 'lair': case 'wander': return f >= tf ? `地下${f}階で${rebuilding(this) ? '体制を整える' : retraining(this) ? '鍛え直す' : '経験を積む'}` : `地下${f}階の玄室を回る`;
+      // お金がなくて目標の階を浅くしているときは「態勢を整える」
+      case 'lair': case 'wander': return f >= tf ? `地下${f}階で${rebuilding(this) ? '態勢を整える' : '経験を積む'}` : `地下${f}階の玄室を回る`;
       default: return `地下${f}階の探索`;
     }
   }
