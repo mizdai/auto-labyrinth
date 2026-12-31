@@ -15,7 +15,7 @@ test('探索中に玄室から逃げたら、再挑戦するか町へ帰るか�
     let inLair = false, cleared = 0, floor = g.floor, tripHome = null;
     g.onLog = (text) => {
       const at = `シード${seed}：${text}`;
-      if (text === '玄室に入った。' || text.endsWith('、踏み込んだ。')) {
+      if (text === '魔物のすみかに踏み込んだ。' || text.endsWith('、踏み込んだ。')) {
         assert.ok(!waiting, `${at} 逃げたあと、決めないうちに玄室へ入った`);
         inLair = true;
       } else if (text === 'パーティは逃げ出した！' || text === 'パーティは戦いを切り上げて退いた。') {

@@ -675,7 +675,7 @@ export class Game {
       }
     }
     if (paid > 1) { this.log(`鑑定料は${paid}個で合計${fees}Gだった。`); yield 1; }
-    if (gaveUp) { this.log(`所持金が少ないので、${gaveUp}個は鑑定を諦めた。`); yield 1; }
+    if (gaveUp) { this.log(`所持金が少ないので、${gaveUp}個は鑑定をあきらめた。`); yield 1; }
     yield* this.logSales('不要な品を売った。', sales);
   }
   // 袋の品を商店に売る（売値は値段の半分、呪いの品は1G）。売った品は店に並ぶ
@@ -1051,7 +1051,7 @@ export class Game {
           this.tell('この先から、とてつもなく邪悪な気配が漂ってくる…。', 'bad');
           yield 2;
           if (!this.bossReady()) {
-            this.log(this.bossWorthy() ? '傷を負ったままでは危険だ。いったん引き返す。' : 'いまの力では太刀打ちできそうにない。いったん引き返す。', 'sys');
+            this.log(this.bossWorthy() ? '傷を負ったままでは危険だ。先に手当てをする。' : 'いまの力では太刀打ちできそうにない。いったん引き返す。', 'sys');
             yield 2;
             continue;
           }
@@ -1134,7 +1134,7 @@ export class Game {
         const fledN = this.lairsFled.filter(l => l === enteredLair).length;   // この玄室から逃げた回数（最初の1回を含む）
         const forced = must && fledN > LAIR_RETRY;
         this.log(forced ? 'もう退かないと覚悟を決めて、踏み込んだ。'
-          : must ? `${CANT_AVOID}もう一度、踏み込んだ。` : '玄室に入った。', 'sys');
+          : must ? `${CANT_AVOID}もう一度、踏み込んだ。` : '魔物のすみかに踏み込んだ。', 'sys');
         yield 1;
         res = yield* battle(this, makeEncounter(this.floor, { lair: true, seed: this.seed }), { lair: true, noRun: forced });
         if (res.result === 'win' || res.result === 'peace') this.lairsCleared.push(enteredLair);
@@ -1459,7 +1459,7 @@ export class Game {
       case 'elevator': return '転移装置を作動させる';
       case 'unbar': return '近道の扉を開ける';
       // お金がなくて目標の階を浅くしているときは「態勢を整える」
-      case 'lair': case 'wander': return f >= tf ? `地下${f}階で${rebuilding(this) ? '態勢を整える' : '経験を積む'}` : `地下${f}階の玄室を回る`;
+      case 'lair': case 'wander': return f >= tf ? `地下${f}階で${rebuilding(this) ? '態勢を整える' : '経験を積む'}` : `地下${f}階の部屋を回る`;
       default: return `地下${f}階の探索`;
     }
   }
@@ -1774,7 +1774,7 @@ export class Game {
       this.log(guess === 'なし' ? '罠はないようだ。' : `罠は「${guess}」のようだ。`);
       yield 1;
     } else if (setting !== 'always' && floor > 2) {
-      this.log('罠を調べる手段がない。宝箱は諦めた。'); yield 1; return;
+      this.log('罠を調べる手段がない。宝箱はあきらめた。'); yield 1; return;
     }
 
     // 2. 罠を外す（罠がない見立てなら、そのまま開ける）
@@ -1809,7 +1809,7 @@ export class Game {
           }
         }
       }
-      if (!done && !triggered) { this.log('罠を外せなかった。宝箱は諦めた。'); yield 1; return; }
+      if (!done && !triggered) { this.log('罠を外せなかった。宝箱はあきらめた。'); yield 1; return; }
       if (done) { this.chestView.open = true; yield 2; }
     }
 
