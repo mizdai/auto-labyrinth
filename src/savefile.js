@@ -133,7 +133,7 @@ function findBad(d) {
   if (d.location === 'dungeon' ? !isFloor(d.floor) : d.location !== 'town') return '場所';
   if (!isInt(d.x, 0, W - 1) || !isInt(d.y, 0, H - 1) || !isInt(d.dir, 0, 3)) return '場所';
   if (!opt(d.known, v => isObj(v) && Object.entries(v).every(([f, s]) => isFloor(+f) && typeof s === 'string' && s.length === W * H && /^\d+$/.test(s)))) return '地図';
-  for (const k of ['lairsCleared', 'lairsFled']) if (!opt(d[k], v => listOf(v, isNum))) return '玄室';
+  for (const k of ['lairsCleared', 'lairsFled']) if (!opt(d[k], v => listOf(v, isNum))) return '部屋';
   for (const k of ['shortcuts', 'elevators']) if (!opt(d[k], v => listOf(v, isFloor))) return '近道と転移装置';
   if (!opt(d.teleTried, v => isObj(v) && Object.values(v).every(a => listOf(a, isNum)))) return '罠';
   if (!opt(d.deepest, isFloor) || !opt(d.tripTarget, isFloor) || !opt(d.cycleFloor, isNum) || !opt(d.dungeonWard, isNum) || !opt(d.dungeonAC, isNum)) return '進み具合';

@@ -8,7 +8,7 @@ const wipeAt = {}, returnWhy = {}, deaths = {};
 let firstReach = {};
 g.onLog = (t) => {
   if (t.includes('全滅')) wipeAt[g.floor] = (wipeAt[g.floor] || 0) + 1;
-  const m = /^(.+)、地上へ引き返す/.exec(t); if (m) returnWhy[m[1]] = (returnWhy[m[1]] || 0) + 1;
+  const m = /^(.+)。地上へ引き返す/.exec(t); if (m) returnWhy[m[1]] = (returnWhy[m[1]] || 0) + 1;
   if (t.endsWith('は死んだ…')) deaths[g.floor] = (deaths[g.floor] || 0) + 1;
   const f = /地下(\d+)階に初めて/.exec(t); if (f) firstReach[f[1]] = `t${(ticks/1000)|0}k lv${partyLevel(g).toFixed(1)}`;
 };

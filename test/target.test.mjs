@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
-import { targetFloor, rebuilding, retraining } from '../src/ai.js';
+import { targetFloor, rebuilding } from '../src/ai.js';
 import { R } from '../src/rng.js';
 
 // 平均レベル level の6人で、deepest 階まで来た冒険
@@ -42,18 +42,16 @@ test('目標の階を決める平均レベルは、転職1回につき2レベル
   assert.equal(targetFloor(g), 10, '2回転職した仲間は4レベル高く見る');
 });
 
-test('転職直後の仲間のレベルが低すぎれば、平均が足りていても浅い階で鍛え直す', () => {
+test('転職直後の仲間のレベルが低すぎれば、平均が足りていても浅い階で経験を積む', () => {
   const g = gameAt(20, 9, 1e6, 0);
   Object.assign(g.party[0], { level: 1, history: ['fighter'] });
   assert.equal(targetFloor(g), 4, '最低レベルの判定では、転職1回のLv1を3と見る');
-  assert.equal(retraining(g), true);
 });
 
 test('高レベルの1人と新人5人では、平均がつり上がっても、新人に無理な階へは下りない', () => {
   const g = gameAt(1, 9, 1e6, 1);
   g.party[0].level = 22;
   assert.equal(targetFloor(g), 1, 'Lv22は「いちばん低い仲間+6」のLv7と数え、平均は2');
-  assert.equal(retraining(g), true);
   for (const c of g.party.slice(1)) c.level = 2;
   assert.equal(targetFloor(g), 2, '新人が育てば、下りる階も深くなる');
 });

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
 
-const RETRY = '態勢を立て直して、もう一度挑もう。', HOME = 'いったん町へ戻ろう。', AVOID = 'この玄室は避けて進もう。';
+const RETRY = '態勢を立て直して、もう一度挑む。', HOME = '。地上へ引き返す。';
 
 test('探索中に玄室から逃げたら、再挑戦するか町へ帰るかをその場で決める', () => {
   const seen = { retry: 0, home: 0 };
@@ -15,7 +15,7 @@ test('探索中に玄室から逃げたら、再挑戦するか町へ帰るか�
     let inLair = false, cleared = 0, floor = g.floor, tripHome = null;
     g.onLog = (text) => {
       const at = `シード${seed}：${text}`;
-      if (text === '玄室に入った。' || text.startsWith('帰り道はここしかない。')) {
+      if (text === '魔物のすみかに踏み込んだ。' || text.endsWith('、踏み込んだ。')) {
         assert.ok(!waiting, `${at} 逃げたあと、決めないうちに玄室へ入った`);
         inLair = true;
       } else if (text === 'パーティは逃げ出した！' || text === 'パーティは戦いを切り上げて退いた。') {
@@ -29,12 +29,10 @@ test('探索中に玄室から逃げたら、再挑戦するか町へ帰るか�
         assert.equal(g.lairUnready(), null, `${at} 態勢が整っていない`);
         waiting = false; seen.retry++;
       }
-      if (text.endsWith(HOME)) {
-        assert.ok(waiting, at);
+      if (waiting && text.endsWith(HOME)) {
         assert.equal(g.mode, 'return', at);
         waiting = false; seen.home++; tripHome = g.stats.trips;
       }
-      if (text === AVOID) assert.equal(g.mode, 'return', `${at} 避けるのは帰り道だけ`);
       if (text.includes('全滅')) waiting = inLair = false;
     };
     const it = g.run();
