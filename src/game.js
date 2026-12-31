@@ -201,7 +201,7 @@ export class Game {
     if (this.onLog) this.onLog(text, cls, fx);
   }
 
-  // 物語の行（迷宮の主の気配とセリフ・討伐・お触れ・制覇後の城下町）：重要なメッセージとして、長めに見せる（main.js の step）
+  // 物語の行（迷宮の主の気配とセリフ・討伐・お触れ・制覇後の城下町）と、宝箱を開けた・罠を外した行：重要なメッセージとして、長めに見せる（main.js の step）
   tell(text, cls = '') { this.log(text, cls, { important: true }); }
 
   // 呪文で下がっているACの分：戦闘中は全体の分＋1人分（〈魔力の盾〉など）、迷宮では〈守護の聖域〉の分
@@ -1739,7 +1739,8 @@ export class Game {
     // 2. 罠を外す（罠がない見立てなら、そのまま開ける）
     let triggered = false;
     if (guess === null || guess === 'なし') {
-      this.log(`${actor.name}は宝箱を開けた。`);
+      this.chestView.open = true;   // 絵は、この行と同時に開く
+      this.tell(`${actor.name}は宝箱を開けた。`);
       yield 1;
       triggered = trap !== 'なし';
     } else {
@@ -1755,7 +1756,7 @@ export class Game {
         } else {
           const ab = disarmAbility(actor);
           if (ab >= 70 || (ab > 0 && R.int(70) < ab)) {
-            this.log(`${actor.name}は罠を外した！`, 'good');
+            this.tell(`${actor.name}は罠を外した！`, 'good');
             done = true;
           } else if (R.int(100) < Math.min(95, base(actor) * 5)) {
             this.log('失敗した。……罠は作動しなかった。');
