@@ -79,7 +79,7 @@ body { overscroll-behavior: none; }
 #modal.hidden { display: none; }
 #modalBody { background: #0b1118; border: 1px solid #456; border-radius: 8px; width: min(94vw, 480px); max-height: 86dvh; overflow-y: auto; padding: 12px; }
 /* 窓の中の文字は、メッセージ欄と同じ大きさにそろえる。見出しは太字だけで示す（水色にすると、レアの品（.rare1）と紛らわしい）。
-   例外：ボタン、貼り付け欄（小さいと iPhone で拡大される）、呪文の欄 */
+   例外：ボタン、貼り付け欄（小さいと iPhone で拡大される） */
 #modalBody, #modalBody :is(h2, h3, table, label, select, .note) { font-size: 13px; line-height: 1.5; }
 #modalBody h2 { margin: 0 0 2px; }
 #modalBody h3 { margin: 14px 0 2px; }
@@ -99,13 +99,13 @@ body { overscroll-behavior: none; }
 #modalBody.charSheet h2 { margin-bottom: 4px; }
 #modalBody.charSheet table.sec { margin-top: 8px; }
 #modalBody.charSheet td.spells { white-space: normal; color: #c8d0d8; padding-right: 0; }
-#modalBody td.spells .spn { white-space: nowrap; }
-/* ステータス画面の呪文：レベルごとに1行（少し小さい文字）。残りが0のレベルは暗く */
-#modalBody table.spellTbl { width: 100%; margin-top: 8px; font-size: 12px; line-height: 1.45; }
-#modalBody table.spellTbl td { padding: 0 8px 0 0; vertical-align: top; }
-#modalBody table.spellTbl td:first-child { white-space: nowrap; color: #aab; padding-left: 0.6em; }
+#modalBody td.spells .spn { white-space: nowrap; margin-right: 0.3em; } #modalBody td.spells .spn:last-child { margin-right: 0; }
+/* ステータス画面の呪文：レベルごとに1行。呪文4つまでが1行に収まるように、読点を使わず間を空けて並べ、余白も詰める。残りが0のレベルは暗く */
+#modalBody table.spellTbl { width: 100%; margin-top: 8px; }
+#modalBody table.spellTbl td { padding: 0 6px 0 0; vertical-align: top; }
+#modalBody table.spellTbl td:first-child { white-space: nowrap; color: #aab; }
 #modalBody table.spellTbl td.cnt { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
-#modalBody table.spellTbl td.school { color: #aab; padding: 4px 0 0; font-size: 13px; }
+#modalBody table.spellTbl td.school { color: #aab; padding: 4px 0 0; }
 #modalBody table.spellTbl td.spells { width: 100%; white-space: normal; color: #c8d0d8; padding-right: 0; }
 #modalBody table.spellTbl tr.spent td { opacity: 0.45; }
 #modalBody .navRow { display: flex; gap: 8px; margin-top: 12px; }
