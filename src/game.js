@@ -1027,14 +1027,13 @@ export class Game {
         yield 1;
       }
       // 前進
-      const wasDoor = F.wall(this.x, this.y, d) === 2 || F.wall(this.x, this.y, d) >= 4;
       const px = this.x, py = this.y;
       this.x += DX[d]; this.y += DY[d];
       this.stats.steps++;
       known[this.y * W + this.x] = 1;
       this.seeRoom(F, known);
       this.lookAround(F, known);
-      yield wasDoor ? 2 : 1;
+      yield 1;
 
       // 毒
       if (this.stats.steps % 4 === 0) {
