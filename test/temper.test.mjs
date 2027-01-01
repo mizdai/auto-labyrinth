@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { makeGroup } from '../src/combat.js';
+import { makeGroup, battle } from '../src/combat.js';
 import { chooseActions } from '../src/ai.js';
 import { changeClass } from '../src/character.js';
 import { MONSTERS } from '../src/monsters.js';
 import { SPELL_BY_ID } from '../src/data.js';
 import { UTILITY } from '../src/utility.js';
-import { TEMPERS, TEMPER_IDS, temperFor, taste } from '../src/temper.js';
+import { TEMPERS, TEMPER_IDS, temperFor, taste, temperWords } from '../src/temper.js';
 import { exportSave, importSave } from '../src/savefile.js';
 
 const all = (g) => [...g.party, ...g.reserve];
@@ -113,4 +113,52 @@ test('見立てがずれても、まったく効かない相手に、その呪�
   const keep = UTILITY.misread; UTILITY.misread = 1;
   try { assert.equal(count(picks('wild', ['ishikure'], Object.keys(MONSTERS).find(k => MONSTERS[k].flags.noStone && !MONSTERS[k].flags.boss)), 'stone'), 0); }
   finally { UTILITY.misread = keep; }
+});
+
+test('気質のログは、気質のせいで変わった行動と文が合うときだけ出る', () => {
+  const a = (sort, fit = {}, sure = 1, finish = 0) => ({ sort, fit, sure, finish });
+  const hit = a('attack', { attack: 1 }), parry = a('parry', {});
+  const mine = a('guard', { guard: 1, self: 1 }), ours = a('guard', { guard: 1, self: 0.5, ally: 0.5 }), theirs = a('guard', { guard: 1, ally: 1 });
+  const stop = a('bind', { bind: 1 }, 0.5);
+  assert.equal(temperWords('brave', hit, ours), '守りより攻撃を優先した。');
+  assert.equal(temperWords('brave', hit, stop), '足止めより攻撃を優先した。');
+  assert.equal(temperWords('brave', hit, hit), null);
+  assert.equal(temperWords('careful', stop, hit), '敵の足止めを優先した。');
+  assert.equal(temperWords('timid', mine, hit), '自分の守りを優先した。');
+  assert.equal(temperWords('timid', mine, theirs), '自分の守りを優先した。');
+  assert.equal(temperWords('timid', ours, hit), '守りを優先した。');
+  assert.equal(temperWords('timid', parry, hit), '攻撃をためらった。');
+  assert.equal(temperWords('timid', stop, hit), null);   // 攻撃を避けて足止めに回っただけ
+  assert.equal(temperWords('devoted', theirs, hit), '仲間の守りを優先した。');
+  assert.equal(temperWords('devoted', mine, hit), null);
+  assert.equal(temperWords('calm', hit, a('bind', { bind: 1, gamble: 0.6 }, 0.4)), '確実な手を選んだ。');
+  assert.equal(temperWords('calm', parry, a('bind', { bind: 1, gamble: 0.6 }, 0.4)), null);
+  assert.equal(temperWords('wild', a('attack', { attack: 1, gamble: 0.6 }, 0.4), hit), '賭けに出た。');
+  assert.equal(temperWords(undefined, hit, ours), null);
+});
+
+test('気質のログは、1回の戦闘で1回まで、行動した仲間の行のすぐ前に出て、気質を切ると出ない', () => {
+  const LINE = /^(勇猛な|慎重な|臆病な|献身的な|冷静な|奔放な)(.+?)は.*(優先した|ためらった|警戒した|狙った|選んだ|賭けに出た)。$/;
+  const fights = () => {
+    let told = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      R.s = seed;
+      const g = Game.newGame({}, seed * 31 + 7), lines = [];
+      g.location = 'dungeon'; g.floor = 8;
+      for (const c of g.party) { c.level = 15; c.hp = c.maxhp = 100; c.spells = ['homura', 'nemuri', 'mamori', 'katame', 'kagemi']; c.mp.mage.fill(9); c.mp.priest.fill(9); }
+      g.onLog = (t) => lines.push(t);
+      for (const _ of battle(g, [makeGroup(MONSTERS.troll, 4)]));
+      const at = lines.flatMap((t, i) => (LINE.test(t) ? [i] : []));
+      assert.ok(at.length <= 1, lines.join('\n'));
+      for (const i of at) {
+        told++;
+        const name = LINE.exec(lines[i])[2];
+        if (!/ためらった/.test(lines[i])) assert.ok(lines[i + 1].startsWith(`${name}は`), `${lines[i]}／${lines[i + 1]}`);
+      }
+    }
+    return told;
+  };
+  assert.ok(fights() > 5);
+  UTILITY.temper = 0;
+  try { assert.equal(fights(), 0); } finally { UTILITY.temper = 1; }
 });

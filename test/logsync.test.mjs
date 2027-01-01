@@ -15,7 +15,9 @@ test('冒険を通して、パーティ欄の値は、その仲間のことを�
     g.partyRows = rows;
     g.onLog = (text, cls, fx) => queue.push([text, fx, fx?.rows || rows()]);
     const it = g.run();
-    for (let i = 0; i < 40_000; i++) {
+    // 4万手で終える。レベルアップなどの続きの行の途中に当たったら、その行が出終わるまで（長くても100手）進める
+    const open = () => [...looks.values()].some(v => v !== null);
+    for (let i = 0; i < 40_000 || (i < 40_100 && open()); i++) {
       it.next();
       let prev = null;
       while (queue.length) {
@@ -37,7 +39,7 @@ test('冒険を通して、パーティ欄の値は、その仲間のことを�
         prev = now;
       }
     }
-    assert.ok([...looks.values()].every(v => v === null), '行に合わせた値が残っている');
+    assert.ok(!open(), '行に合わせた値が残っている');
   }
   assert.ok(changes > 100 && retrained > 0 && levels > 0, `${changes}・${retrained}・${levels}`);
 });

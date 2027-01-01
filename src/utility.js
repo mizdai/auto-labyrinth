@@ -10,7 +10,7 @@ import { diceAvg, R } from './rng.js';
 import { SPELLS } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { canAct, isAlive } from './character.js';
-import { taste } from './temper.js';
+import { taste, temperWords } from './temper.js';
 import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, RECOVERY, WARD_MAX, WARD_MIN_GAIN, AC_BUFF_MAX, foeAcRoom, wardAdd, killResist } from './combat.js';
 
 export const UTILITY = {
@@ -40,6 +40,8 @@ const KIND = {
   chaos: { attack: 0.5, bind: 0.5 }, ac: { guard: 1 }, ward: { guard: 1 }, haste: { attack: 0.5 }, unresist: {}, heal: { heal: 1 }, fullheal: { heal: 1 }, cure: { heal: 1 },
 };
 const ATTACK = { attack: 1 };
+// 気質のログ（temper.js の temperWords）のために、行動を大まかな種類に分ける
+const sortOf = (a) => { const k = a.sp ? KIND[a.sp.effect] || ATTACK : ATTACK; return a.act.type === 'parry' ? 'parry' : a.sp?.effect === 'haste' ? 'haste' : ['attack', 'bind', 'guard', 'heal'].find(x => k[x] === 1) || 'other'; };
 const temperOf = (c) => UTILITY.temperAll || c.temper;
 // 見立て：仲間が、その種類の魔物を実際よりどれだけタフに（hp：倍率）、どれだけ呪文の効きにくい相手に（tough：ロジットのずれ）見ているか。
 // 戦闘のあいだは変わらず、レベルや気質にもよらない。残りHPの割合（無傷か瀕死か）や、まったく効かない・抵抗のない相手は見誤らない
@@ -305,8 +307,21 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       } else if (a.act.target) f[a.act.target === c ? 'self' : 'ally'] = 1;
       else if (a.sp.target === 'self') f.self = 1;
       else f.self = f.ally = 0.5;
+      a.plain = a.gain;   // 気質を掛ける前の得と、好みへの当てはまり（気質のログに使う）
+      a.fit = f;
       a.gain *= taste(temperOf(c), f, UTILITY.temper);
     }
+  }
+
+  // 気質のせいで一番の手が入れ替わり、その手を選んだときの、ログの文（それ以外は null）。揺らぎで別の手を選んだだけのときは、気質のせいにしない。
+  // 乱数は引かず、選び方にも触れない
+  function temperNote(c, cands, pick, best) {
+    if (!UTILITY.temper || pick.v !== best) return null;
+    const worth = (a) => (a.plain == null ? a.v : a.plain - a.cost);
+    const first = cands.reduce((x, a) => (worth(a) > worth(x) ? a : x));
+    if (worth(pick) >= worth(first)) return null;
+    const look = (a) => ({ sort: sortOf(a), fit: a.fit || {}, sure: a.sure ?? 1, finish: a.finish || 0 });
+    return temperWords(temperOf(c), look(pick), look(first));
   }
 
   return function choose(c, inFront) {
@@ -352,6 +367,8 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     const scale = Math.max(1e-6, Math.abs(best)) * Math.max(1e-6, UTILITY.swing);
     let pick = R.weighted(cands.filter(a => !a.out), a => Math.exp((a.v - best) / scale));
     if (UTILITY.probe) pick = UTILITY.probe(c, cands, pick, B) || pick;   // 測定用：選んだ行動を差し替える
+    const note = temperNote(c, cands, pick, best);
+    if (note) pick.act.note = note;
     seeAs(null);   // 行動の結果は、実際のとおりに見込む
     if (pick.W) lookAs(pick.W);
     commit(pick);
