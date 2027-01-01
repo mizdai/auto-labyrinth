@@ -1605,7 +1605,7 @@ export class Game {
       }
       if (c.hp < c.maxhp * 0.35) {
         const i = this.bag.findIndex(e => e.identified && ITEMS[e.id].use === 'heal');
-        if (i >= 0) { const it = ITEMS[this.bag[i].id]; this.bag.splice(i, 1); const h = R.roll(it.dice); c.hp = Math.min(c.maxhp, c.hp + h); this.log(`${c.name}は${it.name}を使った。（HP+${h}）`, '', FXP([c], 'heal', c)); did = true; yield 1; }
+        if (i >= 0) { const it = ITEMS[this.bag[i].id]; this.bag.splice(i, 1); const h = R.roll(it.dice); c.hp = Math.min(c.maxhp, c.hp + h); this.log(`${c.name}は${it.name}を使った。${c.name}の傷が${h}回復した。`, '', FXP([c], 'heal', c)); did = true; yield 1; }
       }
     }
     // 治療で麻痺が治ったり蘇生したりした仲間がいれば、隊列を組み直す（戦闘後と同じ並べ方）
@@ -1622,10 +1622,11 @@ export class Game {
     if (sp.effect === 'heal') { t.hp = Math.min(t.maxhp, t.hp + h); return `${t.name}の傷が${h}回復した。`; }
     if (sp.effect === 'fullheal') t.hp = t.maxhp;
     const { poison, status } = t;
-    t.poison = false;
-    if (t.status === 'paralyzed' || (t.status === 'stoned' && sp.effect === 'fullheal')) t.status = 'ok';
+    const cures = sp.effect === 'fullheal' ? ['poison', 'paralyzed', 'stoned'] : sp.cures;   // 〈解毒の祈り〉は毒だけ、〈解縛の祈り〉は麻痺だけ
+    if (cures.includes('poison')) t.poison = false;
+    if (cures.includes(t.status)) t.status = 'ok';
     if (sp.effect === 'fullheal') return `${t.name}の傷が完全に回復した。`;
-    const names = [status !== t.status ? STATUS_NAMES[status] : '', poison ? '毒' : ''].filter(Boolean);
+    const names = [status !== t.status ? STATUS_NAMES[status] : '', poison && !t.poison ? '毒' : ''].filter(Boolean);
     return names.length ? `${t.name}の${names.join('と')}が治った。` : `${t.name}には効かなかった。`;
   }
 

@@ -275,3 +275,17 @@ test('麻痺や毒は、呪文でも寺院でも「〇〇の麻痺が治った�
     assert.ok(lines.some(x => new RegExp(`^寺院で${t.name}の${name}が治った。（\\d+G）$`).test(x)), lines.join('\n'));
   }
 });
+
+test('野営でも、〈解縛の祈り〉は麻痺だけ、〈解毒の祈り〉は毒だけを治す。両方あれば続けて唱える', () => {
+  const { g, back, hurt } = campParty(), lines = [];
+  g.onLog = (t) => lines.push(t);
+  const sick = (slots) => { hurt.poison = true; hurt.status = 'paralyzed'; back.mp.priest = slots; lines.length = 0; for (const _ of g.camp()); };
+  sick([0, 0, 1, 0, 0, 0, 0]);
+  assert.deepEqual([hurt.status, hurt.poison], ['ok', true]);
+  assert.ok(lines.includes(`${hurt.name}の麻痺が治った。`));
+  sick([0, 0, 0, 1, 0, 0, 0]);
+  assert.deepEqual([hurt.status, hurt.poison], ['paralyzed', false]);
+  assert.ok(lines.includes(`${hurt.name}の毒が治った。`));
+  sick([0, 0, 1, 1, 0, 0, 0]);
+  assert.deepEqual([hurt.status, hurt.poison], ['ok', false]);
+});
