@@ -157,6 +157,7 @@ body { overscroll-behavior: none; }
 #modalBody table.roster td:nth-child(4), #modalBody table.roster th:nth-child(4) { padding-left: 6px; }
 #modalBody table.roster th { font-weight: normal; color: #8899aa; text-align: left; padding: 0 2px; }
 #modalBody table.roster td { padding: 0 2px; white-space: nowrap; overflow: hidden; }
+#modalBody table.roster :is(th, td):first-child { padding-left: 0; }   /* 見出しと先頭をそろえる */
 #modalBody table.roster th:nth-child(3), #modalBody table.roster td:nth-child(3) { text-align: right; }
 #modalBody table.roster tr[data-r] { cursor: pointer; }
 #modalBody table.roster tr.dead td { color: #ff7070; } #modalBody table.roster td.ill { color: #e8d060; }
