@@ -100,3 +100,47 @@ test('参加の設定は、セーブの書き出しと読み込みで残る', as
   const c = Game.deserialize(raw).party;
   assert.deepEqual(c.slice(0, 3).map(x => x.join), ['rest', 'first', undefined]);
 });
+
+// レアの剣と店売りの剣、金色の盾を持たせる
+const arm = (c) => Object.assign(c.equip, { weapon: { id: 'starsword', identified: true }, shield: { id: 'wardshield', identified: true }, armor: { id: 'leather', identified: true } });
+const logsOf = (g) => { const t = []; g.onLog = (x) => t.push(x); return t; };
+
+test('待機・入れ替わり・安置で外れる仲間は、レアだけを袋に置いていく', () => {
+  const cases = {
+    待機: (g, c) => g.setJoin(c, 'rest'),
+    入れ替わり: (g, c, spare) => { const level = 40; spare(0, { level, maxhp: 60, hp: 60 }); Object.assign(c, { level: 5 }); },
+    安置: (g, c) => { Object.assign(c, { status: 'dead', hp: 0 }); g.gold = 0; },
+  };
+  for (const [name, leave] of Object.entries(cases)) {
+    const { g, P, spare } = setup();
+    const c = P[0];
+    leave(g, c, (i, o) => { const r = spare(i, o); for (const k in r.equip) r.equip[k] = null; return r; });
+    arm(c);
+    const logs = logsOf(g);
+    town(g);
+    assert.ok(g.reserve.includes(c), name);
+    assert.deepEqual([c.equip.weapon, c.equip.shield, c.equip.armor.id], [null, null, 'leather'], name);
+    for (const id of ['starsword', 'wardshield']) assert.equal(g.bag.filter(e => e.id === id).length, 1, name);
+    const i = logs.findIndex(t => t.startsWith(c.name) && /待機することになった|安置され/.test(t));
+    assert.deepEqual(logs.slice(i + 1, i + 3), [`${c.name}の星銀の剣を外した。`, `${c.name}の聖堂騎士の盾を外した。`], name);
+    g.equipFromBag();
+    assert.ok(g.party.some(x => x.equip.weapon?.id === 'starsword'), `${name}：残った仲間が使う`);
+  }
+});
+
+test('町で治ってパーティに残る仲間からは、何も外さない', () => {
+  const { g, P } = setup();
+  arm(P[0]);
+  Object.assign(P[0], { status: 'paralyzed' }); g.gold = 1e6;
+  town(g);
+  assert.ok(g.party.includes(P[0]) && P[0].equip.weapon.id === 'starsword');
+});
+
+test('前から控えにいる仲間が持つレアも、次に町へ戻ったときに袋へ移る', () => {
+  const { g, spare } = setup();
+  const r = spare(0, LOW);
+  arm(r);
+  town(g);
+  assert.equal(r.equip.weapon, null);
+  assert.equal(r.equip.armor.id, 'leather');
+});
