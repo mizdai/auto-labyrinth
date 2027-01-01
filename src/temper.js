@@ -18,6 +18,9 @@ export const TEMPERS = {
 };
 export const TEMPER_IDS = Object.keys(TEMPERS);
 
+// 気質のログを出す回数の上限。battle：1回の戦闘で（パーティ全体）、member：1回の戦闘で1人につき。Infinity は制限なし
+export const TEMPER_LOG = { battle: Infinity, member: Infinity };
+
 // 気質のログ：気質がなければ first が一番だったところで、気質のせいで pick を選んだときの文（名前のあとに続く）。
 // 入れ替わりをいちばん強く後押しした好みが、文の言うことと同じときだけ出す。言葉と行動が合わないときは null。
 //   sort：行動の種類（attack・bind・guard・heal・haste・parry・other）   fit：好みへの当てはまり   sure：狙いどおり効く確率   finish：仕留められる見込み

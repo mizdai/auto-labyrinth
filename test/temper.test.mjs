@@ -10,7 +10,7 @@ import { changeClass } from '../src/character.js';
 import { MONSTERS } from '../src/monsters.js';
 import { SPELL_BY_ID } from '../src/data.js';
 import { UTILITY } from '../src/utility.js';
-import { TEMPERS, TEMPER_IDS, temperFor, taste, temperWords } from '../src/temper.js';
+import { TEMPERS, TEMPER_IDS, temperFor, taste, temperWords, TEMPER_LOG } from '../src/temper.js';
 import { exportSave, importSave } from '../src/savefile.js';
 
 const all = (g) => [...g.party, ...g.reserve];
@@ -137,9 +137,11 @@ test('気質のログは、気質のせいで変わった行動と文が合う�
   assert.equal(temperWords(undefined, hit, ours), null);
 });
 
-test('気質のログは、1回の戦闘で1回まで、行動した仲間の行のすぐ前に出て、気質を切ると出ない', () => {
+test('気質のログは、行動した仲間の行のすぐ前に、決めた回数まで出て、気質を切ると出ない', () => {
   const LINE = /^(勇猛な|慎重な|臆病な|献身的な|冷静な|奔放な)(.+?)は.*(優先した|ためらった|狙った|選んだ|賭けに出た)。$/;
-  const fights = () => {
+  const was = { ...TEMPER_LOG };
+  const fights = (battle1, member) => {
+    Object.assign(TEMPER_LOG, { battle: battle1, member });
     let told = 0;
     for (let seed = 1; seed <= 60; seed++) {
       R.s = seed;
@@ -149,7 +151,8 @@ test('気質のログは、1回の戦闘で1回まで、行動した仲間の行
       g.onLog = (t) => lines.push(t);
       for (const _ of battle(g, [makeGroup(MONSTERS.troll, 4)]));
       const at = lines.flatMap((t, i) => (LINE.test(t) ? [i] : []));
-      assert.ok(at.length <= 1, lines.join('\n'));
+      const names = at.map(i => LINE.exec(lines[i])[2]);
+      assert.ok(names.length <= battle1 && names.every(n => names.filter(x => x === n).length <= member), names.join());
       for (const i of at) {
         told++;
         const name = LINE.exec(lines[i])[2];
@@ -158,9 +161,12 @@ test('気質のログは、1回の戦闘で1回まで、行動した仲間の行
     }
     return told;
   };
-  assert.ok(fights() > 5);
-  UTILITY.temper = 0;
-  try { assert.equal(fights(), 0); } finally { UTILITY.temper = 1; }
+  try {
+    const once = fights(1, Infinity), each = fights(Infinity, 1), free = fights(Infinity, Infinity);
+    assert.ok(once > 5 && each > once && free > each, `${once}・${each}・${free}`);
+    UTILITY.temper = 0;
+    assert.equal(fights(Infinity, Infinity), 0);
+  } finally { UTILITY.temper = 1; Object.assign(TEMPER_LOG, was); }
 });
 
 test('臆病な仲間が自分だけの守りや速さの呪文を選んだときも、気質のログが出る', () => {

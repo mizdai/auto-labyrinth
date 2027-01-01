@@ -8,7 +8,7 @@ import {
   statusResist, drainLevel, maxSlots, shiftAlignment,
 } from './character.js';
 import { chooseActions, RUN, friendlyChoice, affects, partyLevel } from './ai.js';
-import { TEMPERS } from './temper.js';
+import { TEMPERS, TEMPER_LOG } from './temper.js';
 import { MAX_FLOOR } from './dungeon.js';
 // ログに添える「誰が行動し、誰が影響を受けたか」（画面で行を光らせるのに使う）。
 // a：行動した者、t：[[影響を受けた者, 種類]]。者は仲間 {p: id} か魔物のグループ {g}。種類は dmg・heal・st（状態異常）・buff
@@ -293,11 +293,12 @@ const CHAOS = { damage: CHAOS_DAMAGE, dead: CHAOS_KILL, asleep: CHAOS_ILL * 0.25
 export const CHAOS_ODDS = Object.fromEntries(Object.entries(CHAOS).map(([k, q]) => [k, 1 - (1 - q) ** CHAOS_HITS]));
 const chaosKinds = () => new Set(Array.from({ length: CHAOS_HITS }, () => { let x = R.next(); for (const k in CHAOS) if ((x -= CHAOS[k]) < 0) return k; return 'stoned'; }));
 
-// 気質で行動が変わったことを、その行動の行のすぐ前に伝える（utility.js の temperNote）。くどくならないように、1回の戦闘で1回だけ。
+// 気質で行動が変わったことを、その行動の行のすぐ前に伝える（utility.js の temperNote）。回数の上限は TEMPER_LOG。
 // same：選んだときの相手のままか（倒れて別の相手に替えたときは、文と合わなくなるので出さない）
 function* tellTemper(game, B, c, act, same = true) {
-  if (!act.note || !same || B.temperTold) return;
-  B.temperTold = true;
+  const told = B.temperTold ||= [];   // この戦闘で出した仲間（出すたびに1つ足す）
+  if (!act.note || !same || told.length >= TEMPER_LOG.battle || told.filter(id => id === c.id).length >= TEMPER_LOG.member) return;
+  told.push(c.id);
   game.log(`${TEMPERS[c.temper].adj}${c.name}は${act.note}`, '', FX(P(c)));
   yield 1;
 }
