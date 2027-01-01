@@ -11,7 +11,7 @@ import { SPELLS } from './data.js';
 import { resistRate, RESIST_CUT_MAX } from './monsters.js';
 import { canAct, isAlive } from './character.js';
 import { taste, temperWords } from './temper.js';
-import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, RECOVERY, WARD_MAX, WARD_MIN_GAIN, AC_BUFF_MAX, foeAcRoom, wardAdd, killResist } from './combat.js';
+import { CHAOS_ODDS, monsterThreat, meleeOdds, spellHitChance, statPct, BIND_TURNS, LOSS_OF, RECOVERY, WARD_MAX, WARD_MIN_GAIN, AC_BUFF_MAX, foeAcRoom, wardAdd, killResist, blowChance, PARRY_AC } from './combat.js';
 
 export const UTILITY = {
   on: true,           // true：有用度で選ぶ／false：もとの決まりで選ぶ（比較用）
@@ -39,7 +39,7 @@ const KIND = {
   sleep: { bind: 1 }, paralyze: { bind: 1 }, stone: { bind: 1 }, silence: { bind: 1 }, fear: { bind: 1 }, debuff: { bind: 0.5 },
   chaos: { attack: 0.5, bind: 0.5 }, ac: { guard: 1 }, ward: { guard: 1 }, haste: { attack: 0.5 }, unresist: {}, heal: { heal: 1 }, fullheal: { heal: 1 }, cure: { heal: 1 },
 };
-const ATTACK = { attack: 1 };
+const ATTACK = { attack: 1 }, PARRY = { guard: 1, self: 1 };   // 防御は、自分のための守り
 // 気質のログ（temper.js の temperWords）のために、行動を大まかな種類に分ける
 const sortOf = (a) => { const k = a.sp ? KIND[a.sp.effect] || ATTACK : ATTACK; return a.act.type === 'parry' ? 'parry' : a.sp?.effect === 'haste' ? 'haste' : ['attack', 'bind', 'guard', 'heal'].find(x => k[x] === 1) || 'other'; };
 const NOTE_ODDS = 3;   // 気質のログを出す、選ばれる見込みの増え方
@@ -274,6 +274,24 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     if (V.hp.get(c) < c.maxhp * 0.8 && !hurt.includes(c) && taste(temperOf(c), { self: 1 }, UTILITY.temper) > 1) hurt.push(c);
     return sp.effect === 'fullheal' ? [...new Set([...hurt, ...sick])] : hurt;
   }
+  // このターンに、前列の c が打撃で倒される見込み。ac：防御で下がるAC
+  // 1打で倒れる確率と、何打も受けた合計で倒れる確率（1打でも当たる確率 × 当たったときの合計で倒れる確率）の、大きいほう
+  function fallChance(c, ac) {
+    const n = party.slice(0, 3).filter(isAlive).length, hp = V.hp.get(c), buff = V.partyAC + V.ac.get(c) + ac;
+    let safe = 1, none = 1, mean = 0, vr = 0;
+    for (const v of U) {
+      if (v.x.i > 1) continue;   // 打撃が届くのは、前の2グループだけ
+      const m = v.x.g.mon, q = blowChance(m, c, buff) * v.s * Math.max(0, 1 - v.bs - v.bh) / n;   // 当たって、しかも c が狙われる確率
+      for (const a of m.atk) {
+        const d = diceAvg(a), dv = a[0] * (a[1] ** 2 - 1) / 12;
+        safe *= 1 - q * killP(hp, d, dv); none *= 1 - q;
+        mean += q * d; vr += q * (dv + d * d) - (q * d) ** 2;
+      }
+    }
+    const any = 1 - none;
+    if (!(any > 0)) return 0;
+    return Math.max(1 - safe, any * killP(hp, mean / any, (vr + mean * mean) / any - (mean / any) ** 2));
+  }
   // 呪文1回の値打ち：残り回数が少ないほど、レベルが高いほど高い。同じ回数を回復にも使えるなら、その分も高く見る
   function cost(c, sp) {
     const left = c.mp[sp.school][sp.lv - 1];
@@ -299,6 +317,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     }
     const prize = Math.max(...mine.map(a => a.prize));
     for (const a of mine) {
+      if (a.act.type === 'parry') { a.plain = a.gain; a.fit = PARRY; a.gain *= taste(temperOf(c), PARRY, UTILITY.temper); continue; }
       const f = { ...(a.sp ? KIND[a.sp.effect] || ATTACK : ATTACK) };
       if (a.on.length) {
         f.gamble = (1 - a.sure) * a.prize / prize;
@@ -362,12 +381,16 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
       if (W) cands.push({ sp, act: { type: 'spell', spell: sp.id, target: t || undefined }, on: [], f: () => {}, W, cost: cost(c, sp) });
     }
     if (!inFront) cands.push({ act: { type: 'parry' }, on: [], f: () => {}, v: 0 });
-    if (!cands.length) { seeAs(null); return { type: 'parry' }; }
+    else if (B.surprise !== 'party') {   // 前列の防御：このターンに打撃で倒される見込みが減る分だけ、得になる（浅い傷なら、ほぼ0）
+      const gain = fallChance(c, 0) - fallChance(c, PARRY_AC);
+      if (gain > 0) cands.push({ act: { type: 'parry' }, on: [], f: () => {}, gain, cost: 0 });
+    }
+    if (!cands.length) { seeAs(null); return { type: 'none' }; }   // 選べるものがなければ、ai.js の決まりに任せる
     const J0 = loss();
     U.forEach((v, i) => { v.t = T[i]; });
     const V0 = V;
     for (const a of cands) {
-      if (a.v != null) continue;
+      if (a.v != null || a.gain != null) continue;
       if (a.W) lookAs(a.W);
       a.gain = J0 - after(a) + (a.W?.keep || 0);
       if (a.W) lookAs(V0);

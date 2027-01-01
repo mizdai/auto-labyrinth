@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT, AC_BUFF_MAX, FOE_AC_MAX, meleeOdds, shownUnits, shownAble, untoldUnits } from '../src/combat.js';
+import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT, AC_BUFF_MAX, FOE_AC_MAX, meleeOdds, acBuffOf, parryOf, PARRY_AC, shownUnits, shownAble, untoldUnits } from '../src/combat.js';
 import { chooseActions, campPlan, RUN, strikeChance } from '../src/ai.js';
 import { UTILITY } from '../src/utility.js';
 import { SPELLS, SPELL_BY_ID, spellLabel } from '../src/data.js';
@@ -1262,11 +1262,14 @@ test('パーティ欄の値は、何行かのログが続くとき、それを�
   assert.ok(lines > 100 && seen.毒 + seen.石 > 0 && seen.死 > 0 && seen.麻痺 > 0, JSON.stringify({ lines, seen, names }));
 });
 
+// 呪文で下がっているACだけ（防御の分は除く）
+const spellAC = (g, c) => g.acBuff(c) - (g.battle ? parryOf(g.battle, c) : 0);
+
 test('パーティ欄のACには、全体の分と1人分の守りの両方が入り、行と同時に変わって、戦闘が終わると戻る', () => {
   for (const spell of ['katame', 'kagemi']) forcing(spell, () => {
     const g = partyAt(3, 14, 8), base = new Map(g.party.map(c => [c.name, rowOf(c).ac]));
     g.dungeonAC = 2;
-    const ac = () => new Map(g.party.map(c => [c.name, rowOf(c, g.acBuff(c)).ac]));
+    const ac = () => new Map(g.party.map(c => [c.name, rowOf(c, spellAC(g, c)).ac]));
     for (const c of g.party) { c.spells = [spell]; c.mp.mage.fill(2); }
     let prev = ac(), hits = 0;
     for (const [n, v] of prev) assert.equal(v, base.get(n) - 2);
@@ -1293,7 +1296,7 @@ test('守りの呪文で下がるACは合計5までで、ログの下がり幅�
     const g = partyAt(seed, 14, 8);
     g.dungeonAC = seed % 2 ? 2 : 0;
     g.party.forEach((c, i) => { c.hp = c.maxhp = 5000; c.spells = [i < 3 ? front : back]; c.mp.mage.fill(9); c.mp.priest.fill(9); });
-    const buffs = () => g.party.map(c => g.acBuff(c));
+    const buffs = () => g.party.map(c => spellAC(g, c));
     let prev = buffs();
     g.onLog = (x) => {
       const now = buffs(), diff = now.map((v, i) => v - prev[i]);
@@ -1586,4 +1589,46 @@ test('戦闘では、手の空いた後列が、瀕死・麻痺・石化の仲�
   assert.deepEqual(potionAct(t => { t.maxhp = 100; t.hp = 10; }, all), ['elixir']);
   assert.deepEqual(potionAct(t => { t.maxhp = 100; t.hp = 10; }, ['antidote', 'potion']), ['potion']);
   assert.deepEqual(potionAct(() => {}, all), []);
+});
+
+test('防御した仲間は、誰よりも先に構え、そのターンだけACが5下がる。守りの呪文の上限とは別に数える', () => {
+  const g = partyAt(5, 15, 8), lines = [];
+  for (const c of g.party) c.hp = c.maxhp = 5000;
+  UTILITY.probe = () => ({ act: { type: 'parry' }, on: [], f: () => {} });   // 全員に防御させる
+  let parried = 0, turns = 0;
+  const gs = [makeGroup(MONSTERS.troll, 3)], name = MONSTERS.troll.name;
+  let early = true;   // このターンに、魔物がまだ動いていない
+  g.onLog = (t) => {
+    lines.push(t);
+    const B = g.battle;
+    if (/ターン目/.test(t)) { turns++; early = true; B.partyAC = AC_BUFF_MAX; for (const c of g.party) assert.equal(g.acBuff(c), AC_BUFF_MAX); }   // 前のターンの防御は残らない
+    else if (t.startsWith(name)) early = false;
+    const who = g.party.find(c => t === `${c.name}は防御の態勢をとった。`);
+    if (!who) return;
+    parried++;
+    assert.ok(early, '魔物のあとに構えた');
+    assert.equal(acBuffOf(B, who), AC_BUFF_MAX); assert.equal(g.acBuff(who), AC_BUFF_MAX + PARRY_AC);
+    who.status = 'asleep'; assert.equal(parryOf(B, who), 0); who.status = 'ok';   // 動けなくなると、効き目もなくなる
+  };
+  try { const it = battle(g, gs, { noRun: true }); for (let i = 0; i < 300 && !it.next().done; i++); } finally { UTILITY.probe = null; }
+  assert.ok(turns > 3 && parried > 12, `${turns}・${parried}`);
+});
+
+test('前列は、倒されそうなときだけ防御を選ぶことがあり、臆病なら多く、勇猛なら少ない', () => {
+  const rate = (temper, hp) => {
+    let n = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const g = partyAt(seed, 12, 6), c = g.party[0];
+      for (const x of g.party) { x.spells = []; x.hp = x.maxhp = 100; }
+      c.hp = hp; c.temper = temper;
+      const B = { groups: [makeGroup(MONSTERS.troll, 3)], round: 2, monAC: 0, partyAC: 0, baseAC: 0, ward: 0, noRun: true, order: g.party.map(x => x.id) };
+      g.battle = B;
+      const acts = chooseActions(g, B);
+      if (acts !== RUN && acts.get(c)?.type === 'parry') n++;
+    }
+    return n / 200;
+  };
+  const [timid, brave, calm] = ['timid', 'brave', 'calm'].map(t => rate(t, 10));
+  assert.ok(timid > calm && calm > brave && timid > 0.2 && brave < timid / 2, `${timid}・${calm}・${brave}`);
+  assert.equal(rate('calm', 100), 0);
 });
