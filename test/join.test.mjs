@@ -167,3 +167,92 @@ test('前から控えにいる仲間が持つレアも、次に町へ戻った�
   assert.equal(r.equip.weapon, null);
   assert.equal(r.equip.armor.id, 'leather');
 });
+
+// 編成の見直し（setup は直接戦闘重視：戦士系3・僧侶系1・魔術師系1・盗賊系1）
+test('6人そろっていても盗賊系がいなければ、余っている系統のいちばん弱い仲間と入れ替える', () => {
+  for (const withSpare of [true, false]) {
+    const { g, P, spare } = setup();
+    Object.assign(P[3], { cls: 'fighter', level: 5, maxhp: 20, hp: 20, spells: [] });
+    const thief = withSpare ? spare(3, { ...LOW, cls: 'thief' }) : null;
+    const logs = logsOf(g);
+    town(g);
+    assert.equal(g.party.length, 6);
+    assert.equal(trappers(g).length, 1);
+    if (thief) assert.ok(g.party.includes(thief), '新人より控えが先');
+    assert.ok(g.reserve.includes(P[3]) && P[3].join === undefined, '外れても「参加」は変わらない');
+    const i = logs.indexOf('盗賊が足りないので、編成を見直した。');
+    assert.ok(i >= 0);
+    assert.equal(logs[i + 1], `${P[3].name}は酒場で待機することになった。`);
+    const now = new Set(g.party);
+    town(g);
+    assert.deepEqual(new Set(g.party), now, '次の帰還で元に戻らない');
+  }
+});
+
+test('侍4人・司教2人なら、弱いほうの司教が外れて盗賊系が入り、僧侶系と魔術師系が0.5ずつ足りなくても続けては入れ替えない', () => {
+  const { g, P } = setup();
+  g.settings.composition = 'heal';
+  const heal = SPELLS.find(s => s.school === 'priest' && s.effect === 'heal').id;
+  for (const i of [0, 1, 2, 3]) P[i].cls = 'samurai';
+  for (const i of [0, 1]) P[i].learned = P[i].spells = [heal];
+  for (const i of [4, 5]) P[i].cls = 'bishop';
+  Object.assign(P[5], { level: 5, maxhp: 22, hp: 22 });
+  town(g); town(g);
+  assert.deepEqual(P.filter(c => !g.party.includes(c)), [P[5]]);
+  assert.equal(trappers(g).length, 1);
+});
+
+test('編成が方針どおりか、不足が1人分に届かなければ、見直さない', () => {
+  for (const cls of ['thief', 'ninja']) {   // 忍者は盗賊系0.5人分
+    const { g, P } = setup();
+    P[3].cls = cls;
+    town(g);
+    assert.deepEqual(new Set(g.party), new Set(P), cls);
+  }
+});
+
+test('編成の見直しでは、優先の仲間・育て直し中の仲間・ただ一人の回復役を外さず、1回の帰還で1人だけ入れ替える', () => {
+  const { g, P } = setup();
+  for (const i of [3, 5]) P[i].cls = 'fighter';   // 戦士系5・僧侶系1：盗賊系と魔術師系がいない
+  Object.assign(P[0], LOW); g.setJoin(P[0], 'first');
+  Object.assign(P[1], LOW, { history: ['mage'] });
+  Object.assign(P[4], LOW);
+  P[2].level = 12;
+  town(g);
+  assert.deepEqual(P.filter(c => !g.party.includes(c)), [P[2]]);
+  town(g);
+  assert.equal(P.filter(c => !g.party.includes(c)).length, 2);
+  assert.equal(g.lackOf(g.party), 0);
+  for (const i of [0, 1, 4]) assert.ok(g.party.includes(P[i]));
+});
+
+test('全員が優先なら、編成がずれていても外さない', () => {
+  const { g, P } = setup();
+  P[3].cls = 'fighter';
+  for (const c of P) g.setJoin(c, 'first');
+  town(g);
+  assert.deepEqual(new Set(g.party), new Set(P));
+});
+
+test('見直しの途中のどこで保存しても、仲間は失われない', () => {
+  const { g, P } = setup();
+  P[3].cls = 'fighter';
+  for (const _ of g.fillParty()) {
+    const d = Game.deserialize(g.serialize()), ids = [...d.party, ...d.reserve].map(c => c.id);
+    assert.ok(P.every(c => ids.filter(id => id === c.id).length === 1));
+  }
+});
+
+test('空きの補充では、強い控えがいても、1人分足りない系統を埋めるほうを先にし、入れた仲間をすぐ外さない', () => {
+  const { g, P, spare } = setup();
+  g.settings.composition = 'standard';   // 戦士系2・僧侶系1.5・魔術師系1.5・盗賊系1
+  const [strong, weak] = [spare(4, { level: 30 }), spare(0, LOW)];
+  strong.cls = 'bishop'; weak.cls = 'fighter';
+  g.party = P.filter((_, i) => i !== 0 && i !== 1);   // 戦士・盗賊・僧侶・魔術師
+  P[2].cls = 'mage';                                   // 戦士系が2人足りず、空きも2人
+  const logs = logsOf(g);
+  for (const _ of g.fillParty());
+  assert.ok(g.party.includes(weak) && !g.party.includes(strong));
+  assert.ok(g.lacks(g.party).W < 1);
+  assert.ok(!logs.some(t => t.includes('見直した')));
+});
