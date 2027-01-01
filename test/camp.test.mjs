@@ -159,7 +159,7 @@ test('野営で手当てした直後にまた傷を負っても、歩き出す�
   const camps = [];   // 野営したときの歩数
   g.onLog = (t) => { if (t === 'パーティは野営して傷を手当てした。') camps.push(g.stats.steps); };
   const it = g.dungeon();
-  // 赤い仲間（3割未満）はいないが、全体では75%を下回る傷
+  // 半分未満の仲間はいないが、全体では75%を下回る傷
   const wound = () => { for (const c of g.party) c.hp = 60; };
   wound();
   for (let i = 0; i < 200 && !camps.length; i++) it.next();
@@ -169,6 +169,19 @@ test('野営で手当てした直後にまた傷を負っても、歩き出す�
   for (let i = 0; i < 200 && g.stats.steps < 2; i++) it.next();
   assert.deepEqual(camps, [0, 1]);
 });
+
+for (const [hp, heals] of [[49, true], [50, false]]) {
+  test(`全体の傷が浅いとき、HPが${hp}%の仲間が1人いれば、歩き出す前に手当て${heals ? 'する' : 'しない'}`, () => {
+    const { g, back, hurt } = campParty();
+    back.level = 13; back.mp.priest = [9, 9, 9, 9, 9, 9, 9];
+    Object.assign(g, { location: 'dungeon', floor: 1, mode: 'explore', lairsCleared: [], lairsFled: [], lairBreak: null, dir: 0 });
+    g.x = g.F.up.x; g.y = g.F.up.y;
+    hurt.hp = hp;
+    const it = g.dungeon();
+    for (let i = 0; i < 200 && g.stats.steps < 1; i++) it.next();
+    if (heals) assert.ok(hurt.hp >= 80, `HP ${hurt.hp}`); else assert.equal(hurt.hp, hp);
+  });
+}
 
 test('倒れた仲間を治す呪文がなければ、寺院へ運ぶために引き返す', () => {
   const { g, lines } = fallenRun('dead', [9, 9, 9, 9, 0, 0, 0]);
