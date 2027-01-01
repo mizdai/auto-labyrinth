@@ -2,6 +2,7 @@
 // [id, 名前, 未鑑定名, 種類, 価格, 装備可能職(キー文字), 性能, 出現開始階(0=店売り)]
 // 価格：普通の品は、強くなるほど上がり方をゆるめる（終盤は拾って売る数が多く、お金が余りすぎるため）。
 // レア（rare）は、特別感が出るように桁を上げておく
+// deep：出始めの階から最下層まで、ずっと宝箱から出る品（ほかの品は、出始めの階から4階下まで）
 // scarce：出始めの階では出にくい品（レアの高い品と同じ扱い。game.js の dropItem）
 import { parseDice } from './rng.js';
 import { SPELL_BY_ID } from './data.js';
@@ -85,7 +86,7 @@ const RAW = [
   ['highpotion',  '高級傷薬',     '薬',   'item', 500,  ALL, { spell: 'naoshi' }, 0],
   ['antidote',    '毒消し薬',     '薬',   'item', 200,  ALL, { spell: 'gedoku' }, 0],
   ['unparalyze',  '麻痺消し薬',   '薬',   'item', 400,  ALL, { spell: 'hogushi' }, 0],
-  ['elixir',      '黄金の霊薬',   '薬',   'item', 2000, ALL, { spell: 'kaifuku' }, 4],
+  ['elixir',      '黄金の霊薬',   '薬',   'item', 2000, ALL, { spell: 'kaifuku', deep: true }, 4],
 ];
 
 export const SLOTS = ['weapon', 'armor', 'shield', 'helm', 'gloves', 'acc'];
