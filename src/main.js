@@ -691,8 +691,8 @@ function openChar(c, back = null) {
   }).join('');
   openModal(`<div class="sheetScroll"><h2>${c.name}${markHtml(c)}</h2>
   <div>${RACES[c.race].name}・${cl.name}・${ALIGN_NAMES[c.align]}・${TEMPERS[c.temper].name}　${c.age}歳</div>
+  ${gone ? '' : joinRow(c) + goalRow(c)}
   <table class="sec vitals">${vitals}</table>
-  ${gone ? '' : goalRow(c) + joinRow(c)}
   <table class="sec">${eq}</table>
   ${slots ? `<table class="spellTbl">${slots}</table>` : ''}
   <h3>経歴</h3><div>倒した数 ${(c.kills || 0).toLocaleString()}</div>${bioHtml(c)}</div>
