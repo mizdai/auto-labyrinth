@@ -218,7 +218,7 @@ function chooseActionsInner(game, B) {
     }
     if (plan) {
       const act = plan(c, inFront);
-      if (act.type === 'spell') { acts.set(c, act); return; }
+      if (act.type === 'spell' || (act.type === 'parry' && inFront)) { acts.set(c, act); return; }   // 後列の防御は、下で薬を使うかを見てから決める
       if (act.type === 'fight') strike = act.group;
       note = act.note;
       if (guardRule && gate && !c._silenced && B.round <= 2 && defend(c, inFront)) return;
