@@ -114,11 +114,12 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
     await page.until(`${logText}.includes('（前回の続きから再開）')`, '保存から再開しない');
     await page.evaluate("[...document.querySelectorAll('#party tbody tr')].find(r => r.textContent.startsWith('試し')).click()");
     const col = (n) => page.evaluate(`[...document.querySelectorAll('table.vitals tr')].map(r => r.cells[${n}].textContent)`);
+    assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.goalRow, table.vitals')].map(e => e.className === 'goalRow' ? e.firstElementChild.textContent : '能力値')"), ['参加', '転職', '能力値']);
     assert.deepEqual(await col(0), ['力', '知恵', '信仰', '生命力', '素早さ', '運']);
     assert.deepEqual(await col(3), ['Lv', '経験値', '次まで', 'HP', 'AC', '状態']);
     assert.match((await col(4))[5], /^(毒|健康)$/);   // 開くまでに治っていることがある
     assert.deepEqual(await col(2), Array(6).fill('(あと8)'));
-    assert.equal(await page.evaluate("document.querySelector('.goalNote').textContent"), '悪の性格が必要');
+    assert.equal(await page.evaluate("document.querySelector('#cGoal + .goalNote').textContent"), '悪の性格が必要');
     assert.match(await page.evaluate("document.querySelector('.sheetScroll').textContent"), /経歴倒した数 1,234/);
     await page.evaluate("document.querySelector('#cClose').click()");
     assert.deepEqual(page.errors, []);
