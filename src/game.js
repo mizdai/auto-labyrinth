@@ -1959,7 +1959,7 @@ export class Game {
   }
 
   dropItem(floor) {
-    const cands = Object.values(ITEMS).filter(it => (it.floor === 0 && floor <= 3 && it.price >= 20) || (it.floor > 0 && it.floor <= floor && it.floor >= floor - 4));
+    const cands = Object.values(ITEMS).filter(it => (it.floor === 0 && floor <= 3 && it.price >= 20) || (it.floor > 0 && it.floor <= floor && (it.deep || it.floor >= floor - 4)));
     return R.weighted(cands, it => (it.floor === 0 ? 1 : 1 + (it.floor >= floor - 1 ? 1 : 0) - (it.floor >= floor && (it.scarce || it.price > 20000) ? 0.7 : 0)) * (it.rare ? RARE_WEIGHT[it.rare] : 1));
   }
 
