@@ -4,6 +4,7 @@
 // レア（rare）は、特別感が出るように桁を上げておく
 // scarce：出始めの階では出にくい品（レアの高い品と同じ扱い。game.js の dropItem）
 import { parseDice } from './rng.js';
+import { SPELL_BY_ID } from './data.js';
 
 const ALL = 'FMPTBSLN';
 const RAW = [
@@ -79,10 +80,12 @@ const RAW = [
   ['ringheal',    '若葉の指輪',   '指輪', 'acc', 10000, ALL, { regen: 1 }, 6],
   ['moonring',    '月光の指輪', '指輪', 'acc', 20000, ALL, { rare: 1, ac: 2, save: 0.1 }, 6],
   ['amulet',      '聖遺物の首飾り', '首飾り', 'acc', 11700, ALL, { ac: 1, save: 0.15, scarce: true }, 8],
-  // 消耗品
-  ['potion',      '傷薬',         '薬',   'item', 50,   ALL, { use: 'heal', dice: '1d8+2' }, 0],
-  ['antidote',    '毒消し薬',       '薬',   'item', 30,   ALL, { use: 'cure' }, 0],
-  ['elixir',      '黄金の霊薬',         '薬',   'item', 2000, ALL, { use: 'heal', dice: '6d8+6' }, 4],
+  // 消耗品：薬の効き目は、呪文（spell）と同じ。呪文を直せば、薬も変わる
+  ['potion',      '傷薬',         '薬',   'item', 100,  ALL, { spell: 'iyashi' }, 0],
+  ['highpotion',  '高級傷薬',     '薬',   'item', 500,  ALL, { spell: 'naoshi' }, 0],
+  ['antidote',    '毒消し薬',     '薬',   'item', 200,  ALL, { spell: 'gedoku' }, 0],
+  ['unparalyze',  '麻痺消し薬',   '薬',   'item', 400,  ALL, { spell: 'hogushi' }, 0],
+  ['elixir',      '黄金の霊薬',   '薬',   'item', 2000, ALL, { spell: 'kaifuku' }, 4],
 ];
 
 export const SLOTS = ['weapon', 'armor', 'shield', 'helm', 'gloves', 'acc'];
@@ -92,7 +95,7 @@ export const ITEMS = {};
 for (const [id, name, unknown, type, price, classes, props, floor] of RAW) {
   const it = { id, name, unknown: '?' + unknown, type, price, classes, floor, ...props };
   if (props.dmg) it.dmg = parseDice(props.dmg);
-  if (props.dice) it.dice = parseDice(props.dice);
+  if (props.spell) it.use = SPELL_BY_ID[props.spell];   // 薬の効き目
   it.hit = props.hit || 0;
   it.ac = props.ac || 0;
   ITEMS[id] = it;

@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { R } from '../src/rng.js';
-import { campPlan, shouldReturn, partyCondition } from '../src/ai.js';
+import { campPlan, shouldReturn, partyCondition, healPotion } from '../src/ai.js';
 import { SPELLS, SPELL_BY_ID } from '../src/data.js';
 import { knowsSpell } from '../src/character.js';
+import { ITEMS } from '../src/items.js';
 
 test('野営では、呪文が残っていれば11回以上でも手当てを続ける', () => {
   R.s = 1;
@@ -253,7 +254,7 @@ test('毒消し薬は、〈解毒の祈り〉を唱えられる仲間がいな�
     const { g, front, back } = campParty();
     for (const c of [front, back]) { c.level = 13; c.spells = spells; }
     for (const c of g.party) if (c !== front && c !== back) c.spells = [];
-    g.location = 'town'; g.gold = 5000; g.bag = [];
+    g.location = 'town'; g.gold = 20000; g.bag = [];
     for (const _ of g.shop());
     return g.bag.filter(e => e.id === 'antidote').length;
   };
@@ -288,4 +289,78 @@ test('野営でも、〈解縛の祈り〉は麻痺だけ、〈解毒の祈り�
   assert.ok(lines.includes(`${hurt.name}の毒が治った。`));
   sick([0, 0, 1, 1, 0, 0, 0]);
   assert.deepEqual([hurt.status, hurt.poison], ['ok', false]);
+});
+
+// ---- 薬 ----
+const bagOf = (...ids) => ids.map(id => ({ id, identified: true }));
+const idsIn = (g) => g.bag.map(e => e.id).sort();
+const campLog = (g) => { const lines = []; g.log = (t) => lines.push(t); for (const _ of g.camp()); return lines; };
+
+test('薬の効き目は、対応する呪文と同じ', () => {
+  const pairs = { potion: 'iyashi', highpotion: 'naoshi', antidote: 'gedoku', unparalyze: 'hogushi', elixir: 'kaifuku' };
+  for (const [id, sp] of Object.entries(pairs)) assert.equal(ITEMS[id].use, SPELL_BY_ID[sp], id);
+});
+
+test('傷の深さに合う回復薬を選び、野営では黄金の霊薬を取っておく', () => {
+  const { g, hurt } = campParty();
+  const pick = (hp, maxhp, bag, save) => { hurt.hp = hp; hurt.maxhp = maxhp; g.bag = bagOf(...bag); const i = healPotion(g, hurt, save); return i < 0 ? null : g.bag[i].id; };
+  const all = ['elixir', 'highpotion', 'potion'];
+  assert.equal(pick(6, 20, all), 'potion');        // 半分まで4
+  assert.equal(pick(5, 30, all), 'highpotion');    // 半分まで10
+  assert.equal(pick(10, 100, all), 'elixir');
+  assert.equal(pick(10, 100, all, true), 'highpotion');
+  assert.equal(pick(10, 100, ['elixir'], true), 'elixir');
+  assert.equal(pick(10, 100, ['antidote', 'unparalyze']), null);
+  g.bag = [{ id: 'potion', identified: false }];
+  assert.equal(healPotion(g, hurt), -1, '未鑑定の薬は使わない');
+});
+
+test('呪文で治せない麻痺は麻痺消し薬で、石化は黄金の霊薬で治し、引き返さない', () => {
+  for (const [status, id, text] of [['paralyzed', 'unparalyze', '麻痺'], ['stoned', 'elixir', '石化']]) {
+    const { g, hurt } = campParty();
+    g.location = 'dungeon'; g.floor = 4; hurt.status = status;
+    g.bag = [];
+    assert.equal(shouldReturn(g), '仲間の治療が必要だ');
+    g.bag = bagOf('potion', id);
+    const lines = campLog(g);
+    assert.ok(lines.some(t => t.includes(`を使った。`) && t.includes(ITEMS[id].name)), lines.join('/'));
+    assert.ok(lines.some(t => t.endsWith(`${hurt.name}の${text}が治った。`)), lines.join('/'));
+    assert.deepEqual([hurt.status, idsIn(g)], ['ok', ['potion']]);
+  }
+});
+
+test('〈解縛の祈り〉の残る仲間がいれば麻痺消し薬は使わず、その人が麻痺したら先に薬で治して、残りは呪文で治す', () => {
+  const { g, back, hurt } = campParty();
+  hurt.status = 'paralyzed'; back.mp.priest[2] = 2; g.bag = bagOf('unparalyze');
+  campLog(g);
+  assert.deepEqual([hurt.status, idsIn(g)], ['ok', ['unparalyze']]);
+  hurt.status = back.status = 'paralyzed';
+  campLog(g);
+  assert.deepEqual([hurt.status, back.status, idsIn(g), back.mp.priest[2]], ['ok', 'ok', [], 0]);
+});
+
+test('黄金の霊薬は、傷も毒も石化もまとめて治す', () => {
+  const { g, front, hurt } = campParty();
+  const lines = []; g.log = (t) => lines.push(t);
+  hurt.hp = 10; hurt.poison = true; hurt.status = 'stoned'; g.bag = bagOf('elixir');
+  g.usePotion(0, front, hurt);
+  assert.deepEqual([hurt.hp, hurt.poison, hurt.status, g.bag.length], [100, false, 'ok', 0]);
+  assert.deepEqual(lines, [`${front.name}は黄金の霊薬を使った。${hurt.name}の傷が完全に回復した。`, `${hurt.name}の石化と毒が治った。`]);
+});
+
+test('薬を買い足す数と、買うのに要る余裕', () => {
+  const buys = (gold, spells) => {
+    const { g, front, back } = campParty();
+    for (const c of [front, back]) { c.level = 13; c.spells = []; }
+    for (const c of g.party) if (c !== front && c !== back) c.spells = [];
+    spells.forEach((s, i) => { [front, back][i].spells = s; });
+    if (!front.spells.length) front.mp.priest = [0, 0, 0, 0, 0, 0, 0];
+    g.location = 'town'; g.bag = []; g.gold = 1e6; for (const _ of g.shop());   // 装備を先にそろえる
+    g.bag = []; g.gold = g.goldReserve() + gold; for (const _ of g.shop());
+    return ['potion', 'antidote', 'unparalyze', 'highpotion'].map(id => g.bag.filter(e => e.id === id).length);
+  };
+  assert.deepEqual(buys(20000, [[], []]), [4, 2, 2, 2]);
+  assert.deepEqual(buys(20000, [[], ['hogushi', 'gedoku']]), [4, 0, 1, 2]);   // 使い手が1人なら、その人の麻痺に備えて1個
+  assert.deepEqual(buys(300, [[], []]), [0, 0, 0, 0]);
+  assert.deepEqual(buys(500, [[], []]), [2, 0, 0, 0]);
 });

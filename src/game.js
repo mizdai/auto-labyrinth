@@ -17,10 +17,11 @@ import { MONSTERS } from './monsters.js';
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
 const CROSS_GUESS = 44, LOW_HP = 0.4, LIFT_DETOUR = 12;
 import {
-  shouldReturn, targetFloor, readyFor, campPlan, canCureStone, canCureFallen, partyCondition, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, promoteTarget, recruitAlign, rebuilding,
+  shouldReturn, healPotion, curePotion, targetFloor, readyFor, campPlan, canCureStone, canCureFallen, partyCondition, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, promoteTarget, recruitAlign, rebuilding,
 } from './ai.js';
 
 export const SAVE_KEY = 'autoLabyrinth.save.v1';
+const POTION_SPARE = 3;   // 薬は、蘇生代などの備えを除いた所持金が、その値段のこの倍数を超えるときだけ買い足す
 // ログに添える強調表示（combat.js と同じ形）：cs の仲間を kind で光らせ、actor がいれば行動した者として印す
 // 1人だけを癒やす呪文か（回復・全回復・解毒や解縛）
 const HEAL_ONE = (sp) => (sp.effect === 'heal' && sp.target !== 'party') || sp.effect === 'fullheal' || sp.effect === 'cure';
@@ -865,14 +866,18 @@ export class Game {
       }
     }
     // 消耗品
-    const potions = this.bag.filter(e => e.id === 'potion').length;
-    let np = 0, na = 0;
-    for (let i = potions; i < 4 && this.gold - reserveGold > 300; i++) { this.gold -= ITEMS.potion.price; this.bag.push({ id: 'potion', identified: true }); np++; }
-    const anti = this.bag.filter(e => e.id === 'antidote').length;
-    const cure = SPELL_BY_ID.gedoku, hasCure = this.party.some(c => knowsSpell(c, cure) && maxSlots(c).priest[cure.lv - 1] > 0);
-    for (let i = anti; i < (hasCure ? 0 : 2) && this.gold - reserveGold > 200; i++) { this.gold -= ITEMS.antidote.price; this.bag.push({ id: 'antidote', identified: true }); na++; }
-    const bought = [np && `${ITEMS.potion.name}${np}個`, na && `${ITEMS.antidote.name}${na}個`].filter(Boolean);
-    if (bought.length) { this.log(`${bought.join('と')}を買い足した。（${np * ITEMS.potion.price + na * ITEMS.antidote.price}G）`); yield 1; }
+    const casters = (id) => { const sp = SPELL_BY_ID[id]; return this.party.filter(c => knowsSpell(c, sp) && maxSlots(c).priest[sp.lv - 1] > 0).length; };
+    // そろえておく数。毒消し薬は〈解毒の祈り〉を唱えられる仲間がいれば要らない。麻痺消し薬は、〈解縛の祈り〉の使い手が1人だけなら、その人の麻痺に備えて1個持つ
+    const wants = [['potion', 4], ['antidote', casters('gedoku') ? 0 : 2], ['unparalyze', Math.max(0, 2 - casters('hogushi'))], ['highpotion', 2]];
+    const bought = [];
+    let paid = 0;
+    for (const [id, want] of wants) {
+      const it = ITEMS[id];
+      let n = 0;
+      for (let have = this.bag.filter(e => e.id === id).length; have < want && this.gold - reserveGold > it.price * POTION_SPARE; have++) { this.gold -= it.price; paid += it.price; this.bag.push({ id, identified: true }); n++; }
+      if (n) bought.push(`${it.name}${n}個`);
+    }
+    if (bought.length) { this.log(`${bought.join('と')}を買い足した。（${paid}G）`); yield 1; }
     // 古い装備を売る
     const olds = [];
     for (let i = this.bag.length - 1; i >= 0; i--) {
@@ -1641,27 +1646,32 @@ export class Game {
 
   // 手当ての要る仲間がいて、唱えられる呪文が残っている限り続ける（1回ごとに呪文の残りが減るので、必ず終わる）
   *camp(hurtBelow = 0.8, enough = null) {
-    let did = false;
+    let did = false, cured = false;
     for (;;) {
       // HPが足りたら、残る麻痺や毒だけを治して終える
       const plan = campPlan(this, enough && enough() ? 0 : hurtBelow);
-      if (!plan) break;
+      if (!plan) {
+        // 呪文で治せない麻痺には麻痺消し薬を、石化には黄金の霊薬を使う。僧侶の麻痺が治れば、続きの手当てはまた呪文でする
+        if (!(yield* this.cureByPotion())) break;
+        cured = true; continue;
+      }
       if (!did) { this.log('パーティは野営して傷を手当てした。'); did = true; }
       const [caster, sp, t] = plan;
       if (HEAL_ONE(sp)) { yield* this.castHeals(caster, sp, t, hurtBelow, enough); continue; }
       yield* this.applyCampSpell(caster, sp, t);
       yield 1;
     }
+    did ||= cured;
     // 呪文がなければ傷薬
     for (const c of this.party) {
       if (!isAlive(c)) continue;
       if (c.poison) {
-        const i = this.bag.findIndex(e => e.identified && ITEMS[e.id].use === 'cure');
+        const i = curePotion(this, 'poison');
         if (i >= 0) { const nm = ITEMS[this.bag[i].id].name; this.bag.splice(i, 1); c.poison = false; this.log(`${c.name}は${nm}を飲んだ。`, '', FXP([c], 'heal', c)); did = true; yield 1; }
       }
       if (c.hp < c.maxhp * 0.35) {
-        const i = this.bag.findIndex(e => e.identified && ITEMS[e.id].use === 'heal');
-        if (i >= 0) { const it = ITEMS[this.bag[i].id]; this.bag.splice(i, 1); const h = R.roll(it.dice); c.hp = Math.min(c.maxhp, c.hp + h); this.log(`${c.name}は${it.name}を使った。${c.name}の傷が${h}回復した。`, '', FXP([c], 'heal', c)); did = true; yield 1; }
+        const i = healPotion(this, c, true);
+        if (i >= 0) { this.usePotion(i, c, c); did = true; yield 1; }
       }
     }
     // 治療で麻痺が治ったり蘇生したりした仲間がいれば、隊列を組み直す（戦闘後と同じ並べ方）
@@ -1673,7 +1683,30 @@ export class Game {
     return did;
   }
 
-  // 1人を癒やす呪文の効果。結果の文を返す
+  // 呪文で治せない石化・麻痺を、動ける仲間が薬で治す（〈解縛の祈り〉の回数が残っている仲間が先）。使えたら true
+  *cureByPotion() {
+    const by = this.party.find(canAct), { hogushi } = SPELL_BY_ID;
+    if (!by) return false;
+    const slots = (c) => (knowsSpell(c, hogushi) ? c.mp.priest[hogushi.lv - 1] : 0);
+    for (const t of this.party.filter(c => ['stoned', 'paralyzed'].includes(c.status)).sort((a, b) => slots(b) - slots(a))) {
+      const i = curePotion(this, t.status);
+      if (i < 0) continue;
+      this.usePotion(i, by, t);
+      yield 1;
+      return true;
+    }
+    return false;
+  }
+  // 袋の i 番目の薬を、by が t に使う。全快の薬で毒や石化なども治ったら、続けて1行で伝える
+  usePotion(i, by, t) {
+    const it = ITEMS[this.bag.splice(i, 1)[0].id], { hp, poison, status } = t, full = it.use.effect === 'fullheal';
+    const text = this.healOne(it.use, t);
+    const ills = full ? [status !== t.status ? STATUS_NAMES[status] : '', poison ? '毒' : ''].filter(Boolean) : [];
+    this.log(`${by.name}は${it.name}を使った。${ills.length && hp === t.maxhp ? '' : text}`, '', FXP([t], 'heal', by));
+    if (ills.length) this.log(`${t.name}の${ills.join('と')}が治った。`, '', FXP([t], 'heal'));
+  }
+
+  // 1人を癒やす呪文や薬の効果。結果の文を返す
   healOne(sp, t, h = sp.effect === 'heal' ? R.roll(sp.dice) : 0) {
     if (sp.effect === 'heal') { t.hp = Math.min(t.maxhp, t.hp + h); return `${t.name}の傷が${h}回復した。`; }
     if (sp.effect === 'fullheal') t.hp = t.maxhp;
