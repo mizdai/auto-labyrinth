@@ -216,7 +216,7 @@ function render() {
   updateMapNav();
   // 地図の下の情報欄
   setText('#infoGold', `所持金 ${game.gold.toLocaleString()}G`);
-  setText('#infoBag', `持ち物 ${game.bag.length}/${BAG_MAX}`);
+  setText('#infoBag', `持ち物 ${game.bag.length}/${BAG_MAX}個`);
   setText('#infoGoal', game.goalText ? game.goalText() : '');
   setText('#infoBuff', game.buffText());
 
@@ -513,7 +513,7 @@ function rosterHtml(key, list, head, last, head2 = '') {
   }).join('')}</table>`;
 }
 const bindRoster = (key, list, open) => { for (const tr of document.querySelectorAll(`#modalBody table.${key} tr[data-r]`)) tr.onclick = () => open(list[+tr.dataset.r]); };
-const reserveHtml = () => `<h3>控えの冒険者 ${game.reserve.length}/${RESERVE_MAX}</h3>${rosterHtml('reserve', game.reserve, '状態', c =>
+const reserveHtml = () => `<h3>控えの冒険者 ${game.reserve.length}/${RESERVE_MAX}人</h3>${rosterHtml('reserve', game.reserve, '状態', c =>
   [STATUS_NAMES[c.status] || '健康', ['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : '', needsCure(STATUS_NAMES[c.status]) ? 'ill' : '', JOIN_NAMES[joinOf(c)]], '参加')}`;
 // 失われた冒険者（蘇生の失敗・老衰・墓地に葬った仲間）：新しい順。記録を始める前と、上限を超えて消えた分は、人数だけがわかる
 const lostCount = () => game.stats.deaths + game.stats.buried;
@@ -522,7 +522,7 @@ const lastPlace = (c) => c.oldAge ? '老衰' : c.fell ? `地下${c.fell}階` : [
 function lostHtml() {
   const more = lostCount() - game.lost.length;
   const table = game.lost.length || !more ? rosterHtml('lost', lostList(), '最期', c => [lastPlace(c), '', '']) : '';
-  return `<h3>失われた冒険者 ${lostCount()}人</h3>${table}${more ? `<div class="note">（${game.lost.length ? 'ほかに' : ''}記録のない仲間 ${more}人）</div>` : ''}`;
+  return `<h3>失われた冒険者 ${lostCount()}人</h3>${table}${more ? `<div class="note">${game.lost.length ? 'ほかに' : ''}記録のない仲間 ${more}人</div>` : ''}`;
 }
 
 function openInfo(scroll = 0) {
@@ -538,7 +538,7 @@ function openInfo(scroll = 0) {
   <tr><td>プレイ開始から</td><td>${fmtTime(Date.now() - st.startedAt)}</td></tr>
   ${game.cleared ? `<tr><td>迷宮の主を倒した数</td><td>${st.bossKills || 1}回</td></tr>` : ''}
   </table>
-  <h3>持ち物 ${game.bag.length}/${BAG_MAX}</h3><div>${bag}</div>
+  <h3>持ち物 ${game.bag.length}/${BAG_MAX}個</h3><div>${bag}</div>
   ${reserveHtml()}
   ${lostHtml()}</div>
   <div class="navRow"><button id="iCopy">ログをコピー</button><button id="iClose">閉じる</button></div>`, 'sheet');
@@ -561,7 +561,7 @@ function openInfo(scroll = 0) {
 function logReport() {
   const head = [
     `${$('#locFloor').textContent.trim()}　${$('#locName').textContent.trim()}　目標：${$('#infoGoal').textContent.trim()}`,
-    `所持金 ${game.gold}G　持ち物 ${game.bag.length}/${BAG_MAX}　平均Lv ${partyLevel(game).toFixed(1)}　作戦：${(POLICIES[game.settings.policy] || {}).name || game.settings.policy}`,
+    `所持金 ${game.gold}G　持ち物 ${game.bag.length}/${BAG_MAX}個　平均Lv ${partyLevel(game).toFixed(1)}　作戦：${(POLICIES[game.settings.policy] || {}).name || game.settings.policy}`,
     ...game.party.map(c => `${c.name}　${clsLabel(c)}　Lv${c.level}　AC${charAC(c)}　HP${c.hp}/${c.maxhp}　${STATUS_NAMES[c.status] || ''}`.trimEnd()),
   ];
   return [...head, '', ...game.logs.map(l => l.text)].join('\n');
