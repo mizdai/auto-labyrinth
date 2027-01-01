@@ -110,6 +110,9 @@ export const FRIENDLY_POLICIES = { auto: 'おまかせ', fight: '襲いかかる
 function addBio(c, text, age = c.age, extra = {}) { (c.bio || (c.bio = [])).push({ age, text, ...extra }); }
 const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}として加入${c.bonus != null ? `（ボーナスポイント${c.bonus}）` : ''}`;
 
+// 罠を外せる仲間（盗賊・忍者）
+const isTrapper = (c) => c.cls === 'thief' || c.cls === 'ninja';
+
 export const RESERVE_MAX = 20;   // 控えの冒険者の上限（町に戻ったとき、超えた分は有用さの低い者から引退・埋葬）
 
 // 仲間ごとの「参加」の設定（c.join。なければおまかせ）。町に戻ったときの入れ替えで効く
@@ -414,8 +417,7 @@ export class Game {
     const knowsAll = (x) => SPELLS.every(s => knowsSpell(x, s));
     if (!first && r.cls === 'bishop' && !knowsAll(r) && this.party.some(p => p.cls === 'bishop' && knowsAll(p))) return null;
     // ただ一人の罠を外せる仲間（盗賊・忍者）を、罠を外せない仲間と入れ替えない。盗賊と呪文職も入れ替えない
-    const trapper = (x) => x.cls === 'thief' || x.cls === 'ninja';
-    const lastTrapper = (p) => trapper(p) && !trapper(r) && this.party.filter(trapper).length === 1;
+    const lastTrapper = (p) => isTrapper(p) && !isTrapper(r) && this.party.filter(isTrapper).length === 1;
     const yields = (p) => joinRank(p) < joinRank(r) || (joinRank(p) === joinRank(r) && charValue(p) < charValue(r) - 1);
     const weaker = this.party.filter(p => !retraining(p) && !lastTrapper(p) && yields(p) && (p.cls === r.cls || (roleOf(p) === roleOf(r) && (p.cls === 'thief') === (r.cls === 'thief')))).sort((a, b) => (a.cls === r.cls ? -1 : 0) - (b.cls === r.cls ? -1 : 0) || charValue(a) - charValue(b));
     // 編成方針の役割を崩す入れ替えはしない（どの役割も、目標を下回る分が入れ替え前より増えないこと）
@@ -505,11 +507,13 @@ export class Game {
     const target = formationOf(this.settings, this.seed).target, have = headcountTotals(P);
     return KINDS.reduce((t, k) => t + Math.max(0, target[k] - have[k]), 0);
   }
+  // 罠を外せる仲間がいないまま、空きがあと1人分になったか（最後の1人は、罠を外せる仲間にする）
+  needTrapper() { return this.party.length === 5 && !this.party.some(isTrapper); }
   // 空きがあり、足りない系統を0.5人分以上埋められる元気な控えがいれば、優先の仲間、有用な者の順に呼び戻す
   *recall() {
     while (this.party.length < 6) {
-      const now = this.lackOf(this.party);
-      const back = this.reserve.filter(r => r.status === 'ok' && r.join !== 'rest' && this.lackOf([...this.party, r]) <= now - 0.5 + 1e-9)
+      const now = this.lackOf(this.party), fits = this.needTrapper() ? isTrapper : (r) => this.lackOf([...this.party, r]) <= now - 0.5 + 1e-9;
+      const back = this.reserve.filter(r => r.status === 'ok' && r.join !== 'rest' && fits(r))
         .sort((a, b) => joinRank(b) - joinRank(a) || charValue(b) - charValue(a))[0];
       if (!back) return;
       this.reserve.splice(this.reserve.indexOf(back), 1);
@@ -538,10 +542,11 @@ export class Game {
     while (this.party.length < 6) {
       yield* this.recall();   // 新人を雇う前に、合う控えを呼び戻す
       if (this.party.length >= 6) break;
-      // 足りない系統を補充：編成方針の目標と今の仲間の系統の合計を比べ、いちばん足りない系統の新人を雇う。
+      // 足りない系統を補充：編成方針の目標と今の仲間の系統の合計を比べ、いちばん足りない系統の新人を雇う
+      // （罠を外せる仲間がいなければ、最後の1人は盗賊系）。
       // 職業は、新人の能力値と性格でなれる、その系統のいちばん上の職業（戦士系なら忍者→君主→侍→戦士）
       const form = formationOf(this.settings, this.seed);
-      const kind = nextKind(form.target, headcountTotals(this.party));
+      const kind = this.needTrapper() ? 'T' : nextKind(form.target, headcountTotals(this.party));
       const nG = this.party.filter(p => p.align === 'G').length, nE = this.party.filter(p => p.align === 'E').length;
       const pref = nG > nE ? 'G' : nE > nG ? 'E' : 'G';
       const c = createRecruit(kind, recruitAlignOf(this.settings.alignPolicy, pref), used);

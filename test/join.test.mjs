@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Game, RESERVE_MAX, REST_MAX } from '../src/game.js';
 import { exportSave, importSave } from '../src/savefile.js';
 import { R } from '../src/rng.js';
+import { SPELLS } from '../src/data.js';
 
 // 全員Lv15の健康なパーティと、控えを作る関数
 function setup() {
@@ -39,6 +40,28 @@ test('罠を外せる仲間が全員待機なら、新人を雇う', () => {
   assert.equal(g.party.length, 6);
   assert.equal(trappers(g).length, 1);
   assert.equal(trappers(g)[0].level, 1);
+});
+
+test('盗賊が抜けた最後の1枠は、僧侶系と魔術師系が0.5ずつ足りなくても、盗賊系で埋める', () => {
+  for (const composition of ['melee', 'attack', 'heal', 'standard']) {
+    const { g, P, spare } = setup();
+    g.settings.composition = composition;
+    // 戦士系3・僧侶系1.5・魔術師系0.5：元僧侶の侍2人、侍2人、司教
+    const heal = SPELLS.find(s => s.school === 'priest' && s.effect === 'heal').id;
+    for (const i of [0, 1, 2, 4]) P[i].cls = 'samurai';
+    for (const i of [0, 1]) P[i].learned = [heal];
+    P[5].cls = 'bishop';
+    const bishop = spare(5, { level: 20 }), thief = spare(3, LOW);
+    g.reserve = [];
+    g.party = P.filter((_, i) => i !== 3);
+    const five = [...g.party];
+    for (const _ of g.fillParty());
+    assert.equal(trappers(g).length, 1, `${composition}：新人`);
+    // 控えに強い司教と弱い盗賊がいれば、盗賊を呼び戻す
+    g.party = five; g.reserve = [bishop, thief];
+    for (const _ of g.fillParty());
+    assert.ok(g.party.includes(thief), `${composition}：控え`);
+  }
 });
 
 test('全員を待機にしても、新人6人で続けられる', () => {
