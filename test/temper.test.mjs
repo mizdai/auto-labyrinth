@@ -147,9 +147,9 @@ test('気質のログは、行動した仲間の行のすぐ前に、決めた�
       R.s = seed;
       const g = Game.newGame({}, seed * 31 + 7), lines = [];
       g.location = 'dungeon'; g.floor = 8;
-      for (const c of g.party) { c.level = 15; c.hp = c.maxhp = 100; c.spells = ['homura', 'nemuri', 'mamori', 'katame', 'kagemi']; c.mp.mage.fill(9); c.mp.priest.fill(9); }
+      for (const c of g.party) { c.level = 15; c.hp = c.maxhp = 300; c.spells = ['homura', 'nemuri', 'mamori', 'katame', 'kagemi', 'iyashi', 'shibire', 'kekkai', 'hirumi']; c.mp.mage.fill(9); c.mp.priest.fill(9); }
       g.onLog = (t) => lines.push(t);
-      for (const _ of battle(g, [makeGroup(MONSTERS.troll, 4)]));
+      for (const _ of battle(g, [makeGroup(MONSTERS.troll, 6), makeGroup(MONSTERS.titan, 3)], { noRun: true }));
       const at = lines.flatMap((t, i) => (LINE.test(t) ? [i] : []));
       const names = at.map(i => LINE.exec(lines[i])[2]);
       assert.ok(names.length <= battle1 && names.every(n => names.filter(x => x === n).length <= member), names.join());
