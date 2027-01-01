@@ -649,7 +649,7 @@ function openChar(c, back = null) {
   const st = conditionsOf(c).map(n => `<span class="${needsCure(n) ? 'ill' : gone || ['死亡', '灰'].includes(n) ? 'dead' : ''}">${n}</span>`).join('・') || '健康';
   const now = [['Lv', c.level], ['経験値', c.exp.toLocaleString()], ['次まで', Math.max(0, expNext(c) - c.exp).toLocaleString()],
     ['HP', `${c.hp}/${c.maxhp}`], ['AC', charAC(c)], ['状態', st]];
-  const vitals = STATS.map((k, i) => `<tr><td>${STAT_NAMES[k]}</td><td>${c.stats[k]}</td><td class="lack">${!gone && goalLack(c, k) ? `あと${goalLack(c, k)}` : ''}</td><td>${now[i][0]}</td><td>${now[i][1]}</td></tr>`).join('');
+  const vitals = STATS.map((k, i) => `<tr><td>${STAT_NAMES[k]}</td><td>${c.stats[k]}</td><td class="lack">${!gone && goalLack(c, k) ? `(あと${goalLack(c, k)})` : ''}</td><td>${now[i][0]}</td><td>${now[i][1]}</td></tr>`).join('');
   // 装備名の横に性能：武器はダメージ（例 1d8+1）、防具・装身具はACの下がる量
   const perf = (it) => {
     const parts = [];

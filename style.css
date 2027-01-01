@@ -98,12 +98,12 @@ body { overscroll-behavior: none; }
 #modalBody .slot { display: inline-block; margin-right: 0.75em; }
 #modalBody.charSheet h2 { margin-bottom: 4px; }
 #modalBody.charSheet table.sec { margin-top: 8px; }
-/* 列：能力値の名前・値・目標の職業に足りない分・項目名・値。足りない分の幅は、なくても空けておく */
+/* 列：能力値の名前・値・目標の職業に足りない分・項目名・値。数字は右詰め。幅を決めておき、仲間を切り替えても列が動かないようにする */
 #modalBody table.vitals { font-variant-numeric: tabular-nums; }
-#modalBody table.vitals td:nth-child(2) { text-align: right; padding-right: 6px; color: inherit; }
-#modalBody table.vitals td.lack { min-width: 4em; padding-right: 8px; }
+#modalBody table.vitals td:nth-child(2) { text-align: right; width: calc(1.4em + 6px); padding-right: 6px; color: inherit; }
+#modalBody table.vitals td.lack { width: calc(4.4em + 24px); padding-right: 24px; }
 #modalBody table.vitals td:nth-child(4) { color: #aab; padding-right: 10px; }
-#modalBody table.vitals td:nth-child(5) { color: inherit; padding-right: 0; }
+#modalBody table.vitals td:nth-child(5) { color: inherit; padding-right: 0; width: 6em; text-align: right; }
 #modalBody table.vitals .ill { color: #e8d060; } #modalBody table.vitals .dead { color: #ff7070; }
 #modalBody.charSheet td.spells { white-space: normal; color: #c8d0d8; padding-right: 0; }
 #modalBody td.spells .spn { white-space: nowrap; margin-right: 0.3em; } #modalBody td.spells .spn:last-child { margin-right: 0; }

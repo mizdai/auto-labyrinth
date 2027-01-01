@@ -117,7 +117,7 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
     assert.deepEqual(await col(0), ['力', '知恵', '信仰', '生命力', '素早さ', '運']);
     assert.deepEqual(await col(3), ['Lv', '経験値', '次まで', 'HP', 'AC', '状態']);
     assert.match((await col(4))[5], /^(毒|健康)$/);   // 開くまでに治っていることがある
-    assert.deepEqual(await col(2), Array(6).fill('あと8'));
+    assert.deepEqual(await col(2), Array(6).fill('(あと8)'));
     assert.equal(await page.evaluate("document.querySelector('.goalNote').textContent"), '悪の性格が必要');
     assert.match(await page.evaluate("document.querySelector('.sheetScroll').textContent"), /経歴倒した数 1,234/);
     await page.evaluate("document.querySelector('#cClose').click()");
