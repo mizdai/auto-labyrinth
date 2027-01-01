@@ -157,7 +157,8 @@ test('気質のログは、行動した仲間の行のすぐ前に、決めた�
       for (const i of at) {
         told++;
         const name = LINE.exec(lines[i])[2];
-        if (!/ためらった|様子を見た/.test(lines[i])) assert.ok(lines[i + 1].startsWith(`${name}は`), `${lines[i]}／${lines[i + 1]}`);
+        assert.ok(lines[i + 1].startsWith(`${name}は`), `${lines[i]}／${lines[i + 1]}`);
+        if (/ためらった|様子を見た/.test(lines[i])) assert.equal(lines[i + 1], `${name}は防御の態勢をとった。`);
       }
     }
     return told;

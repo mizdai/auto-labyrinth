@@ -350,7 +350,7 @@ function* partyAction(game, B, c, act) {
       return;
     }
     case 'spell': yield* castSpell(game, B, c, SPELL_BY_ID[act.spell], act.target, act); return;
-    case 'parry': yield* tellTemper(game, B, c, act); return; // 防御は表示を省略
+    case 'parry': yield* tellTemper(game, B, c, act); game.log(`${c.name}は防御の態勢をとった。`, '', FX(P(c))); yield 1; return;   // 防御しても、ACやダメージは変わらない
     case 'item': {
       const it = ITEMS[act.item];
       const at = game.bag.findIndex(e => e.identified && e.id === act.item);   // 位置は、同じターンにほかの仲間が薬を使うとずれるので、品で探し直す
