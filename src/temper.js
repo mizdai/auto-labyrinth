@@ -31,11 +31,11 @@ export function temperWords(temper, pick, first) {
     case 'brave':
       return sort === 'attack' && SORTS[first.sort] ? `${SORTS[first.sort]}より攻撃を優先した。` : null;
     case 'careful':
-      if (why === 'danger' && ['attack', 'bind'].includes(sort)) return '手ごわい敵を警戒した。';
+      if (why === 'danger' && ['attack', 'bind'].includes(sort)) return '手ごわい敵を優先した。';
       return why === 'bind' && sort === 'bind' && other ? '敵の足止めを優先した。' : null;
     case 'timid':
       if (why === 'attack') return sort === 'parry' ? '攻撃をためらった。' : null;
-      if (why === 'self' && sort === 'haste' && fit.self === 1) return '自分のことを優先した。';
+      if (why === 'self' && sort === 'haste' && fit.self === 1) return '自分の補助を優先した。';
       if (why !== 'self' || !['guard', 'heal'].includes(sort)) return null;
       if (fit.self === 1) return other || first.fit.ally ? `自分の${SORTS[sort]}を優先した。` : null;
       return other ? `${SORTS[sort]}を優先した。` : null;

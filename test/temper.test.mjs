@@ -138,7 +138,7 @@ test('気質のログは、気質のせいで変わった行動と文が合う�
 });
 
 test('気質のログは、1回の戦闘で1回まで、行動した仲間の行のすぐ前に出て、気質を切ると出ない', () => {
-  const LINE = /^(勇猛な|慎重な|臆病な|献身的な|冷静な|奔放な)(.+?)は.*(優先した|ためらった|警戒した|狙った|選んだ|賭けに出た)。$/;
+  const LINE = /^(勇猛な|慎重な|臆病な|献身的な|冷静な|奔放な)(.+?)は.*(優先した|ためらった|狙った|選んだ|賭けに出た)。$/;
   const fights = () => {
     let told = 0;
     for (let seed = 1; seed <= 60; seed++) {
@@ -175,7 +175,7 @@ test('臆病な仲間が自分だけの守りや速さの呪文を選んだと�
       c.spells = [id, 'homura']; c.mp.mage.fill(9);
       g.onLog = (t) => lines.push(t);
       for (const _ of battle(g, [makeGroup(MONSTERS.troll, 4)]));
-      const i = lines.findIndex(t => t.startsWith(`臆病な${c.name}は自分の${id === 'kagemi' ? '守り' : 'こと'}を優先した。`));
+      const i = lines.findIndex(t => t.startsWith(`臆病な${c.name}は自分の${id === 'kagemi' ? '守り' : '補助'}を優先した。`));
       if (i >= 0) { seen[id]++; assert.ok(lines[i + 1].includes(SPELL_BY_ID[id].name), lines[i + 1]); }
     }
   } finally { UTILITY.temperAll = null; }
