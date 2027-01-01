@@ -344,7 +344,7 @@ function* partyAction(game, B, c, act) {
       const at = game.bag.findIndex(e => e.identified && e.id === act.item);   // 位置は、同じターンにほかの仲間が薬を使うとずれるので、品で探し直す
       const t = at >= 0 && aimAlly(party, it.use, act.target, ['poison']);
       if (!t) { game.log(`${c.name}は身構えている。`); yield 1; return; }
-      if (it.use === 'heal') { const h = R.roll(it.dice); t.hp = Math.min(t.maxhp, t.hp + h); game.log(`${c.name}は${it.name}を使った。${t.name}のHPが${h}回復。`, '', FX(P(c), [[P(t), 'heal']])); }
+      if (it.use === 'heal') { const h = R.roll(it.dice); t.hp = Math.min(t.maxhp, t.hp + h); game.log(`${c.name}は${it.name}を使った。${t.name}の傷が${h}回復した。`, '', FX(P(c), [[P(t), 'heal']])); }
       else if (it.use === 'cure') { t.poison = false; game.log(`${c.name}は${it.name}を使った。${t.name}の毒が治った。`, '', FX(P(c), [[P(t), 'heal']])); }
       game.bag.splice(at, 1);
       yield 1; return;
@@ -518,12 +518,12 @@ function* castSpell(game, B, c, sp, target) {
     }
     case 'ward': {
       B.ward = Math.min(WARD_MAX, (B.ward || 0) + wardAdd(c));
-      game.log(`パーティは障壁に包まれた（呪文と息を${Math.round(B.ward * 100)}%軽減）。`, '', FX(null, party.filter(isAlive).map(x => [P(x), 'buff'])));
+      game.log(`パーティは呪文と息を防ぐ結界に包まれた（${Math.round(B.ward * 100)}%軽減）。`, '', FX(null, party.filter(isAlive).map(x => [P(x), 'buff'])));
       yield 1; return;
     }
     case 'unresist': {
       B.resistCut = Math.min(RESIST_CUT_MAX, (B.resistCut || 0) + 1);
-      game.log(`魔物たちの守りの力が弱まった（呪文への抵抗を${Math.round(RESIST_CUT * 10)}割減）。`, '', FX(null, liveGroups(B).map(g => [G(g), 'st'])));
+      game.log(`魔物たちの呪文抵抗力が弱まった（${Math.round(RESIST_CUT * 100)}%減）。`, '', FX(null, liveGroups(B).map(g => [G(g), 'st'])));
       yield 1; return;
     }
     case 'debuff':
@@ -624,17 +624,17 @@ function* castSpell(game, B, c, sp, target) {
     }
     case 'heal': {
       if (sp.target === 'party') {
-        for (const t of party) if (isAlive(t)) t.hp = Math.min(t.maxhp, t.hp + R.roll(sp.dice));
-        game.log('パーティの傷が癒えた。', '', FX(null, party.filter(isAlive).map(x => [P(x), 'heal'])));
+        const hs = party.filter(isAlive).map(t => { const h = R.roll(sp.dice); t.hp = Math.min(t.maxhp, t.hp + h); return h; });
+        game.log(`パーティの傷が${rangeStr(hs)}回復した。`, '', FX(null, party.filter(isAlive).map(x => [P(x), 'heal'])));
       } else {
         const t = target && isAlive(target) ? target : null;
-        if (t) { const h = R.roll(sp.dice); t.hp = Math.min(t.maxhp, t.hp + h); game.log(`${t.name}のHPが${h}回復。`, '', FX(null, [[P(t), 'heal']])); }
+        if (t) { const h = R.roll(sp.dice); t.hp = Math.min(t.maxhp, t.hp + h); game.log(`${t.name}の傷が${h}回復した。`, '', FX(null, [[P(t), 'heal']])); }
       }
       yield 1; return;
     }
     case 'fullheal': {
       const t = target;
-      if (t && isAlive(t)) { t.hp = t.maxhp; t.poison = false; if (t.status === 'paralyzed' || t.status === 'stoned') t.status = 'ok'; game.log(`${t.name}は完全に回復した。`, '', FX(null, [[P(t), 'heal']])); }
+      if (t && isAlive(t)) { t.hp = t.maxhp; t.poison = false; if (t.status === 'paralyzed' || t.status === 'stoned') t.status = 'ok'; game.log(`${t.name}の傷が完全に回復した。`, '', FX(null, [[P(t), 'heal']])); }
       yield 1; return;
     }
     case 'cure': {
@@ -933,14 +933,15 @@ function* monsterAction(game, B, g, u) {
     else if (sp.drain) { const t = R.pick(alive); if (t) { const d = wardCut(B, scaredCut(u.afraid, drainAmount(t.hp))); u.hp = Math.min(u.max, u.hp + d); damageChar(game, t, d); } }
     else if (sp.heal && sp.group) {
       const { g: tg } = monsterHealTarget(B, sp) || { g };
-      for (const x of liveUnits(tg)) x.hp = Math.min(x.max, x.hp + R.roll(sp.heal));
-      game.log(`${tg.mon.name}${liveUnits(tg).length > 1 ? 'たち' : ''}の傷が癒えた。`, '', FX(null, [[G(tg), 'heal']]));
+      const hs = liveUnits(tg).map(x => { const h = R.roll(sp.heal); x.hp = Math.min(x.max, x.hp + h); return h; });
+      game.log(`${tg.mon.name}${liveUnits(tg).length > 1 ? 'たち' : ''}の傷が${rangeStr(hs)}回復した。`, '', FX(null, [[G(tg), 'heal']]));
     }
     else if (sp.heal || sp.cures) {
       const { g: tg, u: t, kind } = monsterHealTarget(B, sp) || { g, u };
-      if (sp.heal) t.hp = sp.heal === 'full' ? t.max : Math.min(t.max, t.hp + R.roll(sp.heal));
+      const full = sp.heal === 'full', h = sp.heal && !full ? R.roll(sp.heal) : 0;
+      if (sp.heal) t.hp = full ? t.max : Math.min(t.max, t.hp + h);
       for (const k of sp.cures || []) t[k] = 0;
-      game.log(`${tg.mon.name}の${kind ? (kind === 'stoned' ? '石化' : '麻痺') + 'が治った' : '傷が癒えた'}。`, kind ? 'bad' : '', FX(null, [[G(tg), 'heal']]));
+      game.log(`${tg.mon.name}の${kind ? (kind === 'stoned' ? '石化' : '麻痺') + 'が治った' : `傷が${full ? '完全に' : h}回復した`}。`, kind ? 'bad' : '', FX(null, [[G(tg), 'heal']]));
     }
     yield 1; return;
   }
@@ -1004,7 +1005,7 @@ export const WARD_MIN_GAIN = 0.05;   // AIは、軽減がこれ以上増える�
 export const wardAdd = (c) => Math.min(0.22, 0.13 + c.level * 0.005);   // 1回で増える分
 const wardCut = (B, d) => Math.max(0, Math.round(d * (1 - (B.ward || 0))));
 
-const rangeStr = (ds) => { const lo = Math.min(...ds), hi = Math.max(...ds); return lo === hi ? `${lo}` : `${lo}〜${hi}`; };
+export const rangeStr = (ds) => { const lo = Math.min(...ds), hi = Math.max(...ds); return lo === hi ? `${lo}` : `${lo}〜${hi}`; };
 
 // 何人かにまとめてダメージを与える。生きている全員が受けたときはログを1行にまとめ（倒れた仲間は1人ずつ書く）、一部だけなら1人ずつ書く
 // hits: [[仲間, ダメージ], ...]

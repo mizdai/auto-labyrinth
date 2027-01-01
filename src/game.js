@@ -11,7 +11,7 @@ import {
   KINDS, headcountTotals, createRecruit, numAttacks, weaponDice, strBonus,
 } from './character.js';
 import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, THEME_VERSION, firstChangedFloor, OPEN } from './dungeon.js';
-import { battle, makeEncounter, bossEncounter, BOSSES, BOSS_IDS, damageChar, damageParty, logEach, critChance } from './combat.js';
+import { battle, makeEncounter, bossEncounter, BOSSES, BOSS_IDS, damageChar, damageParty, logEach, critChance, rangeStr } from './combat.js';
 import { MONSTERS } from './monsters.js';
 // 上へ戻るときの転移装置の選び方：1階を通り抜ける平均的な歩数（地図の分からない階の見積もり）、
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
@@ -419,10 +419,10 @@ export class Game {
         const ill = STATUS_NAMES[c.status];
         c.status = 'ok'; this.log(`寺院で${c.name}の${ill}が治った。（${cost}G）`, 'good', FXP([c], 'heal'));
       } else if (c.status === 'dead') {
-        if (R.chance(Math.min(0.95, 0.5 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = 1; const ag = this.ageOnRevive(c); this.log(`${c.name}は蘇った！（${cost}G）`, 'good', FXP([c], 'heal')); if (ag) this.log(ag, 'stats'); }
-        else { c.status = 'ash'; this.log(`${c.name}の蘇生に失敗し、灰になってしまった…`, 'bad', FXP([c], 'dmg')); yield 2; continue; }
+        if (R.chance(Math.min(0.95, 0.5 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = 1; const ag = this.ageOnRevive(c); this.log(`${c.name}は生き返った！（${cost}G）`, 'good', FXP([c], 'heal')); if (ag) this.log(ag, 'stats'); }
+        else { c.status = 'ash'; this.log(`${c.name}の蘇生に失敗し、灰になった…`, 'bad', FXP([c], 'dmg')); yield 2; continue; }
       } else if (c.status === 'ash') {
-        if (R.chance(Math.min(0.9, 0.4 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = c.maxhp; const ag = this.ageOnRevive(c); this.log(`${c.name}は灰から蘇った！（${cost}G）`, 'good', FXP([c], 'heal')); if (ag) this.log(ag, 'stats'); }
+        if (R.chance(Math.min(0.9, 0.4 + c.stats.vit * 0.025))) { c.status = 'ok'; c.hp = c.maxhp; const ag = this.ageOnRevive(c); this.log(`${c.name}は灰から生き返った！（${cost}G）`, 'good', FXP([c], 'heal')); if (ag) this.log(ag, 'stats'); }
         else { c.status = 'lost'; this.log(`${c.name}は失われた…`, 'bad', FXP([c], 'dmg')); }
       }
       yield 2;
@@ -560,7 +560,7 @@ export class Game {
         yield* this.applyCampSpell(caster, sp, t, true);
         casts++;
       }
-      if (casts) { this.log('僧侶たちが仲間の傷を癒やした。', '', FXP(this.party.filter(c => isAlive(c) && hpBefore.get(c) < c.hp), 'heal')); yield 1; }
+      if (casts) { this.log('呪文で仲間の傷を癒やした。', '', FXP(this.party.filter(c => isAlive(c) && hpBefore.get(c) < c.hp), 'heal')); yield 1; }
       if (!this.party.some(c => isAlive(c) && c.hp < c.maxhp)) break;
       if (!casts) break;
     }
@@ -1109,7 +1109,7 @@ export class Game {
       let res = null;
       let fledExploring = false;   // 探索中に玄室から逃げたか
       if (cell.type === 'pit' && this.dungeonFloat) {
-        this.log('落とし穴の上を、ふわりと浮いて通り過ぎた。');
+        this.log('落とし穴の上を、宙に浮いて通り過ぎた。');
         yield 1;
       } else if (cell.type === 'pit') {
         this.log('落とし穴だ！', 'bad');
@@ -1245,7 +1245,7 @@ export class Game {
     this.log(`${caster.name}は〈${sp.name}〉を唱えた。`, 'spell', FXP([], '', caster));
     yield 1;
     caster.mp[sp.school][sp.lv - 1]--;
-    this.log('パーティは光に包まれ、城下町へ戻った。');
+    this.log('パーティを転移の光が包んだ。');
     yield 2;
     this.location = 'town';
     return true;
@@ -1605,7 +1605,7 @@ export class Game {
       }
       if (c.hp < c.maxhp * 0.35) {
         const i = this.bag.findIndex(e => e.identified && ITEMS[e.id].use === 'heal');
-        if (i >= 0) { const it = ITEMS[this.bag[i].id]; this.bag.splice(i, 1); const h = R.roll(it.dice); c.hp = Math.min(c.maxhp, c.hp + h); this.log(`${c.name}は${it.name}を使った。（HP+${h}）`, '', FXP([c], 'heal', c)); did = true; yield 1; }
+        if (i >= 0) { const it = ITEMS[this.bag[i].id]; this.bag.splice(i, 1); const h = R.roll(it.dice); c.hp = Math.min(c.maxhp, c.hp + h); this.log(`${c.name}は${it.name}を使った。${c.name}の傷が${h}回復した。`, '', FXP([c], 'heal', c)); did = true; yield 1; }
       }
     }
     // 治療で麻痺が治ったり蘇生したりした仲間がいれば、隊列を組み直す（戦闘後と同じ並べ方）
@@ -1619,13 +1619,14 @@ export class Game {
 
   // 1人を癒やす呪文の効果。結果の文を返す
   healOne(sp, t, h = sp.effect === 'heal' ? R.roll(sp.dice) : 0) {
-    if (sp.effect === 'heal') { t.hp = Math.min(t.maxhp, t.hp + h); return `${t.name}のHPが${h}回復。`; }
+    if (sp.effect === 'heal') { t.hp = Math.min(t.maxhp, t.hp + h); return `${t.name}の傷が${h}回復した。`; }
     if (sp.effect === 'fullheal') t.hp = t.maxhp;
     const { poison, status } = t;
-    t.poison = false;
-    if (t.status === 'paralyzed' || (t.status === 'stoned' && sp.effect === 'fullheal')) t.status = 'ok';
-    if (sp.effect === 'fullheal') return `${t.name}は完全に回復した。`;
-    const names = [status !== t.status ? STATUS_NAMES[status] : '', poison ? '毒' : ''].filter(Boolean);
+    const cures = sp.effect === 'fullheal' ? ['poison', 'paralyzed', 'stoned'] : sp.cures;   // 〈解毒の祈り〉は毒だけ、〈解縛の祈り〉は麻痺だけ
+    if (cures.includes('poison')) t.poison = false;
+    if (cures.includes(t.status)) t.status = 'ok';
+    if (sp.effect === 'fullheal') return `${t.name}の傷が完全に回復した。`;
+    const names = [status !== t.status ? STATUS_NAMES[status] : '', poison && !t.poison ? '毒' : ''].filter(Boolean);
     return names.length ? `${t.name}の${names.join('と')}が治った。` : `${t.name}には効かなかった。`;
   }
 
@@ -1690,23 +1691,23 @@ export class Game {
     let msg = '', failed = false;
     if (sp.effect === 'floatLong') {
       this.dungeonFloat = true;
-      msg += 'パーティの体がふわりと浮いた（迷宮にいるあいだ落とし穴にかからない）。';
+      msg += 'パーティの体が宙に浮いた。';
     }
     if (sp.effect === 'acLong') {
       this.dungeonAC = sp.amount;
-      msg += `パーティの守りが固くなった（迷宮にいるあいだAC-${sp.amount}）。`;
+      msg += `パーティの守りが固くなった（AC-${sp.amount}）。`;
     }
     if (sp.effect === 'wardLong') {
       this.dungeonWard = Math.min(0.5, 0.3 + caster.level * 0.01);
       msg += `パーティは加護に包まれた（呪文・ブレスを${Math.round(this.dungeonWard * 100)}%軽減）。`;
     }
-    if (sp.effect === 'heal' && sp.target === 'party') { for (const p of this.party) if (isAlive(p)) p.hp = Math.min(p.maxhp, p.hp + R.roll(sp.dice)); msg += 'パーティの傷が癒えた。'; }
+    if (sp.effect === 'heal' && sp.target === 'party') { const hs = this.party.filter(isAlive).map(p => { const h = R.roll(sp.dice); p.hp = Math.min(p.maxhp, p.hp + h); return h; }); msg += `パーティの傷が${rangeStr(hs)}回復した。`; }
     else if (HEAL_ONE(sp)) msg += this.healOne(sp, t);
     let ageLine = '';
     if (sp.effect === 'revive') {
       const p = sp.full ? 0.9 : Math.min(0.9, 0.4 + t.stats.vit * 0.025 + caster.level * 0.01);
-      if (R.chance(p)) { t.status = 'ok'; t.hp = sp.full ? t.maxhp : 1; ageLine = this.ageOnRevive(t); msg += `${t.name}は蘇った！`; }
-      else if (t.status === 'dead') { t.status = 'ash'; failed = true; msg += `${t.name}は灰になってしまった…`; }
+      if (R.chance(p)) { t.status = 'ok'; t.hp = sp.full ? t.maxhp : 1; ageLine = this.ageOnRevive(t); msg += `${t.name}は生き返った！`; }
+      else if (t.status === 'dead') { t.status = 'ash'; failed = true; msg += `${t.name}は灰になった…`; }
       else { t.status = 'lost'; failed = true; msg += `${t.name}は失われた…`; }
     }
     if (!quiet) {

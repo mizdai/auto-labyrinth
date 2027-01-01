@@ -1159,7 +1159,7 @@ test('〈破魔の祈り〉は、敵の呪文への抵抗を4割減らし、2回
   priest.spells = ['yaburi']; priest.mp.priest.fill(9);
   const grp = makeGroup(m, 1); grp.units[0].hp = grp.units[0].max = 1e6;
   const log = g.log.bind(g);
-  g.log = (t, ...r) => { if (/呪文への抵抗を4割減/.test(t)) cuts.push(resistRate(m, g.battle.resistCut)); return log(t, ...r); };
+  g.log = (t, ...r) => { if (/呪文抵抗力が弱まった（40%減）/.test(t)) cuts.push(resistRate(m, g.battle.resistCut)); return log(t, ...r); };
   const it = battle(g, [grp], { noRun: true });
   UTILITY.probe = (c, cands, pick) => c === priest ? { ...pick, act: { type: 'spell', spell: 'yaburi' } } : pick;
   try { while (!it.next().done && g.battle && g.battle.round <= 12 && cuts.length < 2); } finally { UTILITY.probe = null; }
@@ -1440,7 +1440,7 @@ test('自然に治ったことをログで伝え、状態欄と「動ける数�
       groups.forEach((grp, k) => {
         const mine = m && m[1] === grp.mon.name;
         if (mine) { assert.equal(next[k] - now[k], Number(m[2]), x); seen.動++; }
-        else if (next[k] > now[k]) assert.match(x, /ダメージ|回復|が治った|吸い取った|仲間を呼んだ|傷が癒えた/, `「${x}」で、${grp.mon.name}の動ける数が増えた`);
+        else if (next[k] > now[k]) assert.match(x, /ダメージ|回復|が治った|吸い取った|仲間を呼んだ/, `「${x}」で、${grp.mon.name}の動ける数が増えた`);
       });
       prev = row; now = next;
     }
