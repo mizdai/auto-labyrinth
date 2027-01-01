@@ -1632,3 +1632,17 @@ test('前列は、倒されそうなときだけ防御を選ぶことがあり�
   assert.ok(timid > calm && calm > brave && timid > 0.2 && brave < timid / 2, `${timid}・${calm}・${brave}`);
   assert.equal(rate('calm', 100), 0);
 });
+
+test('仲間だけで敵を倒しきれそうなときでも、無傷の前列は防御せずに殴る', () => {
+  for (const temper of ['timid', 'calm', 'brave']) for (let seed = 1; seed <= 60; seed++) {
+    const g = partyAt(seed, 25, 10);
+    for (const c of g.party) { c.spells = []; c.hp = c.maxhp = 200; c.temper = temper; }
+    for (const c of g.party.slice(0, 3)) { c.cls = 'samurai'; c.stats.str = 18; c._acBuff = 5; c.equip.weapon = { id: 'greatkatana', identified: true }; }
+    const gr = makeGroup(MONSTERS.nightmare, 1);
+    gr.acMod = 3;
+    const B = { groups: [gr], round: 4, monAC: 0, partyAC: 0, baseAC: 0, ward: 0, noRun: true, order: g.party.map(c => c.id) };
+    g.battle = B;
+    const acts = chooseActions(g, B);
+    for (const c of g.party.slice(0, 3)) assert.equal(acts.get(c).type, 'fight', `${temper}・シード${seed}`);
+  }
+});
