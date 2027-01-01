@@ -128,6 +128,7 @@ test('気質のログは、気質のせいで変わった行動と文が合う�
   assert.equal(temperWords('timid', mine, theirs), '自分の守りを優先した。');
   assert.equal(temperWords('timid', ours, hit), '守りを優先した。');
   assert.equal(temperWords('timid', parry, hit), '攻撃をためらった。');
+  assert.equal(temperWords('timid', a('parry', { guard: 1, self: 1 }), hit), '自分の守りを優先した。');   // 前列の防御
   assert.equal(temperWords('timid', stop, hit), null);   // 攻撃を避けて足止めに回っただけ
   assert.equal(temperWords('devoted', theirs, hit), '仲間の守りを優先した。');
   assert.equal(temperWords('devoted', mine, hit), null);
@@ -184,7 +185,7 @@ test('臆病な仲間が自分だけの守りや速さの呪文を選んだと�
       g.onLog = (t) => lines.push(t);
       for (const _ of battle(g, [makeGroup(MONSTERS.troll, 4)]));
       const i = lines.findIndex(t => t.startsWith(`臆病な${c.name}は自分の${id === 'kagemi' ? '守り' : '補助'}を優先した。`));
-      if (i >= 0) { seen[id]++; assert.ok(lines[i + 1].includes(SPELL_BY_ID[id].name), lines[i + 1]); }
+      if (i >= 0 && lines[i + 1] !== `${c.name}は防御の態勢をとった。`) { seen[id]++; assert.ok(lines[i + 1].includes(SPELL_BY_ID[id].name), lines[i + 1]); }
     }
   } finally { UTILITY.temperAll = null; }
   assert.ok(seen.kagemi > 0 && seen.hayate > 0, JSON.stringify(seen));

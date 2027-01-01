@@ -11,7 +11,7 @@ import {
   KINDS, headcountTotals, createRecruit, numAttacks, weaponDice, strBonus,
 } from './character.js';
 import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, THEME_VERSION, firstChangedFloor, OPEN } from './dungeon.js';
-import { battle, makeEncounter, bossEncounter, BOSSES, BOSS_IDS, damageChar, damageParty, logEach, critChance, rangeStr } from './combat.js';
+import { battle, makeEncounter, bossEncounter, BOSSES, BOSS_IDS, damageChar, damageParty, logEach, critChance, rangeStr, acBuffOf, parryOf } from './combat.js';
 import { MONSTERS } from './monsters.js';
 // 上へ戻るときの転移装置の選び方：1階を通り抜ける平均的な歩数（地図の分からない階の見積もり）、
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
@@ -223,9 +223,9 @@ export class Game {
   // 物語の行（迷宮の主の気配とセリフ・討伐・お触れ・制覇後の城下町）と、宝箱を開けた・罠を外した行：重要なメッセージとして、長めに見せる（main.js の step）
   tell(text, cls = '') { this.log(text, cls, { important: true }); }
 
-  // 呪文で下がっているACの分：戦闘中は全体の分＋1人分（〈魔力の盾〉など）、迷宮では〈守護の聖域〉の分
+  // 呪文で下がっているACの分：戦闘中は全体の分＋1人分（〈魔力の盾〉など）＋防御、迷宮では〈守護の聖域〉の分
   acBuff(c) {
-    if (this.battle) return this.battle.partyAC + (c._acBuff || 0);
+    if (this.battle) return acBuffOf(this.battle, c) + parryOf(this.battle, c);
     return this.location === 'dungeon' ? this.dungeonAC || 0 : 0;
   }
   get F() { return getFloor(this.seed, this.floor); }

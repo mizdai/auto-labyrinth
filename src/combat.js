@@ -162,6 +162,7 @@ export function* battle(game, groups, opts = {}) {
 
   while (!B.result) {
     B.round++;
+    B.parried = new Set();   // このターンに防御している仲間
     // ターンの切れ目。ここで一度区切らないと、この行を出している間に次の行動の結果（敵が倒れるなど）が画面に出てしまう
     game.log(`── ${B.round}ターン目 ──`, 'turn');
     yield 1;
@@ -171,7 +172,7 @@ export function* battle(game, groups, opts = {}) {
       const choices = chooseActions(game, B);
       // 逃走は行動順に入れず、パーティ全体の行動として、敵味方の誰よりも先に決める。失敗したら、このターンは敵だけが動く
       if (choices === RUN) { yield* tryRun(game, B); if (B.result) break; }
-      else for (const c of party) if (canAct(c) && choices.has(c)) acts.push({ who: c, side: 'p', act: choices.get(c), init: R.d(10) + initBonus(c) });
+      else for (const c of party) if (canAct(c) && choices.has(c)) acts.push({ who: c, side: 'p', act: choices.get(c), init: R.d(10) + initBonus(c) + (choices.get(c).type === 'parry' ? PARRY_INIT : 0) });
     }
     if (surprise !== 'party') {
       for (const g of B.groups) for (const u of g.units) if (u.hp > 0) acts.push({ who: u, g, side: 'm', init: R.d(10) + Math.floor(g.mon.lv / 4) + (g.mon.flags.swift ? SWIFT_INIT : 0) - (g.mon.flags.slow ? SLOW_INIT : 0), tie: R.next() });
@@ -350,7 +351,7 @@ function* partyAction(game, B, c, act) {
       return;
     }
     case 'spell': yield* castSpell(game, B, c, SPELL_BY_ID[act.spell], act.target, act); return;
-    case 'parry': yield* tellTemper(game, B, c, act); game.log(`${c.name}は防御の態勢をとった。`, '', FX(P(c))); yield 1; return;   // 防御しても、ACやダメージは変わらない
+    case 'parry': yield* tellTemper(game, B, c, act); B.parried.add(c); game.log(`${c.name}は防御の態勢をとった。`, '', FX(P(c))); yield 1; return;
     case 'item': {
       const it = ITEMS[act.item];
       const at = game.bag.findIndex(e => e.identified && e.id === act.item);   // 位置は、同じターンにほかの仲間が薬を使うとずれるので、品で探し直す
@@ -966,7 +967,7 @@ function* monsterAction(game, B, g, u) {
   let hits = 0, dmg = 0;
   for (const a of m.atk) {
     const roll = R.d(20);
-    const need = 19 - m.lv * MON_HIT_LV - charAC(t, acBuffOf(B, t)) + (t.status === 'asleep' || t.status === 'paralyzed' ? -5 : 0);
+    const need = 19 - m.lv * MON_HIT_LV - charAC(t, acBuffOf(B, t) + parryOf(B, t)) + (t.status === 'asleep' || t.status === 'paralyzed' ? -5 : 0);
     if (roll === 20 || (roll !== 1 && roll >= need)) { hits++; dmg += R.roll(a) * (t.status === 'asleep' ? 2 : 1); }
   }
   dmg = scaredCut(u.afraid, dmg);
@@ -1004,6 +1005,11 @@ function isResisted(B, g) {
 export const AC_BUFF_MAX = 5;
 export const acBuffOf = (B, c) => B.partyAC + (c._acBuff || 0);
 export const acRoom = (B, c) => Math.max(0, AC_BUFF_MAX - acBuffOf(B, c));   // あと何下げられるか
+// 防御：そのターンのあいだ、ACが下がる（守りの呪文の上限とは別に数える）。敵味方の誰よりも先に構える。眠りや麻痺などで動けなくなると、効き目もなくなる
+export const PARRY_AC = 5, PARRY_INIT = 100;
+export const parryOf = (B, c) => (B.parried?.has(c) && canAct(c) ? PARRY_AC : 0);
+// 魔物の1打が、その仲間に当たる確率。buff：呪文や防御で下がっているAC
+export const blowChance = (m, c, buff) => Math.min(0.95, Math.max(0.05, (21 - (19 - m.lv * MON_HIT_LV - charAC(c, buff))) / 20));
 function addPartyAC(B, party, amount) {
   B.partyAC = Math.max(B.partyAC, Math.min(AC_BUFF_MAX, B.partyAC + amount));
   for (const c of party) c._acBuff = Math.min(c._acBuff || 0, Math.max(0, AC_BUFF_MAX - B.partyAC));

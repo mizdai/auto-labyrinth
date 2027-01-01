@@ -39,7 +39,7 @@ export function temperWords(temper, pick, first) {
     case 'timid':
       if (why === 'attack') return sort === 'parry' ? '攻撃をためらった。' : null;
       if (why === 'self' && sort === 'haste' && fit.self === 1) return '自分の補助を優先した。';
-      if (why !== 'self' || !['guard', 'heal'].includes(sort)) return null;
+      if (why !== 'self' || !['guard', 'heal', 'parry'].includes(sort)) return null;
       if (fit.self === 1) return other || first.fit.ally ? `自分の${SORTS[sort]}を優先した。` : null;
       return other ? `${SORTS[sort]}を優先した。` : null;
     case 'devoted':
