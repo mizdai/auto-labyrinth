@@ -132,13 +132,14 @@ test('気質のログは、気質のせいで変わった行動と文が合う�
   assert.equal(temperWords('devoted', theirs, hit), '仲間の守りを優先した。');
   assert.equal(temperWords('devoted', mine, hit), null);
   assert.equal(temperWords('calm', hit, a('bind', { bind: 1, gamble: 0.6 }, 0.4)), '確実な手を選んだ。');
-  assert.equal(temperWords('calm', parry, a('bind', { bind: 1, gamble: 0.6 }, 0.4)), null);
+  assert.equal(temperWords('calm', parry, a('bind', { bind: 1, gamble: 0.6 }, 0.4)), '様子を見た。');
+  assert.equal(temperWords('calm', a('attack', { attack: 1, gamble: 0.2 }, 0.7), a('bind', { bind: 1, gamble: 0.3 }, 0.6)), null);   // 確かさがほとんど同じ
   assert.equal(temperWords('wild', a('attack', { attack: 1, gamble: 0.6 }, 0.4), hit), '賭けに出た。');
   assert.equal(temperWords(undefined, hit, ours), null);
 });
 
 test('気質のログは、行動した仲間の行のすぐ前に、決めた回数まで出て、気質を切ると出ない', () => {
-  const LINE = /^(勇猛な|慎重な|臆病な|献身的な|冷静な|奔放な)(.+?)は.*(優先した|ためらった|狙った|選んだ|賭けに出た)。$/;
+  const LINE = /^(勇猛な|慎重な|臆病な|献身的な|冷静な|奔放な)(.+?)は.*(優先した|ためらった|狙った|選んだ|賭けに出た|様子を見た)。$/;
   const was = { ...TEMPER_LOG };
   const fights = (battle1, member) => {
     Object.assign(TEMPER_LOG, { battle: battle1, member });
@@ -156,7 +157,7 @@ test('気質のログは、行動した仲間の行のすぐ前に、決めた�
       for (const i of at) {
         told++;
         const name = LINE.exec(lines[i])[2];
-        if (!/ためらった/.test(lines[i])) assert.ok(lines[i + 1].startsWith(`${name}は`), `${lines[i]}／${lines[i + 1]}`);
+        if (!/ためらった|様子を見た/.test(lines[i])) assert.ok(lines[i + 1].startsWith(`${name}は`), `${lines[i]}／${lines[i + 1]}`);
       }
     }
     return told;
