@@ -13,3 +13,12 @@ test('地下9・10階の宝箱でも、最上位（金色）は普通レア（�
     assert.ok(n[2] > 0 && n[2] < n[1], `地下${floor}階 金色 ${n[2]} 水色 ${n[1]}`);
   }
 });
+
+test('黄金の霊薬は、地下4階から最下層までの宝箱から出る', () => {
+  const g = Game.newGame({}, 1);
+  for (let floor = 1; floor <= 10; floor++) {
+    let n = 0;
+    for (let i = 0; i < 2000; i++) if (g.dropItem(floor).id === 'elixir') n++;
+    assert.equal(n > 0, floor >= 4, `地下${floor}階で${n}個`);
+  }
+});
