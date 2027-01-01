@@ -353,11 +353,9 @@ function* partyAction(game, B, c, act) {
     case 'item': {
       const it = ITEMS[act.item];
       const at = game.bag.findIndex(e => e.identified && e.id === act.item);   // 位置は、同じターンにほかの仲間が薬を使うとずれるので、品で探し直す
-      const t = at >= 0 && aimAlly(party, it.use, act.target, ['poison']);
+      const t = at >= 0 && aimAlly(party, it.use.effect, act.target, it.use.cures);
       if (!t) { game.log(`${c.name}は身構えている。`); yield 1; return; }
-      if (it.use === 'heal') { const h = R.roll(it.dice); t.hp = Math.min(t.maxhp, t.hp + h); game.log(`${c.name}は${it.name}を使った。${t.name}の傷が${h}回復した。`, '', FX(P(c), [[P(t), 'heal']])); }
-      else if (it.use === 'cure') { t.poison = false; game.log(`${c.name}は${it.name}を使った。${t.name}の毒が治った。`, '', FX(P(c), [[P(t), 'heal']])); }
-      game.bag.splice(at, 1);
+      game.usePotion(at, c, t);
       yield 1; return;
     }
   }
