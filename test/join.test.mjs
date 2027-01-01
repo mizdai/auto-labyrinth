@@ -180,7 +180,7 @@ test('6人そろっていても盗賊系がいなければ、余っている系�
     assert.equal(trappers(g).length, 1);
     if (thief) assert.ok(g.party.includes(thief), '新人より控えが先');
     assert.ok(g.reserve.includes(P[3]) && P[3].join === undefined, '外れても「参加」は変わらない');
-    const i = logs.indexOf('盗賊系が足りないので、編成を見直した。');
+    const i = logs.indexOf('盗賊が足りないので、編成を見直した。');
     assert.ok(i >= 0);
     assert.equal(logs[i + 1], `${P[3].name}は酒場で待機することになった。`);
     const now = new Set(g.party);

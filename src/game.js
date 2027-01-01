@@ -606,7 +606,7 @@ export class Game {
     if (!plan) return;
     const { kind, out, back } = plan;
     this.enter('tavern');
-    this.log(`${KIND_NAMES[kind]}が足りないので、編成を見直した。`);
+    this.log(`${KIND_NAMES[kind].replace('系', '')}が足りないので、編成を見直した。`);
     yield 1;
     this.party.splice(this.party.indexOf(out), 1);
     this.reserve.push(out);
