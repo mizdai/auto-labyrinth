@@ -98,6 +98,13 @@ body { overscroll-behavior: none; }
 #modalBody .slot { display: inline-block; margin-right: 0.75em; }
 #modalBody.charSheet h2 { margin-bottom: 4px; }
 #modalBody.charSheet table.sec { margin-top: 8px; }
+/* 列：能力値の名前・値・目標の職業に足りない分・項目名・値。足りない分の幅は、なくても空けておく */
+#modalBody table.vitals { font-variant-numeric: tabular-nums; }
+#modalBody table.vitals td:nth-child(2) { text-align: right; padding-right: 6px; color: inherit; }
+#modalBody table.vitals td.lack { min-width: 4em; padding-right: 8px; }
+#modalBody table.vitals td:nth-child(4) { color: #aab; padding-right: 10px; }
+#modalBody table.vitals td:nth-child(5) { color: inherit; padding-right: 0; }
+#modalBody table.vitals .ill { color: #e8d060; } #modalBody table.vitals .dead { color: #ff7070; }
 #modalBody.charSheet td.spells { white-space: normal; color: #c8d0d8; padding-right: 0; }
 #modalBody td.spells .spn { white-space: nowrap; margin-right: 0.3em; } #modalBody td.spells .spn:last-child { margin-right: 0; }
 /* ステータス画面の呪文：レベルごとに1行。呪文4つまでが1行に収まるように、読点を使わず間を空けて並べ、余白も詰める。残りが0のレベルは暗く */
@@ -116,9 +123,12 @@ body { overscroll-behavior: none; }
 #modalBody.sheet { height: min(86dvh, 640px); display: flex; flex-direction: column; gap: 8px; overflow: hidden; background: none; border: none; padding: 0; }
 #modalBody.sheet .sheetScroll { flex: 1; min-height: 0; overflow-y: auto; background: #0b1118; border: 1px solid #456; border-radius: 8px; padding: 12px; }
 #modalBody.sheet .navRow { flex: none; margin-top: 0; background: #0b1118; border: 1px solid #456; border-radius: 8px; padding: 8px; }
-#modalBody .goalRow { margin-top: 6px; }
-#modalBody select.goal { width: auto; padding: 2px 6px; display: inline-block; }
-#modalBody .goalNote { color: #aab; margin-left: 4px; }
+/* 目標の職業・参加 */
+#modalBody .goalRow { margin-top: 6px; display: flex; gap: 8px; align-items: flex-start; }
+#modalBody .goalRow > :not(select) { padding: 3px 0; } #modalBody .goalRow > span:first-child { flex: none; color: #aab; }
+#modalBody table.vitals + .goalRow { margin-top: 10px; }
+#modalBody select.goal { flex: none; width: auto; min-width: 8.7em; padding: 2px 6px; display: inline-block; }
+#modalBody .goalNote { color: #aab; }
 
 #modalBody.sheet .sheetScroll > button { width: 100%; }
 #modalBody.sheet .navRow button { flex: 1; }

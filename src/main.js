@@ -9,7 +9,7 @@ import { untoldUnits } from './combat.js';
 import { loadNameOverrides } from './names.js';
 import { CLASSES, RACES, ALIGN_NAMES, STAT_NAMES, STATS, STATUS_NAMES } from './data.js';
 import { ITEMS, SLOTS, SLOT_NAMES, itemName, BAG_MAX, rareNames } from './items.js';
-import { charAC, rowOf, needsCure, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './character.js';
+import { charAC, conditionsOf, rowOf, needsCure, expNext, maxSlots, knownSpells, isAlive, weaponDice } from './character.js';
 import { diceStr } from './rng.js';
 import { exportSave, importSave, SaveFileError } from './savefile.js';
 
@@ -606,7 +606,9 @@ function openVictory() {
   $('#vClose').onclick = () => { closeModal(); paused = false; updateSpeedLabel(); };
 }
 
-// 目標の職業の欄：選択と、条件までの不足（能力値・性格）
+// 目標の職業に就くのに足りない能力値（足りていれば0）。能力値の横に出す
+const goalLack = (c, k) => Math.max(0, (CLASSES[goalOf(c)]?.req[k] || 0) - c.stats[k]);
+// 目標の職業の欄：選択と、性格が合わないときの断り。いつも1行に収め、下の装備の位置が動かないようにする
 function goalRow(c) {
   const g = goalOf(c);
   const opts = [['auto', 'おまかせ'], ['none', '転職しない'],
@@ -614,11 +616,10 @@ function goalRow(c) {
   const sel = `<select id="cGoal" class="goal">${opts.map(([v, t]) => `<option value="${v}" ${v === g ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   let note = '';
   if (CLASSES[g]) {
-    const need = Object.entries(CLASSES[g].req).filter(([k, v]) => c.stats[k] < v).map(([k, v]) => `${STAT_NAMES[k]}+${v - c.stats[k]}`);
-    if (!CLASSES[g].align.includes(c.align)) need.push(`性格が${ALIGN_NAMES[CLASSES[g].align.includes('E') ? 'E' : 'G']}に`);
-    note = need.length ? `あと ${need.join('・')}` : '条件を満たした（次に町へ戻ったときに転職）';
+    if (!CLASSES[g].align.includes(c.align)) note = `${ALIGN_NAMES[CLASSES[g].align.includes('E') ? 'E' : 'G']}の性格が必要`;
+    else if (!STATS.some(k => goalLack(c, k))) note = '次に町へ戻ったときに転職';
   }
-  return `<div class="goalRow">目標の職業 ${sel} <span class="goalNote">${note}</span></div>`;
+  return `<div class="goalRow"><span>転職</span>${sel}<span class="goalNote">${note}</span></div>`;
 }
 
 // 参加の欄：おまかせ・優先して参加・酒場で待機。待機が上限に達していたら、待機は選べなくして理由を添える
@@ -629,7 +630,7 @@ function joinRow(c) {
     return `<option value="${v}" ${v === j ? 'selected' : ''} ${ok ? '' : 'disabled'}>${t}${ok ? '' : `（${REST_MAX}人まで）`}</option>`;
   }).join('');
   const note = j === 'rest' && game.party.includes(c) ? '次に町へ戻ったときに外れる' : '';
-  return `<div class="goalRow">参加 <select id="cJoin" class="goal">${opts}</select> <span class="goalNote">${note}</span></div>`;
+  return `<div class="goalRow"><span>参加</span><select id="cJoin" class="goal">${opts}</select><span class="goalNote">${note}</span></div>`;
 }
 
 // 経歴（加入・転職・全滅・迷宮の主の討伐）。記録を始める前からいた仲間は、加入の行がない
@@ -644,7 +645,11 @@ const SPELL_HEAD = { mage: '魔術師呪文', priest: '僧侶呪文' };
 function openChar(c, back = null) {
   if (!c) return;
   const cl = CLASSES[c.cls], gone = c.status === 'lost';
-  const stats = STATS.map(k => `<td>${STAT_NAMES[k]}</td><td>${c.stats[k]}</td>`);
+  // 左に能力値、右にいまの強さと状態。6行ずつでそろえ、仲間を切り替えても数字の位置が動かないようにする
+  const st = conditionsOf(c).map(n => `<span class="${needsCure(n) ? 'ill' : gone || ['死亡', '灰'].includes(n) ? 'dead' : ''}">${n}</span>`).join('・') || '健康';
+  const now = [['Lv', c.level], ['経験値', c.exp.toLocaleString()], ['次まで', Math.max(0, expNext(c) - c.exp).toLocaleString()],
+    ['HP', `${c.hp}/${c.maxhp}`], ['AC', charAC(c)], ['状態', st]];
+  const vitals = STATS.map((k, i) => `<tr><td>${STAT_NAMES[k]}</td><td>${c.stats[k]}</td><td class="lack">${!gone && goalLack(c, k) ? `あと${goalLack(c, k)}` : ''}</td><td>${now[i][0]}</td><td>${now[i][1]}</td></tr>`).join('');
   // 装備名の横に性能：武器はダメージ（例 1d8+1）、防具・装身具はACの下がる量
   const perf = (it) => {
     const parts = [];
@@ -685,15 +690,12 @@ function openChar(c, back = null) {
     return `<tr><td colspan="3" class="school">${SPELL_HEAD[sc]}</td></tr>${rows || '<tr><td colspan="3" class="spells">まだ使えない</td></tr>'}`;
   }).join('');
   openModal(`<div class="sheetScroll"><h2>${c.name}${markHtml(c)}</h2>
-  <div>${RACES[c.race].name}・${cl.name}　Lv${c.level}　${c.age}歳</div>
-  <div>性格 ${ALIGN_NAMES[c.align]}　気質 ${TEMPERS[c.temper].name}</div>
-  <div>HP ${c.hp}/${c.maxhp}　AC ${charAC(c)}　${STATUS_NAMES[c.status] || '健康'}${c.poison ? '・毒' : ''}</div>
-  <div>経験値 ${c.exp.toLocaleString()}（次まで ${Math.max(0, expNext(c) - c.exp).toLocaleString()}）　倒した数 ${c.kills || 0}</div>
+  <div>${RACES[c.race].name}・${cl.name}・${ALIGN_NAMES[c.align]}・${TEMPERS[c.temper].name}　${c.age}歳</div>
+  <table class="sec vitals">${vitals}</table>
   ${gone ? '' : goalRow(c) + joinRow(c)}
-  <table class="sec"><tr>${stats.slice(0, 3).join('')}</tr><tr>${stats.slice(3).join('')}</tr></table>
   <table class="sec">${eq}</table>
   ${slots ? `<table class="spellTbl">${slots}</table>` : ''}
-  <h3>経歴</h3>${bioHtml(c)}</div>
+  <h3>経歴</h3><div>倒した数 ${(c.kills || 0).toLocaleString()}</div>${bioHtml(c)}</div>
   <div class="navRow"><button id="cPrev">◀</button><button id="cClose">閉じる</button><button id="cNext">▶</button></div>`, 'sheet charSheet');
   $('#cClose').onclick = back || closeModal;
   if (!gone) $('#cGoal').onchange = (e) => { c.goal = e.target.value; save(); openChar(c, back); };

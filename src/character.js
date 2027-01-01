@@ -378,7 +378,12 @@ export function shiftAlignment(c, act) {
 }
 
 // パーティ欄の「状態」：いちばん重いものを1つだけ（死亡など→石化→麻痺→睡眠→恐怖→沈黙→毒）。恐怖と沈黙は、戦闘中だけのもの
-const conditionOf = (c) => c.status !== 'ok' ? STATUS_NAMES[c.status] : c._afraid > 0 ? '恐怖' : c._silenced ? '沈黙' : c.poison ? '毒' : '';
+// ステータス画面には全部を出す（倒れているときは、それだけ）
+export function conditionsOf(c) {
+  if (['dead', 'ash', 'lost'].includes(c.status)) return [STATUS_NAMES[c.status]];
+  return [STATUS_NAMES[c.status], c._afraid > 0 && '恐怖', c._silenced && '沈黙', c.poison && '毒'].filter(Boolean);
+}
+const conditionOf = (c) => conditionsOf(c)[0] || '';
 // 状態の欄を黄色にするもの：治すまで続く状態異常。睡眠・恐怖・沈黙は、放っておいても戦闘が終わるまでに消えるので色を付けない
 export const needsCure = (name) => ['毒', '麻痺', '石化'].includes(name);
 // パーティ欄の1行に出す値。buff：隊全体にかかっているACの下げ幅。mp は呪文の残り回数（全レベルの合計）の割合で、呪文を使えなければ null
