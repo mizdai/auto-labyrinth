@@ -142,6 +142,8 @@ const WHY_GOAL = {
 };
 // 迷宮の主に挑むのに要る、HPの合計の割合（これを超える）と、呪文の残り（回復・攻撃それぞれの割合）
 const BOSS_HP = 0.9, BOSS_MP = 0.3;
+// 迷宮の主に挑むのに要る、全員の最低レベル（マスターレベル）。転職の回数は足さず、作戦によっても変えない
+const BOSS_MIN_LEVEL = 13;
 
 // 主を選び直していた頃の保存で、その冒険で最初に倒した主を求める。仲間の経歴（各人の初めての撃破だけが残る）で
 // いちばん多い名前。経歴になければ、最後に倒した主
@@ -1398,12 +1400,14 @@ export class Game {
   }
 
   // ラスボスに挑めるか：行き先が「おまかせ」か「開始の階を指定」（ランダムでは挑まない）で、地下10階にいて、
-  // 平均レベル（転職1回につき+1と数える）が推奨レベル＋2（＋方針の余裕）以上、HPの合計が9割を超え、回復・攻撃の呪文がそれぞれ3割以上残っている
+  // 平均レベル（転職1回につき+1と数える）が推奨レベル＋2（＋方針の余裕）以上、全員がレベル13以上、
+  // HPの合計が9割を超え、回復・攻撃の呪文がそれぞれ3割以上残っている
   bossReady() { return this.bossWorthy() && partyCondition(this).hp > BOSS_HP; }
   // HPのほかの条件（傷は手当てで治せるので分けておく）
   bossWorthy() {
     if ((this.settings.dest || 'auto') === 'random' || this.floor !== MAX_FLOOR || this.bossBeaten) return false;
     if (strengthLevel(this) < recommendedLevel(MAX_FLOOR) + 2 + policy(this).levelMargin) return false;
+    if (this.party.some(c => isAlive(c) && c.level < BOSS_MIN_LEVEL)) return false;
     const c = partyCondition(this);
     return (!c.hasHealer || c.healMP >= BOSS_MP) && c.mageMP >= BOSS_MP;
   }
