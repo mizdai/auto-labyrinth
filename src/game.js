@@ -998,8 +998,8 @@ export class Game {
 
       // 野営で回復：手当てが要るかは、毎回すぐに判断する（手立てがなければ、野営は何も起こさずに終わる）
       const cond = partyCondition(this);
-      // HPバーが赤い（3割未満）仲間がいれば、全体の傷が浅くても手当てする
-      const someoneRed = this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp * 0.3);
+      // HPが半分未満の仲間が1人でもいれば、全体の傷が浅くても手当てする
+      const someoneHurt = this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp * 0.5);
       const usualCamp = cond.hp < 0.75 || this.party.some(c => c.poison || c.status === 'paralyzed' || c.status === 'dead') || canCureStone(this);
       // 迷宮の主に挑めるレベルで居場所も分かっているのに、傷だけが足りないとき：挑めるHPになるまで手当てしてから向かう
       if (this.mode !== 'return' && this.bossKnown() && this.bossWorthy() && cond.hp <= BOSS_HP) {
@@ -1008,9 +1008,8 @@ export class Game {
       }
       // 倒れた・動けない仲間を呪文で治せるなら、帰還を決める前に治す（先に帰還を決めると、治ったあとも地上へ帰ってしまう）
       const cureFirst = this.mode !== 'return' && canCureFallen(this);
-      if (someoneRed || usualCamp || cureFirst) {
-        // 赤い仲間の応急手当だけなら、呪文を温存するためHP5割までにとどめる
-        const did = yield* this.camp(usualCamp || cureFirst ? 0.8 : 0.5);
+      if (someoneHurt || usualCamp || cureFirst) {
+        const did = yield* this.camp();
         if (did) continue;
       }
 
