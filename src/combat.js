@@ -8,6 +8,7 @@ import {
   statusResist, drainLevel, maxSlots, shiftAlignment,
 } from './character.js';
 import { chooseActions, RUN, friendlyChoice, affects, partyLevel } from './ai.js';
+import { TEMPERS, TEMPER_LOG } from './temper.js';
 import { MAX_FLOOR } from './dungeon.js';
 // ログに添える「誰が行動し、誰が影響を受けたか」（画面で行を光らせるのに使う）。
 // a：行動した者、t：[[影響を受けた者, 種類]]。者は仲間 {p: id} か魔物のグループ {g}。種類は dmg・heal・st（状態異常）・buff
@@ -292,6 +293,16 @@ const CHAOS = { damage: CHAOS_DAMAGE, dead: CHAOS_KILL, asleep: CHAOS_ILL * 0.25
 export const CHAOS_ODDS = Object.fromEntries(Object.entries(CHAOS).map(([k, q]) => [k, 1 - (1 - q) ** CHAOS_HITS]));
 const chaosKinds = () => new Set(Array.from({ length: CHAOS_HITS }, () => { let x = R.next(); for (const k in CHAOS) if ((x -= CHAOS[k]) < 0) return k; return 'stoned'; }));
 
+// 気質で行動が変わったことを、その行動の行のすぐ前に伝える（utility.js の temperNote）。回数の上限は TEMPER_LOG。
+// same：選んだときの相手のままか（倒れて別の相手に替えたときは、文と合わなくなるので出さない）
+function* tellTemper(game, B, c, act, same = true) {
+  const told = B.temperTold ||= [];   // この戦闘で出した仲間（出すたびに1つ足す）
+  if (!act.note || !same || told.length >= TEMPER_LOG.battle || told.filter(id => id === c.id).length >= TEMPER_LOG.member) return;
+  told.push(c.id);
+  game.log(`${TEMPERS[c.temper].adj}${c.name}は${act.note}`, '', FX(P(c)));
+  yield 1;
+}
+
 function* partyAction(game, B, c, act) {
   const party = game.party;
   if (c._afraid > 0 && R.chance(0.5)) { game.log(`${c.name}は体がすくんで動けない。`, 'bad', FX(P(c))); yield 1; return; }   // 魔物の怯えと同じ
@@ -301,6 +312,7 @@ function* partyAction(game, B, c, act) {
       if (idx >= 3) { game.log(`${c.name}は身構えている。`); yield 1; return; }
       const g = pickMeleeTarget(B, act.group);
       if (!g) return;
+      yield* tellTemper(game, B, c, act, g === act.group);
       const tgt = R.pick(liveUnits(g));
       const n = blows(c);
       let hits = 0, dmg = 0, hp = tgt.hp, killed = false;   // hp：攻撃のあとの残り。結果の行を出すときに相手に反映する
@@ -337,8 +349,8 @@ function* partyAction(game, B, c, act) {
       yield 1;
       return;
     }
-    case 'spell': yield* castSpell(game, B, c, SPELL_BY_ID[act.spell], act.target); return;
-    case 'parry': return; // 防御は表示を省略
+    case 'spell': yield* castSpell(game, B, c, SPELL_BY_ID[act.spell], act.target, act); return;
+    case 'parry': yield* tellTemper(game, B, c, act); return; // 防御は表示を省略
     case 'item': {
       const it = ITEMS[act.item];
       const at = game.bag.findIndex(e => e.identified && e.id === act.item);   // 位置は、同じターンにほかの仲間が薬を使うとずれるので、品で探し直す
@@ -437,11 +449,13 @@ function spellDamage(game, B, c, sp, targets, sure = false, aimedOf = null) {
   }
 }
 
-function* castSpell(game, B, c, sp, target) {
+function* castSpell(game, B, c, sp, target, act = {}) {
   if (c._silenced) { game.log(`${c.name}は呪文を唱えられない！`, '', FX(P(c))); yield 1; return; }
   const party = game.party;
+  const aimed = target;
   target = aimSpell(B, party, sp, target);
   if (!target) { game.log(`${c.name}は身構えている。`); yield 1; return; }   // 相手がいなくなり、代わりもいない：唱えずに回数を残す
+  yield* tellTemper(game, B, c, act, !['ally', 'enemy', 'group'].includes(sp.target) || target === aimed);
   c.mp[sp.school][sp.lv - 1]--;
   game.log(`${c.name}は${spellLabel(sp)}を唱えた。`, 'spell', FX(P(c)));
   yield 1;

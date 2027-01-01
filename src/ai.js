@@ -178,7 +178,7 @@ function chooseActionsInner(game, B) {
   party.forEach((c, idx) => {
     if (!canAct(c)) return;
     const inFront = idx < 3;
-    let strike = null;   // 有用度で選んだ打撃の相手
+    let strike = null, note;   // 有用度で選んだ打撃の相手と、気質のログの文（utility.js の temperNote）
     // 沈黙しているあいだは、呪文を選ばない（打撃・防御・道具だけ）
     const healRule = !plan || !UTILITY.heal, guardRule = !plan || !UTILITY.guard;   // 回復・守りと補助を、もとの決まりで選ぶか
     if (!c._silenced && healRule) {
@@ -220,6 +220,7 @@ function chooseActionsInner(game, B) {
       const act = plan(c, inFront);
       if (act.type === 'spell') { acts.set(c, act); return; }
       if (act.type === 'fight') strike = act.group;
+      note = act.note;
       if (guardRule && gate && !c._silenced && B.round <= 2 && defend(c, inFront)) return;
     }
     if (!c._silenced && !plan) {
@@ -334,7 +335,7 @@ function chooseActionsInner(game, B) {
     if (inFront) {
       // 前列は最初の2グループのうち、脅威の高い方を狙う
       const reach = groups.slice(0, 2).sort((a, b) => groupThreat(b) / liveUnits(b).length - groupThreat(a) / liveUnits(a).length);
-      acts.set(c, { type: 'fight', group: strike || reach[0] });
+      acts.set(c, { type: 'fight', group: strike || reach[0], note });
     } else {
       // 後列：回復役がおらず瀕死の味方がいれば傷薬
       const dying = party.find(t => isAlive(t) && t.hp < t.maxhp * 0.3);
@@ -345,7 +346,7 @@ function chooseActionsInner(game, B) {
         const i = ['paralyzed', 'stoned'].includes(t.status) && !healTargets.has(t) ? curePotion(game, t.status) : -1;
         if (i >= 0) { acts.set(c, { type: 'item', item: game.bag[i].id, target: t }); healTargets.add(t); return; }
       }
-      acts.set(c, { type: 'parry' });
+      acts.set(c, { type: 'parry', note });
     }
   });
   return acts;
