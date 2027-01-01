@@ -87,7 +87,7 @@ test('術者が1回ごとに入れ替わっても、ログは術者ごとに「�
   const lines = [];
   g.onLog = (t) => lines.push(t);
   for (const _ of g.camp(1.0));
-  assert.deepEqual(lines.filter(t => t.includes('唱えた')), [`${front.name}は〈癒しの手〉を5回唱えた。`, `${back.name}は〈癒しの手〉を4回唱えた。`]);
+  assert.deepEqual(lines.filter(t => t.includes('唱えた')), [`${front.name}は僧Lv1〈癒しの手〉を5回唱えた。`, `${back.name}は僧Lv1〈癒しの手〉を4回唱えた。`]);
   assert.equal(front.mp.priest[0] + back.mp.priest[0], 0);
   assert.ok(hurt.hp > 10);
 });
@@ -103,7 +103,7 @@ test('野営の回復は唱えた行だけを出し、癒やした全員のHPと
   assert.equal(seen.length, 2, seen.map(x => x[0]).join('／'));
   assert.deepEqual(seen[0].slice(2), [60, 70, 9]);
   const [text, fx, ...now] = seen[1];
-  assert.equal(text, `${back.name}は〈癒しの手〉を${9 - back.mp.priest[0]}回唱えた。`);
+  assert.equal(text, `${back.name}は僧Lv1〈癒しの手〉を${9 - back.mp.priest[0]}回唱えた。`);
   assert.deepEqual(now, [hurt.hp, other.hp, back.mp.priest[0]]);
   assert.ok(hurt.hp >= 80 && other.hp >= 80);
   assert.deepEqual(fx.a, { p: back.id });
@@ -121,7 +121,7 @@ test('〈生命の恩寵〉で毒や麻痺も治ったときは、治ったこ�
   g.onLog = (t) => seen.push([t, hurt.hp, hurt.status, hurt.poison]);
   let steps = 0;
   for (const _ of g.camp(1.0)) { steps++; assert.ok(hurt.hp === 100 && hurt.status === 'ok' && !hurt.poison, '治る途中で手が区切られている'); }
-  assert.deepEqual(seen.slice(1, 3), [[`${back.name}は〈生命の恩寵〉を2回唱えた。`, 100, 'paralyzed', true], [`${hurt.name}の麻痺と毒が治った。`, 100, 'ok', false]]);
+  assert.deepEqual(seen.slice(1, 3), [[`${back.name}は僧Lv6〈生命の恩寵〉を2回唱えた。`, 100, 'paralyzed', true], [`${hurt.name}の麻痺と毒が治った。`, 100, 'ok', false]]);
   assert.ok(!seen.some(([t]) => t.includes('完全に回復')));
   assert.ok(steps > 0);
 });

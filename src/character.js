@@ -1,6 +1,6 @@
 // キャラクター生成・能力計算
 import { R, diceAvg } from './rng.js';
-import { RACES, CLASSES, STATS, STAT_NAMES, SPELLS, SPELL_BY_ID, NAME_SYLLABLES, NAME_SYLLABLES_SMALL, NAME_ENDINGS, STATUS_NAMES } from './data.js';
+import { RACES, CLASSES, STATS, STAT_NAMES, SPELLS, SPELL_BY_ID, spellLabel, NAME_SYLLABLES, NAME_SYLLABLES_SMALL, NAME_ENDINGS, STATUS_NAMES } from './data.js';
 import { ITEMS, SLOTS } from './items.js';
 import { TEMPER_IDS } from './temper.js';
 
@@ -451,7 +451,7 @@ export function expFor(cls, level) {
 export const expNext = (c) => expFor(c.cls, c.level + 1);
 
 // 宿屋で呼ぶ。上がった場合は、1レベルごとに
-//   「〇〇はレベル6に上がった！」「HP 53→71　力 15→16」「〈癒しの手〉の呪文を覚えた！」
+//   「〇〇はレベル6に上がった！」「HP 53→71　力 15→16」「僧Lv1〈癒しの手〉の呪文を覚えた！」
 // の形の行を、[文, その行が出たときの姿] の並びで返す（2行目は変化した値だけ、3行目からは覚えた呪文があるときだけ、1つずつ）。
 // 仲間には全部を一度に反映する（途中で保存しても、伸びた分が失われないように）。姿は、画面をログの行にそろえるための写しで、
 // Lvは1行目、HPと能力値は2行目、老衰は最後の行で変わる。最後の行の姿は null（いまの仲間そのもの）
@@ -480,11 +480,11 @@ export function tryLevelUp(c) {
     learnSpells(c);   // 能力値が変わったあとの知恵・信仰で判定する
     const m = maxSlots(c);
     for (const sc of ['mage', 'priest']) for (let i = 0; i < 7; i++) c.mp[sc][i] = Math.max(c.mp[sc][i], m[sc][i]);
-    const learned = knownSpells(c).filter(s => !beforeSpells.has(s.id)).map(s => s.name);
+    const learned = knownSpells(c).filter(s => !beforeSpells.has(s.id)).map(spellLabel);
     const now = structuredClone(c);
     lines.push([`${c.name}はレベル${c.level}に上がった！`, { ...now, ...was }]);
     lines.push([changes.join('　'), now]);
-    for (const n of learned) lines.push([`〈${n}〉の呪文を覚えた！`, now]);
+    for (const n of learned) lines.push([`${n}の呪文を覚えた！`, now]);
     // 生命力が2以下になったら老衰で亡くなる（蘇生できない）
     if (c.stats.vit <= 2) {
       c.status = 'lost'; c.hp = 0; c.oldAge = true;

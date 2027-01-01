@@ -11,7 +11,7 @@ for (let seed = s0; seed < s0 + n; seed++) {
   const g = Game.newGame({}, seed * 31 + 7);
   const names = () => new Set([...g.party, ...g.reserve].map(c => c.name));
   g.onLog = (t) => {
-    const m = /^(.+?)は〈(.+?)〉を(?:(\d+)回)?唱えた/.exec(t);
+    const m = /^(.+?)は[魔僧]Lv\d〈(.+?)〉を(?:(\d+)回)?唱えた/.exec(t);
     if (m && names().has(m[1]) && m[2] in count) count[m[2]] += +(m[3] || 1);
   };
   const it = g.run();
