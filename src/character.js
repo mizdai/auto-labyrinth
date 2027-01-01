@@ -70,28 +70,24 @@ export function allocate(race, cls, bonus, align = null) {
   let rest = bonus - need;
   // 残りの振り方：
   // 1. 職業の優先する能力値を、順番に1点ずつ15まで（15あれば十分。18まではレベルアップで伸びる）
-  // 2. 将来の転職先（性格で変わる。善の戦士→君主、悪の戦士→忍者など）の条件に届くまで
-  // 3. まだ余れば、優先する能力値を18まで、それでも余れば残りの能力値へ
-  const raise = (keys, cap) => {
-    let moved = true;
-    while (rest > 0 && moved) {
-      moved = false;
-      for (const k of keys) if (rest > 0 && st[k] < cap) { st[k]++; rest--; moved = true; }
+  // 2. 将来の転職先（性格で変わる。善の戦士→侍→君主など）の条件に届くまで、足りない分の大きい能力値から
+  // 3. まだ余れば、低い能力値から順に底上げする（能力値はどれも同じ速さで伸びるので、低いものほど転職の足かせになる）
+  const prio = CLASSES[cls].prio;
+  for (let moved = true; rest > 0 && moved;) {
+    moved = false;
+    for (const k of prio) if (rest > 0 && st[k] < 15) { st[k]++; rest--; moved = true; }
+  }
+  // 目標の値にいちばん足りない能力値へ1点ずつ振る
+  const fill = (goal) => {
+    while (rest > 0) {
+      const short = (k) => (goal[k] || 0) - st[k];
+      const k = STATS.reduce((a, b) => short(b) > short(a) ? b : a);
+      if (short(k) <= 0) return;
+      st[k]++; rest--;
     }
   };
-  const prio = CLASSES[cls].prio;
-  raise(prio, 15);
-  // 足りない能力値に1点ずつ順番に振る（運のように最後に並ぶ能力値も置き去りにしない）
-  for (const future of futureClasses(cls, align)) {
-    const freq = CLASSES[future].req;
-    let moved = true;
-    while (rest > 0 && moved) {
-      moved = false;
-      for (const k of STATS) if (rest > 0 && freq[k] && st[k] < freq[k]) { st[k]++; rest--; moved = true; }
-    }
-  }
-  raise(prio, 18);
-  raise(STATS, 18);
+  for (const future of futureClasses(cls, align)) fill(CLASSES[future].req);
+  fill(Object.fromEntries(STATS.map(k => [k, 18])));
   return st;
 }
 // 能力値が余ったときに見据える、将来の転職先（性格ごと、この順に条件を満たしていく）。
