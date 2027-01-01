@@ -458,6 +458,7 @@ export class Game {
       addBio(c, 'パーティを離れ、酒場で待機');
       this.log(`${c.name}は酒場で待機することになった。`);
       yield 1;
+      yield* this.leaveRares(c);
     }
     if (resting.length) yield* this.recall();
     // 復帰した控えを戦力として戻す
@@ -471,6 +472,7 @@ export class Game {
         this.logRejoin(r);
         this.log(`${weaker.name}は酒場で待機することになった。`);
         yield 1;
+        yield* this.leaveRares(weaker);
       }
     }
     // 控えが多すぎる場合は有用さの低い者から引退・埋葬（「酒場で待機」の仲間は残す。「優先して参加」の仲間は後回し）
@@ -479,6 +481,18 @@ export class Game {
       const gone = this.reserve.splice(RESERVE_MAX);
       for (const c of gone) this.log(c.status === 'ok' ? `${c.name}は冒険者を引退した。` : `${c.name}は墓地に葬られた。`);
       this.loseMembers(gone.filter(c => c.status !== 'ok'));   // 引退した仲間は生きているので、記録には入れない
+      yield 1;
+    }
+  }
+
+  // パーティを外れる仲間は、生死を問わず、レアの装備（水色・金色の品）を袋に置いていく。残った仲間が、このあとの店の前に着る。
+  // 店売りの品は着たまま（戻ったときに買い直さなくて済むように）
+  *leaveRares(c) {
+    for (const k of SLOTS) {
+      const e = c.equip[k];
+      if (!e || !ITEMS[e.id].rare) continue;
+      this.bag.push(e); c.equip[k] = null;
+      this.log(`${c.name}の${itemName(e)}を外した。`);
       yield 1;
     }
   }
@@ -514,10 +528,12 @@ export class Game {
         addBio(c, 'パーティを離れる（寺院に安置）');
         this.log(`${c.name}は寺院に安置され、パーティを離れた。`);
         yield 1;
+        yield* this.leaveRares(c);
       }
     }
     const used = new Set([...this.party, ...this.reserve].map(c => c.name));
     if (this.party.length < 6) this.enter('tavern');
+    for (const c of this.reserve) yield* this.leaveRares(c);   // この決まりができる前に外れた控えの分
     while (this.party.length < 6) {
       yield* this.recall();   // 新人を雇う前に、合う控えを呼び戻す
       if (this.party.length >= 6) break;
@@ -664,6 +680,7 @@ export class Game {
       addBio(bench, 'パーティを離れ、控えに回る');
       this.log(`${bench.name}（司教）は控えに回った。`);
       yield 1;
+      yield* this.leaveRares(bench);
       yield* this.fillParty();
     }
   }
