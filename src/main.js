@@ -381,7 +381,7 @@ function openSettings() {
   <select id="sFriendly">${options(FRIENDLY_POLICIES, s.friendly || 'auto')}</select>
   <label>キャラ加入時の性格方針</label>
   <select id="sAlign">${options(Object.fromEntries(Object.entries(ALIGN_POLICIES).filter(([k]) => k !== 'auto' || (s.alignPolicy || 'auto') === 'auto')), s.alignPolicy || 'auto')}</select>
-  <label>編成方針（新しい冒険・欠員補充に使用）</label>
+  <label>編成方針（新しい冒険と、町での編成に使用）</label>
   <select id="sComp">${options(FORMATIONS, formationKey(s))}</select>
   <div class="note" id="sCompGoal"></div>
   <h2>セーブデータ</h2>
