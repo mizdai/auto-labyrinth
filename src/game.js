@@ -111,6 +111,13 @@ const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}とし�
 
 export const RESERVE_MAX = 20;   // 控えの冒険者の上限（町に戻ったとき、超えた分は有用さの低い者から引退・埋葬）
 
+// 仲間ごとの「参加」の設定（c.join。なければおまかせ）。町に戻ったときの入れ替えで効く
+//  first：レベルが低くても、同じ役目の仲間より先にパーティへ入れる。rest：パーティから外し、選び直すまで酒場で休ませる（引退・埋葬もしない）
+export const JOIN_NAMES = { auto: 'おまかせ', rest: '酒場で待機', first: '優先して参加' };
+export const REST_MAX = 10;   // 「酒場で待機」にできる人数。控えの上限より少なくして、あふれたときに整理できる控えを残す
+export const joinOf = (c) => c.join || 'auto';
+const joinRank = (c) => ({ first: 1, rest: -1 }[c.join] || 0);
+
 // 失われた冒険者の記録の上限（超えたら古い順に消し、人数だけが残る）。1人およそ900字で、保存が大きくなりすぎないように
 export const LOST_MAX = 300;
 
@@ -387,29 +394,43 @@ export class Game {
 
   templeCost(c) { return (TEMPLE_COST[c.status] || 0) * c.level; }
 
+  // 「参加」を v にできるか（待機は REST_MAX 人まで。まだパーティにいて、次に町へ戻ったら外れる仲間も数える）
+  canJoin(c, v) { return v !== 'rest' || c.join === 'rest' || [...this.party, ...this.reserve].filter(x => x.join === 'rest').length < REST_MAX; }
+  setJoin(c, v) {
+    if (!this.canJoin(c, v)) return false;
+    if (v === 'auto') delete c.join; else c.join = v;
+    return true;
+  }
+
   // 控えの r が元気なら、パーティの誰と入れ替わって復帰するか（いなければ null）。治る前の仲間について、転職を待つかの判断にも使う（ai.js の classChangePlan）。
   // 有用さ（レベル・転職前の呪文・HP）で比べる。転職して育て直し中（Lv10未満）の仲間は外さない
+  // 「優先して参加」の r は、有用さによらず、優先でない仲間と入れ替わる（優先どうしは有用さで比べる）。優先の仲間を、優先でない控えのために外すことはない
   swapFor(r) {
-    const retraining = (p) => p.history && p.history.length && p.level < 10;
+    if (r.join === 'rest') return null;
+    const first = r.join === 'first';
+    const retraining = (p) => !first && p.history && p.history.length && p.level < 10;
     // 呪文を全部覚えた司教がパーティにいるあいだは、覚えきっていない司教は戻さない（覚えきった司教なら2人でもよい）
     const knowsAll = (x) => SPELLS.every(s => knowsSpell(x, s));
-    if (r.cls === 'bishop' && !knowsAll(r) && this.party.some(p => p.cls === 'bishop' && knowsAll(p))) return null;
+    if (!first && r.cls === 'bishop' && !knowsAll(r) && this.party.some(p => p.cls === 'bishop' && knowsAll(p))) return null;
     // ただ一人の罠を外せる仲間（盗賊・忍者）を、罠を外せない仲間と入れ替えない。盗賊と呪文職も入れ替えない
     const trapper = (x) => x.cls === 'thief' || x.cls === 'ninja';
     const lastTrapper = (p) => trapper(p) && !trapper(r) && this.party.filter(trapper).length === 1;
-    const weaker = this.party.filter(p => !retraining(p) && !lastTrapper(p) && charValue(p) < charValue(r) - 1 && (p.cls === r.cls || (roleOf(p) === roleOf(r) && (p.cls === 'thief') === (r.cls === 'thief')))).sort((a, b) => (a.cls === r.cls ? -1 : 0) - (b.cls === r.cls ? -1 : 0) || charValue(a) - charValue(b))[0];
-    if (!weaker) return null;
+    const yields = (p) => joinRank(p) < joinRank(r) || (joinRank(p) === joinRank(r) && charValue(p) < charValue(r) - 1);
+    const weaker = this.party.filter(p => !retraining(p) && !lastTrapper(p) && yields(p) && (p.cls === r.cls || (roleOf(p) === roleOf(r) && (p.cls === 'thief') === (r.cls === 'thief')))).sort((a, b) => (a.cls === r.cls ? -1 : 0) - (b.cls === r.cls ? -1 : 0) || charValue(a) - charValue(b));
     // 編成方針の役割を崩す入れ替えはしない（どの役割も、目標を下回る分が入れ替え前より増えないこと）
     const target = formationOf(this.settings, this.seed).target;
-    const before = headcountTotals(this.party), after = headcountTotals(this.party.map(p => p === weaker ? r : p));
-    return KINDS.some(k => Math.max(0, target[k] - after[k]) > Math.max(0, target[k] - before[k]) + 1e-9) ? null : weaker;
+    const before = headcountTotals(this.party);
+    const fits = (w) => { const after = headcountTotals(this.party.map(p => p === w ? r : p)); return !KINDS.some(k => Math.max(0, target[k] - after[k]) > Math.max(0, target[k] - before[k]) + 1e-9); };
+    return (first ? weaker : weaker.slice(0, 1)).find(fits) || null;   // 優先の仲間は、1人目がだめでも、入れ替われる相手を探す
   }
 
   *temple() {
     const order = ['paralyzed', 'stoned', 'dead', 'ash'];
     const patients = [...this.party, ...this.reserve].filter(c => order.includes(c.status));
     if (patients.length) this.enter('temple');
-    patients.sort((a, b) => (this.party.includes(b) - this.party.includes(a)) || charValue(b) - charValue(a));
+    // お金が足りなくなることもあるので、パーティの仲間から先に、「酒場で待機」の仲間は最後に治す
+    const turn = (c) => c.join === 'rest' ? -1 : this.party.includes(c) ? 2 : joinRank(c);
+    patients.sort((a, b) => turn(b) - turn(a) || charValue(b) - charValue(a));
     // 死体の蘇生に失敗して灰になったら、お金が足りる限りその場で続けて灰からの蘇生も試す
     for (const c of patients) while (order.includes(c.status)) {
       const cost = this.templeCost(c);
@@ -429,8 +450,18 @@ export class Game {
     }
     this.leave();
     this.loseMembers();
+    // 「酒場で待機」にした仲間を外し、空いた枠に合う控えがいれば先に入れる（新人は、このあとの fillParty で雇う）
+    const resting = this.party.filter(c => c.join === 'rest' && c.status === 'ok');
+    for (const c of resting) {
+      this.party.splice(this.party.indexOf(c), 1);
+      this.reserve.push(c);
+      addBio(c, 'パーティを離れ、酒場で待機');
+      this.log(`${c.name}は酒場で待機することになった。`);
+      yield 1;
+    }
+    if (resting.length) yield* this.recall();
     // 復帰した控えを戦力として戻す
-    for (const r of this.reserve.filter(c => c.status === 'ok').sort((a, b) => charValue(b) - charValue(a))) {
+    for (const r of this.reserve.filter(c => c.status === 'ok').sort((a, b) => joinRank(b) - joinRank(a) || charValue(b) - charValue(a))) {
       const weaker = this.swapFor(r);
       if (weaker) {
         this.party[this.party.indexOf(weaker)] = r;
@@ -442,9 +473,9 @@ export class Game {
         yield 1;
       }
     }
-    // 控えが多すぎる場合は有用さの低い者から引退・埋葬
+    // 控えが多すぎる場合は有用さの低い者から引退・埋葬（「酒場で待機」の仲間は残す。「優先して参加」の仲間は後回し）
     if (this.reserve.length > RESERVE_MAX) {
-      this.reserve.sort((a, b) => charValue(b) - charValue(a));
+      this.reserve.sort((a, b) => Math.abs(joinRank(b)) - Math.abs(joinRank(a)) || joinRank(a) - joinRank(b) || charValue(b) - charValue(a));
       const gone = this.reserve.splice(RESERVE_MAX);
       for (const c of gone) this.log(c.status === 'ok' ? `${c.name}は冒険者を引退した。` : `${c.name}は墓地に葬られた。`);
       this.loseMembers(gone.filter(c => c.status !== 'ok'));   // 引退した仲間は生きているので、記録には入れない
@@ -453,6 +484,26 @@ export class Game {
   }
 
   logRejoin(c) { this.log(`${c.name}がパーティに復帰した。`, 'sys'); }
+
+  // 編成方針の目標に対して足りない人数（系統ごとの不足の合計）
+  lackOf(P) {
+    const target = formationOf(this.settings, this.seed).target, have = headcountTotals(P);
+    return KINDS.reduce((t, k) => t + Math.max(0, target[k] - have[k]), 0);
+  }
+  // 空きがあり、足りない系統を0.5人分以上埋められる元気な控えがいれば、優先の仲間、有用な者の順に呼び戻す
+  *recall() {
+    while (this.party.length < 6) {
+      const now = this.lackOf(this.party);
+      const back = this.reserve.filter(r => r.status === 'ok' && r.join !== 'rest' && this.lackOf([...this.party, r]) <= now - 0.5 + 1e-9)
+        .sort((a, b) => joinRank(b) - joinRank(a) || charValue(b) - charValue(a))[0];
+      if (!back) return;
+      this.reserve.splice(this.reserve.indexOf(back), 1);
+      this.party.push(back);
+      addBio(back, 'パーティに復帰');
+      this.logRejoin(back);
+      yield 1;
+    }
+  }
 
   *fillParty() {
     // 治せなかった仲間は控えへ
@@ -467,21 +518,9 @@ export class Game {
     }
     const used = new Set([...this.party, ...this.reserve].map(c => c.name));
     if (this.party.length < 6) this.enter('tavern');
-    // 編成方針の目標に対して足りない人数（系統ごとの不足の合計）
-    const target = formationOf(this.settings, this.seed).target;
-    const lack = (P) => { const have = headcountTotals(P); return KINDS.reduce((t, k) => t + Math.max(0, target[k] - have[k]), 0); };
     while (this.party.length < 6) {
-      // 新人を雇う前に、足りない系統を0.5人分以上埋められる元気な控えがいれば、有用な者から呼び戻す
-      const now = lack(this.party);
-      const back = this.reserve.filter(r => r.status === 'ok' && lack([...this.party, r]) <= now - 0.5 + 1e-9).sort((a, b) => charValue(b) - charValue(a))[0];
-      if (back) {
-        this.reserve.splice(this.reserve.indexOf(back), 1);
-        this.party.push(back);
-        addBio(back, 'パーティに復帰');
-        this.logRejoin(back);
-        yield 1;
-        continue;
-      }
+      yield* this.recall();   // 新人を雇う前に、合う控えを呼び戻す
+      if (this.party.length >= 6) break;
       // 足りない系統を補充：編成方針の目標と今の仲間の系統の合計を比べ、いちばん足りない系統の新人を雇う。
       // 職業は、新人の能力値と性格でなれる、その系統のいちばん上の職業（戦士系なら忍者→君主→侍→戦士）
       const form = formationOf(this.settings, this.seed);

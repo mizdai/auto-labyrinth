@@ -163,7 +163,7 @@ function isChar(c) {
     && isObj(c.equip) && SLOTS.every(s => opt(c.equip[s], isEntry)) && opt(c.heldWeapon, isEntry)
     && isObj(c.mp) && ['mage', 'priest'].every(s => listOf(c.mp[s], isNum) && c.mp[s].length === 7)
     && opt(c.spells, v => listOf(v, id => own(SPELL_BY_ID, id) || own(OLD_SPELLS, id))) && opt(c.learned, v => listOf(v, id => typeof id === 'string'))
-    && opt(c.history, v => listOf(v, k => own(CLASSES, k))) && opt(c.goal, v => typeof v === 'string')
+    && opt(c.history, v => listOf(v, k => own(CLASSES, k))) && opt(c.goal, v => typeof v === 'string') && opt(c.join, v => ['first', 'rest'].includes(v))
     && opt(c.bio, v => listOf(v, b => isObj(b) && isNum(b.age) && typeof b.text === 'string'));
 }
 function hasMarkup(v) {
