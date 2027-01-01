@@ -338,13 +338,31 @@ function chooseActionsInner(game, B) {
     } else {
       // 後列：回復役がおらず瀕死の味方がいれば傷薬
       const dying = party.find(t => isAlive(t) && t.hp < t.maxhp * 0.3);
-      const pi = game.bag.findIndex(e => e.identified && ITEMS[e.id].use === 'heal');
-      if (dying && pi >= 0 && !healTargets.has(dying)) { acts.set(c, { type: 'item', item: game.bag[pi].id, target: dying }); healTargets.add(dying); return; }
+      const pi = dying ? healPotion(game, dying) : -1;
+      if (pi >= 0 && !healTargets.has(dying)) { acts.set(c, { type: 'item', item: game.bag[pi].id, target: dying }); healTargets.add(dying); return; }
+      // 手の空いた後列は、麻痺・石化した仲間も薬で治す（危険度の目安は、呪文で治すときと同じ）
+      if (dg > 0.3) for (const t of party) {
+        const i = ['paralyzed', 'stoned'].includes(t.status) && !healTargets.has(t) ? curePotion(game, t.status) : -1;
+        if (i >= 0) { acts.set(c, { type: 'item', item: game.bag[i].id, target: t }); healTargets.add(t); return; }
+      }
       acts.set(c, { type: 'parry' });
     }
   });
   return acts;
 }
+
+// --- 薬 ---（どちらも、袋の中の位置を返す。なければ -1。未鑑定の薬は使わない）
+const potionsFor = (game, ok) => game.bag.flatMap((e, i) => (e.identified && ITEMS[e.id].use && ok(ITEMS[e.id].use) ? [i] : []));
+// 傷に合う回復薬：平均の回復量で、HPを半分まで戻せる薬のうちいちばん弱いもの。どれでも届かなければ、いちばん強いもの。
+// 全快の薬は、戦闘の外では、ほかの回復薬があれば取っておく（save）
+export function healPotion(game, t, save = false) {
+  const mean = (i) => { const sp = ITEMS[game.bag[i].id].use; return sp.effect === 'fullheal' ? Infinity : diceAvg(sp.dice); };
+  let own = potionsFor(game, sp => sp.effect === 'heal' || sp.effect === 'fullheal').sort((a, b) => mean(a) - mean(b));
+  if (save && own.some(i => mean(i) < Infinity)) own = own.filter(i => mean(i) < Infinity);
+  return own.find(i => mean(i) >= t.maxhp * 0.5 - t.hp) ?? own.at(-1) ?? -1;
+}
+// 毒（'poison'）・麻痺（'paralyzed'）・石化（'stoned'）を治す薬。全快の薬は、ほかに治す薬のない石化にだけ使う
+export const curePotion = (game, ill) => potionsFor(game, sp => (ill === 'stoned' ? sp.effect === 'fullheal' : sp.effect === 'cure' && sp.cures.includes(ill)))[0] ?? -1;
 
 // --- 迷宮での判断 ---
 export function partyLevel(game) {
@@ -435,7 +453,7 @@ export function shouldReturn(game) {
   if (c.bad && game.floor >= 1) return NEED_CURE;
   const lowLv = partyLevel(game) < 4;
   if (c.hp < (lowLv ? Math.max(P.retreatHp, 0.65) : P.retreatHp)) return '傷が深い';
-  const healAvail = game.party.some(x => canAct(x) && bestHeal(x, 1)) || game.bag.some(e => e.identified && ITEMS[e.id].use === 'heal');
+  const healAvail = game.party.some(x => canAct(x) && bestHeal(x, 1)) || healPotion(game, game.party[0]) >= 0;
   if (!healAvail && game.party.some(x => isAlive(x) && x.hp < x.maxhp * 0.35)) return '瀕死の仲間がいる';
   if (c.hasHealer && c.healMP < 0.15 && c.hp < 0.8) return '回復の呪文が尽きた';
   // 残りMPには攻撃の呪文なども混ざるので、癒やしの呪文を実際に唱えられるかも見る
@@ -445,7 +463,7 @@ export function shouldReturn(game) {
   if (c.hasHealer && c.healMP < 0.15 && c.mageMP < 0.15) return '戦うための呪文が尽きた';
   // 袋がいっぱいで、未鑑定の品を抱えているなら、売りに戻る（町を出たときすでにいっぱいだった場合は、戻っても片付かないので戻らない）
   if (game.bag.length >= BAG_MAX && !game.bagFullAtStart && game.bag.some(e => !e.identified)) return '持ち物がいっぱいだ';
-  if (game.party.some(x => x.poison) && !game.party.some(x => canCast(x, SPELL_BY_ID.gedoku)) && !game.bag.some(e => e.identified && ITEMS[e.id].use === 'cure')) return NEED_CURE;
+  if (game.party.some(x => x.poison) && !game.party.some(x => canCast(x, SPELL_BY_ID.gedoku)) && curePotion(game, 'poison') < 0) return NEED_CURE;
   // レベル上げ：宿屋で上がるはずのレベルがたまっていたら戻る
   {
     const al = game.party.filter(isAlive);
@@ -510,8 +528,8 @@ function canHealInCamp(game) {
   reserveCtx = { game, emergency: false };
   try { return !!campHeal(game.party, game.party.filter(t => t.poison && isAlive(t)).length); } finally { reserveCtx = null; }
 }
-// 石化した仲間を、野営で治せるか（〈生命の恩寵〉を唱えられる仲間がいるか）
-export const canCureStone = (game) => game.party.some(t => t.status === 'stoned') && game.party.some(c => canCast(c, SPELL_BY_ID.kaifuku));
+// 石化した仲間を、野営で治せるか（〈生命の恩寵〉を唱えられる仲間か、黄金の霊薬があるか）
+export const canCureStone = (game) => game.party.some(t => t.status === 'stoned') && (game.party.some(c => canCast(c, SPELL_BY_ID.kaifuku)) || curePotion(game, 'stoned') >= 0);
 // 倒れた・石化した・麻痺した仲間を、いま野営の呪文で治せるか
 export function canCureFallen(game) {
   const plan = campPlan(game, 0);

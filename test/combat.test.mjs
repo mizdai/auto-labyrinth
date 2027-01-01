@@ -1566,3 +1566,24 @@ test('恐怖は、敵も味方も、ターンの終わりに1人・1体ずつ40%
   for (const k of ['p', 'm']) assert.ok(Math.abs(freed[k] / seen[k] - 0.4) < 0.12, `${k} ${freed[k]}/${seen[k]}`);
   assert.ok(split > 30, `${split}`);
 });
+
+test('戦闘では、手の空いた後列が、瀕死・麻痺・石化の仲間に薬を使う', () => {
+  const potionAct = (setup, bag) => {
+    const g = partyAt(3, 6, 5);
+    for (const c of g.party) { c.mp.mage.fill(0); c.mp.priest.fill(0); }
+    const t = g.party[0];
+    setup(t);
+    g.bag = bag.map(id => ({ id, identified: true }));
+    const B = { groups: [makeGroup(MONSTERS.ghoul, 5), makeGroup(MONSTERS.ghoul, 5)], round: 2, noRun: true, aliveAtStart: g.party.map(c => c.id), partyAC: 0, monAC: 0, earlyChecked: true };
+    g.battle = B;
+    const a = [...chooseActions(g, B)].filter(([, x]) => x.type === 'item');
+    assert.ok(a.every(([c, x]) => g.party.indexOf(c) >= 3 && x.target === t));
+    return a.map(([, x]) => x.item);
+  };
+  const all = ['elixir', 'unparalyze', 'antidote', 'potion'];
+  assert.deepEqual(potionAct(t => { t.status = 'paralyzed'; }, all), ['unparalyze']);
+  assert.deepEqual(potionAct(t => { t.status = 'stoned'; }, all), ['elixir']);
+  assert.deepEqual(potionAct(t => { t.maxhp = 100; t.hp = 10; }, all), ['elixir']);
+  assert.deepEqual(potionAct(t => { t.maxhp = 100; t.hp = 10; }, ['antidote', 'potion']), ['potion']);
+  assert.deepEqual(potionAct(() => {}, all), []);
+});
