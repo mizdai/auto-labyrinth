@@ -14,7 +14,7 @@ test('同時に覚えた呪文は、1つずつ別の行に出る', () => {
       c.exp = expNext(c);
       const lines = tryLevelUp(c).map(([t]) => t).filter(t => t.includes('覚えた'));
       const learned = knownSpells(c).filter(s => !before.has(s.id));
-      assert.deepEqual(lines, learned.map(s => `〈${s.name}〉の呪文を覚えた！`));
+      assert.deepEqual(lines, learned.map(s => `魔Lv${s.lv}〈${s.name}〉の呪文を覚えた！`));
       if (learned.length > 1) multi++;
     }
   }

@@ -6,7 +6,7 @@ import { R } from '../src/rng.js';
 import { battle, makeEncounter, makeGroup, bossEncounter, BOSS_IDS, statusChance, damageChar, monsterSpells, killResist, MON_ACT, AC_BUFF_MAX, FOE_AC_MAX, meleeOdds, shownUnits, shownAble, untoldUnits } from '../src/combat.js';
 import { chooseActions, campPlan, RUN, strikeChance } from '../src/ai.js';
 import { UTILITY } from '../src/utility.js';
-import { SPELLS, SPELL_BY_ID } from '../src/data.js';
+import { SPELLS, SPELL_BY_ID, spellLabel } from '../src/data.js';
 import { MONSTERS, resistRate } from '../src/monsters.js';
 import { MAX_FLOOR } from '../src/dungeon.js';
 import { isAlive, learnSpells, rowOf, maxSlots, numAttacks, restoreMP, rollMaxHP } from '../src/character.js';
@@ -250,7 +250,7 @@ test('魔物の単体攻撃呪文のダメージも、受ける仲間の信仰�
       g.log = function (text, ...rest) {
         const m = cast && /は(\d+)のダメージを受けた/.exec(text);
         if (m) out.push(+m[1]);
-        cast = /は〈氷の刃〉を唱えた/.test(text);
+        cast = /は魔Lv2〈氷の刃〉を唱えた/.test(text);
         return log.call(this, text, ...rest);
       };
       fight(g, [makeGroup(MONSTERS.sorcerer, 6)]);
@@ -513,7 +513,7 @@ test('〈生命の収奪〉は、敵が唱えても味方が唱えても、HPを
       if (it.next().done) break;
       const m = logs.slice(from).join('').match(/生命力を(\d+)吸い取った/);
       if (m && +m[1]) { ours++; const [, was] = units.find(([u, h]) => h - u.hp === +m[1]); assert.ok(was - +m[1] >= 1 && was - +m[1] <= 8, `${was}から${m[1]}`); }
-      if (logs.slice(0, from).at(-1)?.includes('大神官は〈生命の収奪〉')) {
+      if (logs.slice(0, from).at(-1)?.includes('大神官は僧Lv6〈生命の収奪〉')) {
         const hit = party.find(([c, h]) => c.hp < h);
         if (hit) { theirs++; assert.ok(hit[0].hp >= 1 && hit[0].hp <= 8, `${hit[1]}から${hit[0].hp}`); }
       }
@@ -1102,7 +1102,7 @@ test('〈災厄の嵐〉は、大ダメージ・即死・状態異常から2つ�
     const lich = makeGroup(MONSTERS.lich, 1); lich.units[0].hp = lich.units[0].max = 9999;
     const it = battle(g, [lich], { noRun: true });
     for (let i = 0; i < 100; i++) {
-      const cast = g.logs.at(-1)?.text.startsWith('リッチは〈災厄の嵐〉'), was = g.party.map(c => [c.hp, c.status]);
+      const cast = g.logs.at(-1)?.text.startsWith('リッチは魔Lv7〈災厄の嵐〉'), was = g.party.map(c => [c.hp, c.status]);
       if (it.next().done) break;
       if (!cast) continue;
       const lost = g.party.filter((c, j) => c.status === 'dead' && was[j][1] !== 'dead').length, n = g.party.filter((c, j) => c.hp > 0 && c.hp < was[j][0]).length;
@@ -1223,7 +1223,7 @@ test('全体に効く呪文で変わる「動ける数」は、それを伝え�
             if (i > 0) later++;
           });
           now = next;
-          if (g.party.some(c => x === `${c.name}は〈${SPELL_BY_ID[spell].name}〉を唱えた。`)) cast = true;
+          if (g.party.some(c => x === `${c.name}は${spellLabel(SPELL_BY_ID[spell])}を唱えた。`)) cast = true;
         }
         assert.deepEqual(now, groups.map(x => x.units.filter(u => u.hp > 0 && !(u.asleep > 0 || u.paralyzed > 0 || u.stoned > 0 || u.freed)).length), 'ログを出し終えたのに、動ける数が合わない');
       }
@@ -1352,7 +1352,7 @@ test('魔物の守りを崩す呪文で上がるACは1グループ合計5まで�
         else if (cast && !rose && /は恐怖した。$/.test(x)) seen.fearOnly++;
         else if (cast && !rose && /には効かなかった。$/.test(x)) seen.miss++;
       }
-      if (/は〈(惑わしの闇|恐れの幻影|恐怖の帳)〉を唱えた。$/.test(x)) { cast = true; rose = false; } else if (/を攻撃。|は身構えて/.test(x)) cast = false;
+      if (/は魔Lv\d〈(惑わしの闇|恐れの幻影|恐怖の帳)〉を唱えた。$/.test(x)) { cast = true; rose = false; } else if (/を攻撃。|は身構えて/.test(x)) cast = false;
       prev = now;
     };
     // 上限に届いても、守りを崩す呪文を唱えさせる
@@ -1477,7 +1477,7 @@ test('呪文が効かなかった魔物は、群れごとに、効いた行の�
           for (const [name, r] of seen) assert.equal(r.hit + r.miss, one ? 1 : live.get(name), logs.join('／'));
           if (SPELL_BY_ID[spell].target === 'all') assert.equal(seen.size, [...live.values()].filter(n => n > 0).length);
         }
-        cast = logs.some(x => g.party.some(c => x === `${c.name}は〈${SPELL_BY_ID[spell].name}〉を唱えた。`));
+        cast = logs.some(x => g.party.some(c => x === `${c.name}は${spellLabel(SPELL_BY_ID[spell])}を唱えた。`));
         live = new Map(groups.map(x => [x.mon.name, x.units.filter(u => u.hp > 0).length]));
         logs.length = 0;
       }
