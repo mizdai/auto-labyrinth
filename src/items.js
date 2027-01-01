@@ -74,7 +74,7 @@ const RAW = [
   ['helm2',       '獅子面の兜',       '兜',   'helm', 8200,  'FPSL', { ac: 3 }, 8],
   // 籠手
   ['leatherglove', '革の手甲',    '籠手', 'gloves', 300,   'FPTBSLN', { ac: 1 }, 0],
-  ['gauntlet',    '鉄の籠手',     '籠手', 'gloves', 2000,  'FPSL',  { ac: 1 }, 3],
+  ['gauntlet',    '鉄の籠手',     '籠手', 'gloves', 2000,  'FPSL',  { ac: 2 }, 3],
   ['silverglove', '月銀の籠手',     '籠手', 'gloves', 10000, 'FPSLN', { ac: 3 }, 7],
   // 装身具
   ['ringguard',   '翡翠の指輪',   '指輪', 'acc', 2700,  ALL, { ac: 1 }, 3],
