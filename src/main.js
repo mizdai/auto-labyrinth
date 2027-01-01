@@ -1,7 +1,7 @@
 // 画面・入力・メインループ
 import { TEMPERS } from './temper.js';
 import { floorName } from './floorname.js';
-import { Game, SAVE_KEY, FORMATIONS, formationKey, formationText, ALIGN_POLICIES, FRIENDLY_POLICIES, RESERVE_MAX } from './game.js';
+import { Game, SAVE_KEY, FORMATIONS, formationKey, formationText, ALIGN_POLICIES, FRIENDLY_POLICIES, RESERVE_MAX, REST_MAX, JOIN_NAMES, joinOf } from './game.js';
 import { POLICIES, SPELL_USE, partyLevel, goalOf, goalReachable } from './ai.js';
 import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest, preloadTown } from './render.js';
 import { MONSTERS } from './monsters.js';
@@ -502,17 +502,19 @@ function swapSave(raw) {
 function fmtTime(ms) { const m = Math.floor(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}時間${m % 60}分` : `${m}分`; }
 
 // 記録画面の冒険者の表（控え・失われた冒険者）。先の3列（名前・職・Lv）はパーティ欄と同じ形で、4列目に last の内容を出す。
+// last が4つ目の値を返せば、5列目（見出しは head2）に出す。
 // key は、行を押したときに、どの一覧の何番目かを見分ける印（bindRoster）
-function rosterHtml(key, list, head, last) {
+function rosterHtml(key, list, head, last, head2 = '') {
+  const span = head2 ? '' : ' colspan="2"';
   if (!list.length) return '<div>なし</div>';
-  return `<table class="roster ${key}"><colgroup><col class="c-name"><col class="c-cls"><col class="c-lv"><col class="c-st"><col></colgroup><tr><th>名前</th><th>職</th><th>Lv</th><th colspan="2">${head}</th></tr>${list.map((c, i) => {
-    const [text, row, cell] = last(c);
-    return `<tr data-r="${i}" class="${row}"><td>${c.name}${markHtml(c, true)}</td><td>${clsLabel(c)}</td><td>${c.level}</td><td colspan="2" class="${cell}">${text}</td></tr>`;
+  return `<table class="roster ${key}"><colgroup><col class="c-name"><col class="c-cls"><col class="c-lv"><col class="c-st"><col></colgroup><tr><th>名前</th><th>職</th><th>Lv</th><th${span}>${head}</th>${head2 ? `<th>${head2}</th>` : ''}</tr>${list.map((c, i) => {
+    const [text, row, cell, more] = last(c);
+    return `<tr data-r="${i}" class="${row}"><td>${c.name}${markHtml(c, true)}</td><td>${clsLabel(c)}</td><td>${c.level}</td><td${span} class="${cell}">${text}</td>${head2 ? `<td>${more}</td>` : ''}</tr>`;
   }).join('')}</table>`;
 }
 const bindRoster = (key, list, open) => { for (const tr of document.querySelectorAll(`#modalBody table.${key} tr[data-r]`)) tr.onclick = () => open(list[+tr.dataset.r]); };
 const reserveHtml = () => `<h3>控えの冒険者 ${game.reserve.length}/${RESERVE_MAX}</h3>${rosterHtml('reserve', game.reserve, '状態', c =>
-  [STATUS_NAMES[c.status] || '待機', ['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : '', needsCure(STATUS_NAMES[c.status]) ? 'ill' : ''])}`;
+  [STATUS_NAMES[c.status] || '健康', ['dead', 'ash', 'lost'].includes(c.status) ? 'dead' : '', needsCure(STATUS_NAMES[c.status]) ? 'ill' : '', JOIN_NAMES[joinOf(c)]], '参加')}`;
 // 失われた冒険者（蘇生の失敗・老衰・墓地に葬った仲間）：新しい順。記録を始める前と、上限を超えて消えた分は、人数だけがわかる
 const lostCount = () => game.stats.deaths + game.stats.buried;
 const lostList = () => [...game.lost].reverse();
@@ -619,6 +621,17 @@ function goalRow(c) {
   return `<div class="goalRow">目標の職業 ${sel} <span class="goalNote">${note}</span></div>`;
 }
 
+// 参加の欄：おまかせ・優先して参加・酒場で待機。待機が上限に達していたら、待機は選べなくして理由を添える
+function joinRow(c) {
+  const j = joinOf(c);
+  const opts = Object.entries(JOIN_NAMES).map(([v, t]) => {
+    const ok = game.canJoin(c, v);
+    return `<option value="${v}" ${v === j ? 'selected' : ''} ${ok ? '' : 'disabled'}>${t}${ok ? '' : `（${REST_MAX}人まで）`}</option>`;
+  }).join('');
+  const note = j === 'rest' && game.party.includes(c) ? '次に町へ戻ったときに外れる' : '';
+  return `<div class="goalRow">参加 <select id="cJoin" class="goal">${opts}</select> <span class="goalNote">${note}</span></div>`;
+}
+
 // 経歴（加入・転職・全滅・迷宮の主の討伐）。記録を始める前からいた仲間は、加入の行がない
 function bioHtml(c) {
   const bio = c.bio || [];
@@ -676,7 +689,7 @@ function openChar(c, back = null) {
   <div>性格 ${ALIGN_NAMES[c.align]}　気質 ${TEMPERS[c.temper].name}</div>
   <div>HP ${c.hp}/${c.maxhp}　AC ${charAC(c)}　${STATUS_NAMES[c.status] || '健康'}${c.poison ? '・毒' : ''}</div>
   <div>経験値 ${c.exp.toLocaleString()}（次まで ${Math.max(0, expNext(c) - c.exp).toLocaleString()}）　倒した数 ${c.kills || 0}</div>
-  ${gone ? '' : goalRow(c)}
+  ${gone ? '' : goalRow(c) + joinRow(c)}
   <table class="sec"><tr>${stats.slice(0, 3).join('')}</tr><tr>${stats.slice(3).join('')}</tr></table>
   <table class="sec">${eq}</table>
   ${slots ? `<table class="spellTbl">${slots}</table>` : ''}
@@ -684,6 +697,7 @@ function openChar(c, back = null) {
   <div class="navRow"><button id="cPrev">◀</button><button id="cClose">閉じる</button><button id="cNext">▶</button></div>`, 'sheet charSheet');
   $('#cClose').onclick = back || closeModal;
   if (!gone) $('#cGoal').onchange = (e) => { c.goal = e.target.value; save(); openChar(c, back); };
+  if (!gone) $('#cJoin').onchange = (e) => { game.setJoin(c, e.target.value); save(); openChar(c, back); };
   // 前後の仲間に切り替え（パーティの並び順、端から端へは折り返す）
   const list = game.party.includes(c) ? game.party : game.reserve.includes(c) ? game.reserve : game.lost.includes(c) ? lostList() : [c];
   const i = list.indexOf(c);

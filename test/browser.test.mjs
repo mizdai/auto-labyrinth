@@ -104,6 +104,26 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
     assert.deepEqual(page.errors, []);
   });
 
+  await t.test('参加を選べ、待機が10人いれば待機は選べない', async () => {
+    const d = JSON.parse(readFileSync(new URL('./fixtures/save-20261226.json', import.meta.url), 'utf8'));
+    d.reserve = Array.from({ length: 9 }, (_, i) => ({ ...d.party[0], id: 9000 + i, name: `控え${i}`, join: 'rest' }));
+    await page.send('Page.navigate', { url: `${base}/data/names.json` });
+    await page.until("location.pathname === '/data/names.json'", 'ページが開かない');
+    await page.evaluate(`localStorage.setItem(${JSON.stringify(SAVE_KEY)}, ${JSON.stringify(JSON.stringify(d))})`);
+    await page.send('Page.navigate', { url: `${base}/index.html` });
+    await page.until(`${logText}.includes('（前回の続きから再開）')`, '保存から再開しない');
+    await page.evaluate("document.querySelector('#party tbody tr').click()");
+    const rest = "document.querySelector('#cJoin option[value=rest]')";
+    assert.equal(await page.evaluate(`${rest}.disabled`), false);
+    await page.evaluate("(() => { const s = document.querySelector('#cJoin'); s.value = 'rest'; s.onchange({ target: s }); })()");
+    assert.equal(await page.evaluate("document.querySelector('#cJoin').value"), 'rest');
+    await page.evaluate("document.querySelector('#cNext').click()");
+    assert.equal(await page.evaluate(`${rest}.disabled`), true);
+    assert.equal(await page.evaluate(`${rest}.textContent`), '酒場で待機（10人まで）');
+    await page.evaluate("document.querySelector('#cClose').click()");
+    assert.deepEqual(page.errors, []);
+  });
+
   await t.test('保存した冒険から再開する', async () => {
     const d = JSON.parse(readFileSync(new URL('./fixtures/save-20261226.json', import.meta.url), 'utf8'));
     d.lost = [1, 2].map(fell => ({ ...d.party[0], id: 9000 + fell, name: `故人${fell}`, status: 'lost', hp: 0, fell }));
