@@ -8,7 +8,7 @@ import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee, RAR
 import {
   isAlive, canAct, restoreMP, tryLevelUp, rowOf, itemScore, canEquip,
   canCast, roleOf, ninjaWantsBare, getNextId, setNextId, maxSlots, charAC, changeClass, promoteClass, charValue, knowsSpell, passWeeks,
-  KINDS, headcountTotals, createRecruit, numAttacks, weaponDice, strBonus,
+  KINDS, KIND_NAMES, headcountTotals, createRecruit, numAttacks, weaponDice, strBonus,
 } from './character.js';
 import { getFloor, findPath, W, H, DX, DY, DIR_NAMES, MAX_FLOOR, MAP_VERSION, THEME_VERSION, firstChangedFloor, OPEN } from './dungeon.js';
 import { battle, makeEncounter, bossEncounter, BOSSES, BOSS_IDS, damageChar, damageParty, logEach, critChance, rangeStr, acBuffOf, parryOf } from './combat.js';
@@ -103,6 +103,8 @@ function nextKind(target, have) {
   if (d.P >= 0.5 && d.M >= 0.5 && d.P < 1 && d.M < 1) return 'B';
   return KINDS.reduce((best, k) => d[k] > d[best] + 1e-9 ? k : best, KINDS[0]);
 }
+// 系統ごとの新人の職業（編成の見直しで、雇ったあとの編成を見積もるのに使う）
+const KIND_CLASS = { W: 'fighter', P: 'priest', M: 'mage', T: 'thief' };
 // 友好的な相手への対応
 export const FRIENDLY_POLICIES = { auto: 'おまかせ', fight: '襲いかかる', leave: '立ち去る', random: 'ランダム' };
 
@@ -112,6 +114,7 @@ const joinText = (c) => `${ALIGN_NAMES[c.align]}の${CLASSES[c.cls].name}とし�
 
 // 罠を外せる仲間（盗賊・忍者）
 const isTrapper = (c) => c.cls === 'thief' || c.cls === 'ninja';
+const canHeal = (c) => maxSlots(c).priest.some(n => n > 0);
 
 export const RESERVE_MAX = 20;   // 控えの冒険者の上限（町に戻ったとき、超えた分は有用さの低い者から引退・埋葬）
 
@@ -503,25 +506,36 @@ export class Game {
   logRejoin(c) { this.log(`${c.name}がパーティに復帰した。`, 'sys'); }
 
   // 編成方針の目標に対して足りない人数（系統ごとの不足の合計）
-  lackOf(P) {
+  lackOf(P) { const d = this.lacks(P); return KINDS.reduce((t, k) => t + d[k], 0); }
+  lacks(P) {
     const target = formationOf(this.settings, this.seed).target, have = headcountTotals(P);
-    return KINDS.reduce((t, k) => t + Math.max(0, target[k] - have[k]), 0);
+    return Object.fromEntries(KINDS.map(k => [k, Math.max(0, target[k] - have[k])]));
   }
   // 罠を外せる仲間がいないまま、空きがあと1人分になったか（最後の1人は、罠を外せる仲間にする）
   needTrapper() { return this.party.length === 5 && !this.party.some(isTrapper); }
+  // 1人分以上足りない系統を埋めるのに要る人数と、残りの空きを全部それに使わないと間に合わないか
+  // （間に合わないと、いま入れた仲間を、すぐあとの編成の見直しで外すことになる）
+  wholeLacks(P) { const d = this.lacks(P); return KINDS.reduce((t, k) => t + Math.floor(d[k] + 1e-9), 0); }
+  mustFill() { const n = this.wholeLacks(this.party); return n > 0 && n >= 6 - this.party.length; }
   // 空きがあり、足りない系統を0.5人分以上埋められる元気な控えがいれば、優先の仲間、有用な者の順に呼び戻す
   *recall() {
     while (this.party.length < 6) {
-      const now = this.lackOf(this.party), fits = this.needTrapper() ? isTrapper : (r) => this.lackOf([...this.party, r]) <= now - 0.5 + 1e-9;
-      const back = this.reserve.filter(r => r.status === 'ok' && r.join !== 'rest' && fits(r))
-        .sort((a, b) => joinRank(b) - joinRank(a) || charValue(b) - charValue(a))[0];
+      const now = this.lackOf(this.party), must = this.mustFill(), n = this.wholeLacks(this.party);
+      const back = this.bestSpare(this.needTrapper() ? isTrapper : (r) => this.lackOf([...this.party, r]) <= now - 0.5 + 1e-9 && (!must || this.wholeLacks([...this.party, r]) < n));
       if (!back) return;
-      this.reserve.splice(this.reserve.indexOf(back), 1);
-      this.party.push(back);
-      addBio(back, 'パーティに復帰');
-      this.logRejoin(back);
+      this.rejoin(back);
       yield 1;
     }
+  }
+  // 条件に合う元気な控えのうち、優先の仲間、有用な者の順で先頭の1人（「酒場で待機」は除く）
+  bestSpare(fits) {
+    return this.reserve.filter(r => r.status === 'ok' && r.join !== 'rest' && fits(r)).sort((a, b) => joinRank(b) - joinRank(a) || charValue(b) - charValue(a))[0] || null;
+  }
+  rejoin(c) {
+    this.reserve.splice(this.reserve.indexOf(c), 1);
+    this.party.push(c);
+    addBio(c, 'パーティに復帰');
+    this.logRejoin(c);
   }
 
   *fillParty() {
@@ -536,31 +550,72 @@ export class Game {
         yield* this.leaveRares(c);
       }
     }
-    const used = new Set([...this.party, ...this.reserve].map(c => c.name));
     if (this.party.length < 6) this.enter('tavern');
     for (const c of this.reserve) yield* this.leaveRares(c);   // この決まりができる前に外れた控えの分
     while (this.party.length < 6) {
       yield* this.recall();   // 新人を雇う前に、合う控えを呼び戻す
       if (this.party.length >= 6) break;
       // 足りない系統を補充：編成方針の目標と今の仲間の系統の合計を比べ、いちばん足りない系統の新人を雇う
-      // （罠を外せる仲間がいなければ、最後の1人は盗賊系）。
-      // 職業は、新人の能力値と性格でなれる、その系統のいちばん上の職業（戦士系なら忍者→君主→侍→戦士）
-      const form = formationOf(this.settings, this.seed);
-      const kind = this.needTrapper() ? 'T' : nextKind(form.target, headcountTotals(this.party));
-      const nG = this.party.filter(p => p.align === 'G').length, nE = this.party.filter(p => p.align === 'E').length;
-      const pref = nG > nE ? 'G' : nE > nG ? 'E' : 'G';
-      const c = createRecruit(kind, recruitAlignOf(this.settings.alignPolicy, pref), used);
-      if ((this.settings.alignPolicy || 'auto') === 'auto') c.align = recruitAlign(c, pref);
-      used.add(c.name);
-      // 新人は支度金を持ってくる
-      this.gold += R.range(100, 200);
-      this.party.push(c);
-      addBio(c, joinText(c));
-      this.log(`新たな仲間${c.name}（${CLASSES[c.cls].name}）を加えた。`, 'sys');
+      // （罠を外せる仲間がいなければ、最後の1人は盗賊系）
+      const d = this.lacks(this.party);
+      this.recruit(this.needTrapper() ? 'T' : this.mustFill() ? KINDS.reduce((a, k) => d[k] > d[a] + 1e-9 ? k : a) : nextKind(formationOf(this.settings, this.seed).target, headcountTotals(this.party)));
       yield 1;
     }
+    yield* this.reviewParty();
     this.leave();
     this.sortParty();
+  }
+
+  // 系統 kind の新人を雇う。職業は、新人の能力値と性格でなれる、その系統のいちばん上の職業（戦士系なら忍者→君主→侍→戦士）
+  recruit(kind) {
+    const used = new Set([...this.party, ...this.reserve].map(c => c.name));
+    const nG = this.party.filter(p => p.align === 'G').length, nE = this.party.filter(p => p.align === 'E').length;
+    const pref = nG > nE ? 'G' : nE > nG ? 'E' : 'G';
+    const c = createRecruit(kind, recruitAlignOf(this.settings.alignPolicy, pref), used);
+    if ((this.settings.alignPolicy || 'auto') === 'auto') c.align = recruitAlign(c, pref);
+    // 新人は支度金を持ってくる
+    this.gold += R.range(100, 200);
+    this.party.push(c);
+    addBio(c, joinText(c));
+    this.log(`新たな仲間${c.name}（${CLASSES[c.cls].name}）を加えた。`, 'sys');
+  }
+
+  // 編成の見直し：6人そろっていても、どれかの系統が編成方針より1人分以上足りなければ、外す仲間 out と、代わりに入る控え back を選ぶ
+  // （合う控えがいなければ back は null で、その系統 kind の新人を雇う）。入れ替えで、その系統の不足が0.5人分以上減り、
+  // 不足の合計が増えず、ほかの系統を1人分以上足りなくしないこと。外すのは、そのうちいちばん有用でない仲間。
+  // 優先の仲間・転職して育て直し中の仲間・ただ一人の罠を外せる仲間・ただ一人の回復役は外さない
+  reviewPlan() {
+    const P = this.party, now = this.lacks(P);
+    const kinds = KINDS.filter(k => now[k] >= 1 - 1e-9).sort((a, b) => now[b] - now[a]);
+    if (P.length < 6 || !kinds.length) return null;
+    const only = (c, can) => can(c) && P.filter(can).length === 1;
+    const keep = (c) => c.join === 'first' || (c.history && c.history.length && c.level < 10) || only(c, isTrapper) || only(c, canHeal);
+    const outs = P.filter(c => !keep(c)).sort((a, b) => charValue(a) - charValue(b));
+    for (const kind of kinds) for (const out of outs) {
+      const fits = (c) => {
+        const after = P.map(p => p === out ? c : p), d = this.lacks(after);
+        return d[kind] <= now[kind] - 0.5 + 1e-9 && this.lackOf(after) <= this.lackOf(P) + 1e-9 && KINDS.every(k => d[k] < 1 - 1e-9 || d[k] <= now[k] + 1e-9);
+      };
+      const back = this.bestSpare(fits);
+      if (back || fits({ cls: KIND_CLASS[kind] })) return { kind, out, back };
+    }
+    return null;
+  }
+  *reviewParty() {
+    const plan = this.reviewPlan();
+    if (!plan) return;
+    const { kind, out, back } = plan;
+    this.enter('tavern');
+    this.log(`${KIND_NAMES[kind]}が足りないので、編成を見直した。`);
+    yield 1;
+    this.party.splice(this.party.indexOf(out), 1);
+    this.reserve.push(out);
+    addBio(out, 'パーティを離れ、酒場で待機');
+    this.log(`${out.name}は酒場で待機することになった。`);
+    yield 1;
+    yield* this.leaveRares(out);
+    if (back) this.rejoin(back); else this.recruit(kind);
+    yield 1;
   }
 
   // 隊列：前列（先頭3人）は「前列向きの点数」の高い順。職業に加え、HP・AC・レベルを見る。
