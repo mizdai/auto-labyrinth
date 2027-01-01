@@ -8,7 +8,7 @@ const RETRY = '態勢を立て直して、もう一度挑む。', HOME = '。地
 
 test('探索中に玄室から逃げたら、再挑戦するか町へ帰るかをその場で決める', () => {
   const seen = { retry: 0, home: 0 };
-  for (const seed of [3, 5]) {   // 再挑戦は1周に数回しか起きないので、余裕をもって起きるシードを使う
+  for (const seed of [6, 7]) {   // 再挑戦は1周に数回しか起きないので、余裕をもって起きるシードを使う
     R.s = seed;
     const g = Game.newGame({}, seed * 31 + 7);
     let waiting = false;   // 玄室から逃げて、まだどうするか決めていない
