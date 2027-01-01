@@ -27,6 +27,7 @@ export const UTILITY = {
   cutoff: 0.5,        // 有用度が、いちばん良い行動のこの割合に届かない行動は選ばない（揺らぎは、残った行動の中だけで働く。0：外さない）
   temper: 1,          // 気質の効きの強さ（0：気質なし、1：temper.js の表のとおり）
   temperAll: null,    // 測定用：全員をこの気質とみなす（temper.js の id）
+  parryMin: 0.01,     // 前列が防御を考えるのは、このターンに打撃で倒される見込みが、これ以上減るときだけ（0だと、仲間が倒しきる見込みで打撃の得がなくなった前列が、無傷でも防御してしまう）
   horizon: 8,         // 見通す長さの上限（ターン）
 };
 // 眠りで休む番の平均：かけたターンは、相手がもう動いたあとのことが半分ほどあるので、続く長さより半ターン短い
@@ -383,7 +384,7 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     if (!inFront) cands.push({ act: { type: 'parry' }, on: [], f: () => {}, v: 0 });
     else if (B.surprise !== 'party') {   // 前列の防御：このターンに打撃で倒される見込みが減る分だけ、得になる（浅い傷なら、ほぼ0）
       const gain = fallChance(c, 0) - fallChance(c, PARRY_AC);
-      if (gain > 0) cands.push({ act: { type: 'parry' }, on: [], f: () => {}, gain, cost: 0 });
+      if (gain >= UTILITY.parryMin) cands.push({ act: { type: 'parry' }, on: [], f: () => {}, gain, cost: 0 });
     }
     if (!cands.length) { seeAs(null); return { type: 'none' }; }   // 選べるものがなければ、ai.js の決まりに任せる
     const J0 = loss();
