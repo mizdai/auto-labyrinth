@@ -14,8 +14,8 @@ for (let seed = s0; seed < s0 + n; seed++) {
     else if (/を唱えた。$/.test(t) && g.battle && ![...g.party].some(c => t.startsWith(c.name + 'は'))) last = 'spell';
     else if (/を攻撃|回ヒット/.test(t)) last = 'melee';
     if (t.endsWith('は死んだ…')) { if (last === 'breath') byBreath++; else if (last === 'spell') bySpell++; else other++; }
-    if (/障壁に包まれた/.test(t)) wards++;
-    if (/呪文への抵抗-/.test(t)) unresists++;
+    if (/結界に包まれた/.test(t)) wards++;
+    if (/呪文抵抗力が弱まった/.test(t)) unresists++;
   };
   const it = g.run();
   for (let t = 0; t < maxTicks && !g.cleared; t++) it.next();
