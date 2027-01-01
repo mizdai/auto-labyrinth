@@ -89,6 +89,8 @@ export const SPELLS = [
 // なくした呪文 → 代わりに入れた呪文（古いセーブを読み込むときに置き換える）
 export const OLD_SPELLS = { shizuka: 'nirami', utatane: 'nemuri', ibuki: 'kekkai' };
 export const SPELL_BY_ID = Object.fromEntries(SPELLS.map(s => [s.id, s]));
+// ログに出す呪文の呼び名：種類（魔＝魔術師呪文、僧＝僧侶呪文）とレベルを付ける（「魔Lv2〈氷の刃〉」）
+export const spellLabel = (sp) => `${CLASSES[sp.school].ab}Lv${sp.lv}〈${sp.name}〉`;
 
 export const SCHOOL_NAMES = { mage: '魔術', priest: '僧侶' };
 
