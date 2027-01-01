@@ -33,7 +33,7 @@ function play(json, k, v) {
   const d = JSON.parse(json), casts = {};
   const game = { ...d, location: 'dungeon', reserve: [], stats: { battles: 0 }, battle: null, log(t, kind) {
     if (kind !== 'spell') { const m = /^(.+?)は.+を攻撃。/.exec(t); const c = m && d.party.find(x => x.name === m[1]); if (c) casts[c.cls + ':打撃'] = (casts[c.cls + ':打撃'] || 0) + 1; return; }
-    const m = /^(.+?)は〈(.+?)〉/.exec(t), c = d.party.find(x => x.name === m[1]);
+    const m = /^(.+?)は[魔僧]Lv\d〈(.+?)〉/.exec(t), c = d.party.find(x => x.name === m[1]);
     if (c) casts[c.cls + ':' + m[2]] = (casts[c.cls + ':' + m[2]] || 0) + 1;
   } };
   const n = (f) => d.party.filter(f).length;

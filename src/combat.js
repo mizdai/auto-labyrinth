@@ -1,7 +1,7 @@
 // 戦闘処理（ジェネレーター。yield ごとに1メッセージ分の時間が進む）
 import { R, diceAvg } from './rng.js';
 import { MONSTERS, monstersForFloor, MON_HIT_LV, specialRate, breathRate, castRate, resistRate, RESIST_CUT, RESIST_CUT_MAX } from './monsters.js';
-import { SPELLS, SPELL_BY_ID, CLASSES, ALIGN_NAMES } from './data.js';
+import { SPELLS, SPELL_BY_ID, spellLabel, CLASSES, ALIGN_NAMES } from './data.js';
 import { ITEMS } from './items.js';
 import {
   isAlive, canAct, charAC, hitBonus, numAttacks, weaponDice, strBonus, initBonus,
@@ -443,7 +443,7 @@ function* castSpell(game, B, c, sp, target) {
   target = aimSpell(B, party, sp, target);
   if (!target) { game.log(`${c.name}は身構えている。`); yield 1; return; }   // 相手がいなくなり、代わりもいない：唱えずに回数を残す
   c.mp[sp.school][sp.lv - 1]--;
-  game.log(`${c.name}は〈${sp.name}〉を唱えた。`, 'spell', FX(P(c)));
+  game.log(`${c.name}は${spellLabel(sp)}を唱えた。`, 'spell', FX(P(c)));
   yield 1;
   switch (sp.effect) {
     case 'damage': {
@@ -882,7 +882,7 @@ function* monsterAction(game, B, g, u) {
   if ((mlv || plv) && !u.silenced && B.surprise !== 'monster' && R.chance(castRate(m)) && (pool = monsterSpells(m, B, party, u)).length) {
     let sp = R.weighted(pool, x => x.w);
     if (sp.heal && !monsterHealTarget(B, sp)) sp = pool.find(s => !s.heal && !s.cures) || sp;
-    game.log(`${m.name}は〈${SPELL_BY_ID[sp.id].name}〉を唱えた。`, 'bad', FX(G(g)));
+    game.log(`${m.name}は${spellLabel(SPELL_BY_ID[sp.id])}を唱えた。`, 'bad', FX(G(g)));
     yield 1;
     const alive = party.filter(isAlive);
     // 攻撃呪文は、単体も全体も抵抗で半減せず、信仰で増減する

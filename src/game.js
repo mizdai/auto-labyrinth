@@ -3,7 +3,7 @@ import { temperFor } from './temper.js';
 import { floorName } from './floorname.js';
 import { townNames } from './townname.js';
 import { Rng, R, diceAvg } from './rng.js';
-import { CLASSES, SPELLS, SPELL_BY_ID, OLD_SPELLS, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN_NAMES, STATUS_NAMES } from './data.js';
+import { CLASSES, SPELLS, SPELL_BY_ID, spellLabel, OLD_SPELLS, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN_NAMES, STATUS_NAMES } from './data.js';
 import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee, RARE_WEIGHT } from './items.js';
 import {
   isAlive, canAct, restoreMP, tryLevelUp, rowOf, itemScore, canEquip,
@@ -1303,7 +1303,7 @@ export class Game {
     if (!caster) return false;
     const sp = canCast(caster, SPELL_BY_ID.kikan) ? SPELL_BY_ID.kikan : SPELL_BY_ID.teni;
     if (reason) { this.log(reason, 'sys'); yield 1; }
-    this.log(`${caster.name}は〈${sp.name}〉を唱えた。`, 'spell', FXP([], '', caster));
+    this.log(`${caster.name}は${spellLabel(sp)}を唱えた。`, 'spell', FXP([], '', caster));
     yield 1;
     caster.mp[sp.school][sp.lv - 1]--;
     this.log('パーティを転移の光が包んだ。');
@@ -1719,7 +1719,7 @@ export class Game {
     return names.length ? `${t.name}の${names.join('と')}が治った。` : `${t.name}には効かなかった。`;
   }
 
-  // 野営で、同じ癒やしの呪文が続くあいだは、術者ごとに「〇〇は〈△△〉を5回唱えた。」にまとめる。
+  // 野営で、同じ癒やしの呪文が続くあいだは、術者ごとに「〇〇は僧Lv1〈△△〉を5回唱えた。」にまとめる。
   // HPの回復は行を出さず、唱えた行と同時に、癒やした全員のHPを増やして緑に光らせる。毒や麻痺などが治ったことは、続けて1行ずつ伝える。
   // 解毒と麻痺治しだけの呪文は、これまでどおり唱えた行のあとに結果を1行ずつ出す。
   // だれがだれに唱えるかは1回ごとに、その前の回復を見て決める（術者は1回ごとに入れ替わることがある）。
@@ -1744,7 +1744,7 @@ export class Game {
     for (const [c, s] of before) Object.assign(c, s);
     for (const [c, casts] of byCaster) pay(c, -casts.length);
     for (const [c, casts] of byCaster) {
-      const line = `${c.name}は〈${sp.name}〉を${casts.length > 1 ? `${casts.length}回` : ''}唱えた。`;
+      const line = `${c.name}は${spellLabel(sp)}を${casts.length > 1 ? `${casts.length}回` : ''}唱えた。`;
       if (sp.effect !== 'cure') {   // 同じ出目でもう一度癒やす
         pay(c, casts.length);
         const cured = [];
@@ -1775,7 +1775,7 @@ export class Game {
 
   // 唱えた行を出して一度区切り、そのあとで効果を反映して結果の行を出す（区切らないと、唱えた行と同時にHPが増えて見える）
   *applyCampSpell(caster, sp, t, quiet = false) {
-    if (!quiet) { this.log(`${caster.name}は〈${sp.name}〉を唱えた。`, 'spell', FXP([], '', caster)); yield 1; }
+    if (!quiet) { this.log(`${caster.name}は${spellLabel(sp)}を唱えた。`, 'spell', FXP([], '', caster)); yield 1; }
     caster.mp[sp.school][sp.lv - 1]--;
     let msg = '', failed = false;
     if (sp.effect === 'floatLong') {
@@ -1851,7 +1851,7 @@ export class Game {
       yield 1;
     } else if (detector && (floor >= 2 || setting === 'always')) {
       detector.mp.priest[1]--;
-      this.log(`${detector.name}は〈${SPELL_BY_ID.minuki.name}〉を唱えた。`, 'spell');
+      this.log(`${detector.name}は${spellLabel(SPELL_BY_ID.minuki)}を唱えた。`, 'spell');
       yield 1;
       guess = R.int(100) < 95 ? trap : R.pick(traps);
       // 〈真実の眼〉も5%は見立て違いがあるので、盗賊が調べたときと同じく言い切らない
