@@ -216,7 +216,7 @@ function render() {
   updateMapNav();
   // 地図の下の情報欄
   setText('#infoGold', `所持金 ${game.gold.toLocaleString()}G`);
-  setText('#infoBag', `持ち物 ${game.bag.length}/${BAG_MAX}`);
+  setText('#infoBag', `持ち物 ${game.bag.length}/${BAG_MAX}個`);
   setText('#infoGoal', game.goalText ? game.goalText() : '');
   setText('#infoBuff', game.buffText());
 
@@ -561,7 +561,7 @@ function openInfo(scroll = 0) {
 function logReport() {
   const head = [
     `${$('#locFloor').textContent.trim()}　${$('#locName').textContent.trim()}　目標：${$('#infoGoal').textContent.trim()}`,
-    `所持金 ${game.gold}G　持ち物 ${game.bag.length}/${BAG_MAX}　平均Lv ${partyLevel(game).toFixed(1)}　作戦：${(POLICIES[game.settings.policy] || {}).name || game.settings.policy}`,
+    `所持金 ${game.gold}G　持ち物 ${game.bag.length}/${BAG_MAX}個　平均Lv ${partyLevel(game).toFixed(1)}　作戦：${(POLICIES[game.settings.policy] || {}).name || game.settings.policy}`,
     ...game.party.map(c => `${c.name}　${clsLabel(c)}　Lv${c.level}　AC${charAC(c)}　HP${c.hp}/${c.maxhp}　${STATUS_NAMES[c.status] || ''}`.trimEnd()),
   ];
   return [...head, '', ...game.logs.map(l => l.text)].join('\n');
