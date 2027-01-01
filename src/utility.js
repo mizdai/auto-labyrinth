@@ -42,6 +42,7 @@ const KIND = {
 const ATTACK = { attack: 1 };
 // 気質のログ（temper.js の temperWords）のために、行動を大まかな種類に分ける
 const sortOf = (a) => { const k = a.sp ? KIND[a.sp.effect] || ATTACK : ATTACK; return a.act.type === 'parry' ? 'parry' : a.sp?.effect === 'haste' ? 'haste' : ['attack', 'bind', 'guard', 'heal'].find(x => k[x] === 1) || 'other'; };
+const NOTE_ODDS = 3;   // 気質のログを出す、選ばれる見込みの増え方
 const temperOf = (c) => UTILITY.temperAll || c.temper;
 // 見立て：仲間が、その種類の魔物を実際よりどれだけタフに（hp：倍率）、どれだけ呪文の効きにくい相手に（tough：ロジットのずれ）見ているか。
 // 戦闘のあいだは変わらず、レベルや気質にもよらない。残りHPの割合（無傷か瀕死か）や、まったく効かない・抵抗のない相手は見誤らない
@@ -313,13 +314,27 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     }
   }
 
-  // 気質のせいで一番の手が入れ替わり、その手を選んだときの、ログの文（それ以外は null）。揺らぎで別の手を選んだだけのときは、気質のせいにしない。
-  // 乱数は引かず、選び方にも触れない
-  function temperNote(c, cands, pick, best) {
-    if (!UTILITY.temper || pick.v !== best) return null;
-    const worth = (a) => (a.plain == null ? a.v : a.plain - a.cost);
-    const first = cands.reduce((x, a) => (worth(a) > worth(x) ? a : x));
-    if (worth(pick) >= worth(first)) return null;
+  // それぞれの行動の選ばれやすさ（null：候補から外す）。val：行動の値打ちの見方
+  function odds(cands, val) {
+    const vs = cands.map(val), best = Math.max(...vs), gainful = (UTILITY.guard || UTILITY.heal) && best > 0;
+    const scale = Math.max(1e-6, Math.abs(best)) * Math.max(1e-6, UTILITY.swing);
+    return vs.map((v, i) => {
+      // 損になる行動は、ほかに得な行動があれば候補から外す（候補が多いと、少しずつでも選ばれてしまうため）
+      if (gainful && v <= 0 && cands[i].act.type === 'spell') return null;
+      // 明らかに劣る行動は外し、ある程度理にかなった行動の中でだけ揺らがせる
+      if (best > 0 && v < best * UTILITY.cutoff) return null;
+      return Math.exp((v - best) / scale);
+    });
+  }
+  // 気質がなければ別の手が一番で、選んだ手の選ばれる見込みも、気質のせいで NOTE_ODDS 倍以上になっていたときの、ログの文（それ以外は null）。
+  // ただの揺らぎで選んだ手を、気質のせいにしないため。乱数は引かず、選び方にも触れない
+  function temperNote(c, cands, pick, now) {
+    if (!UTILITY.temper) return null;
+    const plain = (a) => (a.plain == null ? a.v : a.plain - a.cost);
+    const first = cands.reduce((x, a) => (plain(a) > plain(x) ? a : x));
+    if (first === pick) return null;
+    const share = (w) => w[cands.indexOf(pick)] / w.reduce((t, x) => t + x, 0);
+    if (share(now) < share(odds(cands, plain)) * NOTE_ODDS) return null;
     const look = (a) => ({ sort: sortOf(a), fit: a.fit || {}, sure: a.sure ?? 1, finish: a.finish || 0 });
     return temperWords(temperOf(c), look(pick), look(first));
   }
@@ -359,15 +374,11 @@ export function makePlanner(game, B, groups, { usable, affects, mult }) {
     }
     flavor(c, cands);
     for (const a of cands) a.v ??= a.gain - a.cost;
-    // 損になる行動は、ほかに得な行動があれば候補から外す（候補が多いと、少しずつでも選ばれてしまうため）
-    if ((UTILITY.guard || UTILITY.heal) && cands.some(a => a.v > 0)) for (const a of cands) if (a.v <= 0 && a.act.type === 'spell') a.out = true;
-    const best = Math.max(...cands.map(a => a.v));
-    // 明らかに劣る行動は外し、ある程度理にかなった行動の中でだけ揺らがせる
-    if (best > 0) for (const a of cands) if (a.v < best * UTILITY.cutoff) a.out = true;
-    const scale = Math.max(1e-6, Math.abs(best)) * Math.max(1e-6, UTILITY.swing);
-    let pick = R.weighted(cands.filter(a => !a.out), a => Math.exp((a.v - best) / scale));
+    const w = odds(cands, a => a.v);
+    cands.forEach((a, i) => { a.w = w[i]; });
+    let pick = R.weighted(cands.filter(a => a.w !== null), a => a.w);
     if (UTILITY.probe) pick = UTILITY.probe(c, cands, pick, B) || pick;   // 測定用：選んだ行動を差し替える
-    const note = temperNote(c, cands, pick, best);
+    const note = temperNote(c, cands, pick, w);
     if (note) pick.act.note = note;
     seeAs(null);   // 行動の結果は、実際のとおりに見込む
     if (pick.W) lookAs(pick.W);

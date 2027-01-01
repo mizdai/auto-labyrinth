@@ -18,7 +18,7 @@ export const TEMPERS = {
 };
 export const TEMPER_IDS = Object.keys(TEMPERS);
 
-// 気質のログ：気質がなければ first を選んでいたところを、気質のせいで pick に変えたときの文（名前のあとに続く）。
+// 気質のログ：気質がなければ first が一番だったところで、気質のせいで pick を選んだときの文（名前のあとに続く）。
 // 入れ替わりをいちばん強く後押しした好みが、文の言うことと同じときだけ出す。言葉と行動が合わないときは null。
 //   sort：行動の種類（attack・bind・guard・heal・haste・parry・other）   fit：好みへの当てはまり   sure：狙いどおり効く確率   finish：仕留められる見込み
 const SORTS = { bind: '足止め', guard: '守り', heal: '回復', parry: '守り' };
@@ -35,6 +35,7 @@ export function temperWords(temper, pick, first) {
       return why === 'bind' && sort === 'bind' && other ? '敵の足止めを優先した。' : null;
     case 'timid':
       if (why === 'attack') return sort === 'parry' ? '攻撃をためらった。' : null;
+      if (why === 'self' && sort === 'haste' && fit.self === 1) return '自分のことを優先した。';
       if (why !== 'self' || !['guard', 'heal'].includes(sort)) return null;
       if (fit.self === 1) return other || first.fit.ally ? `自分の${SORTS[sort]}を優先した。` : null;
       return other ? `${SORTS[sort]}を優先した。` : null;

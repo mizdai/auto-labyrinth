@@ -456,7 +456,7 @@ function* castSpell(game, B, c, sp, target, act = {}) {
   const aimed = target;
   target = aimSpell(B, party, sp, target);
   if (!target) { game.log(`${c.name}は身構えている。`); yield 1; return; }   // 相手がいなくなり、代わりもいない：唱えずに回数を残す
-  yield* tellTemper(game, B, c, act, !aimed || target === aimed);
+  yield* tellTemper(game, B, c, act, !['ally', 'enemy', 'group'].includes(sp.target) || target === aimed);
   c.mp[sp.school][sp.lv - 1]--;
   game.log(`${c.name}は${spellLabel(sp)}を唱えた。`, 'spell', FX(P(c)));
   yield 1;

@@ -162,3 +162,22 @@ test('気質のログは、1回の戦闘で1回まで、行動した仲間の行
   UTILITY.temper = 0;
   try { assert.equal(fights(), 0); } finally { UTILITY.temper = 1; }
 });
+
+test('臆病な仲間が自分だけの守りや速さの呪文を選んだときも、気質のログが出る', () => {
+  const seen = { kagemi: 0, hayate: 0 };
+  UTILITY.temperAll = 'timid';
+  try {
+    for (const id of Object.keys(seen)) for (let seed = 1; seed <= 60; seed++) {
+      R.s = seed;
+      const g = Game.newGame({}, seed * 31 + 7), c = g.party[0], lines = [];
+      g.location = 'dungeon'; g.floor = 8;
+      for (const x of g.party) { x.temper = 'timid'; x.level = 15; x.hp = x.maxhp = 100; x.spells = []; }
+      c.spells = [id, 'homura']; c.mp.mage.fill(9);
+      g.onLog = (t) => lines.push(t);
+      for (const _ of battle(g, [makeGroup(MONSTERS.troll, 4)]));
+      const i = lines.findIndex(t => t.startsWith(`臆病な${c.name}は自分の${id === 'kagemi' ? '守り' : 'こと'}を優先した。`));
+      if (i >= 0) { seen[id]++; assert.ok(lines[i + 1].includes(SPELL_BY_ID[id].name), lines[i + 1]); }
+    }
+  } finally { UTILITY.temperAll = null; }
+  assert.ok(seen.kagemi > 0 && seen.hayate > 0, JSON.stringify(seen));
+});
