@@ -46,7 +46,8 @@ export function temperWords(temper, pick, first) {
       return ['guard', 'heal', 'haste'].includes(sort) && fit.ally && (other || first.fit.self === 1) ? `仲間の${SORTS[sort] || '援護'}を優先した。` : null;
     case 'calm':
       if (why === 'finish') return sort === 'attack' && pick.finish >= 0.5 ? '仕留められる敵を狙った。' : null;
-      return why === 'gamble' && sort !== 'parry' && pick.sure >= 0.8 && first.sure <= 0.6 ? '確実な手を選んだ。' : null;
+      if (why !== 'gamble' || pick.sure - first.sure < 0.2) return null;
+      return sort === 'parry' ? '様子を見た。' : pick.sure >= 0.6 ? '確実な手を選んだ。' : null;   // 外れやすい手しかないときは、無理をせず防御する
     case 'wild':
       return why === 'gamble' && pick.sure <= 0.5 ? '賭けに出た。' : null;
     default: return null;
