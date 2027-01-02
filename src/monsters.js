@@ -111,7 +111,7 @@ const RAW = [
   // 迷宮の主（ゲームごとに1体。src/combat.js の BOSSES）
   ['abysslord',  '魔神ザルガドーラ', 20, '45d10+80', -6, '4d8,4d8', '1d1', '0-0', 'demon', 'mage7 priest5 resist60 noSleep boss breath'],
   ['ancientdragon', '古の龍オルン', 20, '65d10+120', -9, '8d10+8,8d10+8,7d10+8', '1d1', '0-0', 'dragon', 'breath breathShare30 regen spellHalf resist40 noSleep boss'],
-  ['undeadking', '不死王ネフェス', 20, '65d10+120', -8, '4d8,4d8', '1d1', '0-0', 'undead', 'undead drain1 priest7 mage7 resist50 physHalf noSleep boss cast75'],
+  ['undeadking', '不死王ネフェス', 20, '65d10+120', -8, '4d8,4d8', '1d1', '0-0', 'undead', 'undead drain1 priest7 mage7 resist70 physHalf noSleep boss cast75'],
 ];
 
 // 戦闘の長さ：迷宮の主のほかの魔物は、上の表より硬くする（狙いは、地下4階以下の戦闘が平均4ターンほど）。

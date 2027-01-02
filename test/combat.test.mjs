@@ -1673,3 +1673,14 @@ test('仲間だけで敵を倒しきれそうなときでも、無傷の前列�
     for (const c of g.party.slice(0, 3)) assert.equal(acts.get(c).type, 'fight', `${temper}・シード${seed}`);
   }
 });
+
+test('〈鎮魂〉は、ふつうの不死ならほぼ1回で倒し、無傷の不死王ネフェスは1回では倒せない', () => {
+  R.s = 1;
+  const rate = (id, n = 2000) => {
+    let k = 0;
+    for (let i = 0; i < n; i++) k += Math.round(R.roll(SPELL_BY_ID.joubutsu.dice) * 1.16) >= R.roll(MONSTERS[id].hp);   // 知恵18
+    return k / n;
+  };
+  for (const id of ['lich', 'deathknight']) assert.ok(rate(id) > 0.98, `${id} ${rate(id)}`);
+  assert.ok(rate('undeadking') < 0.01);
+});

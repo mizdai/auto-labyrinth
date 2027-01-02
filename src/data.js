@@ -53,7 +53,7 @@ export const SPELLS = [
   { id: 'shinigami',name: '死の囁き', school: 'mage', lv: 5, target: 'group', effect: 'death', maxLv: 8, combat: true, foe: 'common', desc: 'Lv8以下の敵1グループを即死させる' },
   { id: 'gouka',    name: '業火',   school: 'mage', lv: 6, target: 'all', effect: 'damage', dice: [6, 6, 0], combat: true, foe: 'common', desc: '敵全体を劫火で焼く' },
   { id: 'osore',    name: '恐怖の帳',   school: 'mage', lv: 6, target: 'all', effect: 'fear', amount: 3, combat: true, foe: 'common', desc: '敵全体を恐怖させて動きとダメージを鈍らせ、ACを3上げる' },
-  { id: 'joubutsu', name: '鎮魂', school: 'mage', lv: 6, target: 'enemy', effect: 'damage', dice: [10, 100, 0], only: 'undead', combat: true, foe: 'none', desc: '不死の敵1体を消し去る' },
+  { id: 'joubutsu', name: '鎮魂', school: 'mage', lv: 6, target: 'enemy', effect: 'damage', dice: [10, 40, 0], only: 'undead', combat: true, foe: 'none', desc: '不死の敵1体に大ダメージを与える' },
   { id: 'teni',     name: '転移の門',   school: 'mage', lv: 6, target: 'none', effect: 'return', camp: true, foe: 'none', desc: '城下町へ転移する' },
   { id: 'shinokaze', name: '死の風', school: 'mage', lv: 7, target: 'all', effect: 'deathAll', combat: true, foe: 'common', desc: '敵全体を即死させる（成功率30%、効かなかった敵は無傷）' },
   { id: 'midare',   name: '災厄の嵐',   school: 'mage', lv: 7, target: 'all', effect: 'chaos', dice: [10, 15, 0], combat: true, foe: 'common', desc: '敵全体に、大ダメージ・即死・眠り・麻痺・沈黙・恐怖・石化から、1体に2つまでをランダムに起こす' },
