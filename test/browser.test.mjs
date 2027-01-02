@@ -106,7 +106,7 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
 
   await t.test('ステータス画面は、左に能力値、右に強さと状態が6行ずつ並ぶ', async () => {
     const d = JSON.parse(readFileSync(new URL('./fixtures/save-20261226.json', import.meta.url), 'utf8'));
-    Object.assign(d.party[0], { name: '試し', align: 'G', goal: 'ninja', poison: true, kills: 1234, stats: { str: 9, iq: 9, pie: 9, vit: 9, agi: 9, luk: 9 } });
+    Object.assign(d.party[0], { name: '試し', align: 'G', goal: 'ninja', poison: true, kills: 1234, died: 3, stats: { str: 9, iq: 9, pie: 9, vit: 9, agi: 9, luk: 9 } });
     await page.send('Page.navigate', { url: `${base}/data/names.json` });
     await page.until("location.pathname === '/data/names.json'", 'ページが開かない');
     await page.evaluate(`localStorage.setItem(${JSON.stringify(SAVE_KEY)}, ${JSON.stringify(JSON.stringify(d))})`);
@@ -120,7 +120,7 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
     assert.match((await col(4))[5], /^(毒|健康)$/);   // 開くまでに治っていることがある
     assert.deepEqual(await col(2), Array(6).fill('(あと8)'));
     assert.equal(await page.evaluate("document.querySelector('#cGoal + .goalNote').textContent"), '悪の性格が必要');
-    assert.match(await page.evaluate("document.querySelector('.sheetScroll').textContent"), /経歴倒した数 1,234/);
+    assert.match(await page.evaluate("document.querySelector('.sheetScroll').textContent"), /経歴倒した数 1,234　死亡した回数 3/);
     await page.evaluate("document.querySelector('#cClose').click()");
     assert.deepEqual(page.errors, []);
   });

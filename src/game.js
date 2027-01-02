@@ -6,7 +6,7 @@ import { Rng, R, diceAvg } from './rng.js';
 import { CLASSES, SPELLS, SPELL_BY_ID, spellLabel, OLD_SPELLS, INN_ROOMS, TEMPLE_COST, STAT_NAMES, ALIGN_NAMES, STATUS_NAMES } from './data.js';
 import { ITEMS, SLOTS, SHOP_BASE, itemName, BAG_MAX, BAG_READY, identifyFee, RARE_WEIGHT } from './items.js';
 import {
-  isAlive, canAct, restoreMP, tryLevelUp, rowOf, itemScore, canEquip,
+  isAlive, die, canAct, restoreMP, tryLevelUp, rowOf, itemScore, canEquip,
   canCast, roleOf, ninjaWantsBare, getNextId, setNextId, maxSlots, charAC, changeClass, promoteClass, charValue, knowsSpell, passWeeks,
   KINDS, KIND_NAMES, headcountTotals, createRecruit, numAttacks, weaponDice, strBonus,
 } from './character.js';
@@ -281,6 +281,8 @@ export class Game {
     if (!d.cureSwap) swapSpells(g, CURE_SWAP);
     for (const c of [...g.party, ...g.reserve, ...g.lost]) replaceOldSpells(c);
     for (const c of [...g.party, ...g.reserve, ...g.lost]) c.temper ||= temperFor(g.seed, c.id);   // 気質ができる前の保存
+    // 死亡した回数を数える前の保存：それまでの回数は分からないので、いま倒れている分だけ数えて始める。失われた仲間は分からないまま（画面に出さない）
+    for (const c of [...g.party, ...g.reserve]) c.died ??= isAlive(c) ? 0 : 1;
     // 制覇したあと主を選び直していた頃の保存：最初に倒した主に戻す（いまは1つの冒険の中では変わらない）
     if (g.cleared && !d.bossFixed) g.bossId = firstBeatenBoss(d) || g.bossId;
     if (d.mapVersion === MAP_VERSION) {
@@ -1198,7 +1200,7 @@ export class Game {
 
       // 毒
       if (this.stats.steps % 4 === 0) {
-        for (const c of this.party) if (c.poison && isAlive(c)) { c.hp -= 1; if (c.hp <= 0) { c.hp = 0; c.status = 'dead'; c.poison = false; this.log(`${c.name}は毒で力尽きた…`, 'bad', FXP([c], 'dmg')); yield 1; } }
+        for (const c of this.party) if (c.poison && isAlive(c)) { c.hp -= 1; if (c.hp <= 0) { die(c); c.poison = false; this.log(`${c.name}は毒で力尽きた…`, 'bad', FXP([c], 'dmg')); yield 1; } }
         if (this.party.some(c => c.status === 'dead')) yield* this.moveDownBack();
       }
 
@@ -2046,7 +2048,7 @@ export class Game {
     const lost = Math.floor(this.gold / 4);
     this.gold -= lost;
     this.log(`救助隊が亡骸を城下町へ運んだ。（謝礼として ${lost}G を支払った）`, 'sys');
-    for (const c of this.party) if (c.status === 'asleep' || c.status === 'ok') c.status = 'dead';
+    for (const c of this.party) if (c.status === 'asleep' || c.status === 'ok') die(c);
     this.location = 'town';
     yield 2;
   }
