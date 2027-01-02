@@ -158,7 +158,7 @@ function isChar(c) {
     && own(RACES, c.race) && own(CLASSES, c.cls) && own(ALIGN_NAMES, c.align) && own(STATUS_NAMES, c.status)
     && opt(c.buried, k => own(STATUS_NAMES, k)) && opt(c.temper, k => own(TEMPERS, k))
     && isInt(c.level, 1, 9999) && ['exp', 'age', 'hp', 'maxhp'].every(k => isNum(c[k]))
-    && ['weeks', 'kills', 'bonus', 'bossKills', 'kept', 'fell'].every(k => opt(c[k], isNum))
+    && ['weeks', 'kills', 'died', 'bonus', 'bossKills', 'kept', 'fell'].every(k => opt(c[k], isNum))
     && isObj(c.stats) && STATS.every(k => isNum(c.stats[k]))
     && isObj(c.equip) && SLOTS.every(s => opt(c.equip[s], isEntry)) && opt(c.heldWeapon, isEntry)
     && isObj(c.mp) && ['mage', 'priest'].every(s => listOf(c.mp[s], isNum) && c.mp[s].length === 7)

@@ -148,7 +148,7 @@ export function createCharacter(cls, opts = {}) {
     hp: 0, maxhp: 0, status: 'ok', poison: false,
     equip: { weapon: null, armor: null, shield: null, helm: null, gloves: null, acc: null },
     mp: { mage: [0, 0, 0, 0, 0, 0, 0], priest: [0, 0, 0, 0, 0, 0, 0] },
-    kills: 0,
+    kills: 0, died: 0,
   };
   ch.maxhp = Math.max(3, c.hd + R.int(Math.ceil(c.hd * 0.5)) + vitBonus(ch));
   ch.hp = ch.maxhp;
@@ -180,6 +180,11 @@ export const agiBonus = (c) => { const v = c.stats.agi; return v <= 5 ? -1 : v >
 export const initBonus = (c) => { const v = c.stats.agi; return v <= 5 ? -2 : Math.max(0, Math.min(6, v - 12)); };
 
 export const isAlive = (c) => c.status !== 'dead' && c.status !== 'ash' && c.status !== 'lost';
+// 死亡させ、死亡した回数（経歴に出す）を数える。灰になる・失われるのは、同じ死の続きなので数えない
+export function die(c) {
+  if (isAlive(c)) c.died = (c.died || 0) + 1;
+  c.status = 'dead'; c.hp = 0;
+}
 export const canAct = (c) => c.status === 'ok';
 export const isHealthy = (c) => c.status === 'ok' || c.status === 'asleep';
 
@@ -274,7 +279,7 @@ export function createRecruit(kind, alignOf, used = new Set()) {
     hp: 0, maxhp: 0, status: 'ok', poison: false,
     equip: { weapon: null, armor: null, shield: null, helm: null, gloves: null, acc: null },
     mp: { mage: [0, 0, 0, 0, 0, 0, 0], priest: [0, 0, 0, 0, 0, 0, 0] },
-    kills: 0,
+    kills: 0, died: 0,
   };
   ch.maxhp = Math.max(3, c.hd + R.int(Math.ceil(c.hd * 0.5)) + vitBonus(ch));
   ch.hp = ch.maxhp;
@@ -483,7 +488,7 @@ export function tryLevelUp(c) {
     for (const n of learned) lines.push([`${n}の呪文を覚えた！`, now]);
     // 生命力が2以下になったら老衰で亡くなる（蘇生できない）
     if (c.stats.vit <= 2) {
-      c.status = 'lost'; c.hp = 0; c.oldAge = true;
+      die(c); c.status = 'lost'; c.oldAge = true;
       lines.push([`${c.name}は老いて力尽きた…（老衰）`, null]);
       break;
     }

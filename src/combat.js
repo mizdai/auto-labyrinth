@@ -4,7 +4,7 @@ import { MONSTERS, monstersForFloor, MON_HIT_LV, specialRate, breathRate, castRa
 import { SPELLS, SPELL_BY_ID, spellLabel, CLASSES, ALIGN_NAMES } from './data.js';
 import { ITEMS } from './items.js';
 import {
-  isAlive, canAct, charAC, hitBonus, numAttacks, weaponDice, strBonus, initBonus,
+  isAlive, die, canAct, charAC, hitBonus, numAttacks, weaponDice, strBonus, initBonus,
   statusResist, drainLevel, maxSlots, shiftAlignment,
 } from './character.js';
 import { chooseActions, RUN, friendlyChoice, affects, partyLevel } from './ai.js';
@@ -198,7 +198,7 @@ export function* battle(game, groups, opts = {}) {
       if (c._afraid && R.chance(RECOVERY.fear)) calmed.push(c);
       if (isAlive(c) && c.poison) {
         c.hp -= 1;
-        if (c.hp <= 0) { c.hp = 0; c.status = 'dead'; game.log(`${c.name}は毒で力尽きた…`, 'bad'); yield 1; }
+        if (c.hp <= 0) { die(c); game.log(`${c.name}は毒で力尽きた…`, 'bad'); yield 1; }
       }
       const acc = c.equip.acc ? ITEMS[c.equip.acc.id] : null;
       if (acc && acc.regen && isAlive(c)) c.hp = Math.min(c.maxhp, c.hp + acc.regen);
@@ -863,7 +863,7 @@ function monsterHealTarget(B, sp) {
 const FLEE_GAP = 6, FLEE_CHANCE = 0.3;
 const wantsToFlee = (game, m, u) => !!m.flags.flee && (u.hp < u.max / 2 || partyLevel(game) >= m.lv + FLEE_GAP);
 
-function takeLife(game, t) { t.hp = 0; t.status = 'dead'; t.poison = false; game.log(`${t.name}は死んだ…`, 'bad', FX(null, [[P(t), 'dmg']])); }
+function takeLife(game, t) { die(t); t.poison = false; game.log(`${t.name}は死んだ…`, 'bad', FX(null, [[P(t), 'dmg']])); }
 function* monsterAction(game, B, g, u) {
   const m = g.mon;
   const party = game.party;
@@ -977,7 +977,7 @@ function* monsterAction(game, B, g, u) {
   if (t.hp > dmg && m.flags.crit && R.chance((m.lv * 2 + 1) / 100) && !R.chance(statusResist(t, m.lv))) {
     game.log(atk, '', FX(G(g)));
     yield 1;
-    t.hp = 0; t.status = 'dead'; t.poison = false;
+    die(t); t.poison = false;
     game.log(`急所を突かれた！${t.name}は死んだ…`, 'bad', FX(G(g), [[P(t), 'dmg']]));
     yield 1; return;
   }
@@ -1053,6 +1053,6 @@ export function damageChar(game, c, d, say = () => game.log(`${c.name}は${d}の
 }
 function fallIfDown(game, c) {
   if (c.hp > 0) return;
-  c.status = 'dead'; c.poison = false;
+  die(c); c.poison = false;
   game.log(`${c.name}は死んだ…`, 'bad');
 }

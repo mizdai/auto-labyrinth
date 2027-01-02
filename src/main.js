@@ -695,7 +695,7 @@ function openChar(c, back = null) {
   <table class="sec vitals">${vitals}</table>
   <table class="sec">${eq}</table>
   ${slots ? `<table class="spellTbl">${slots}</table>` : ''}
-  <h3>経歴</h3><div>倒した数 ${(c.kills || 0).toLocaleString()}</div>${bioHtml(c)}</div>
+  <h3>経歴</h3><div>倒した数 ${(c.kills || 0).toLocaleString()}${c.died == null ? '' : `　死亡した回数 ${c.died}`}</div>${bioHtml(c)}</div>
   <div class="navRow"><button id="cPrev">◀</button><button id="cClose">閉じる</button><button id="cNext">▶</button></div>`, 'sheet charSheet');
   $('#cClose').onclick = back || closeModal;
   if (!gone) $('#cGoal').onchange = (e) => { c.goal = e.target.value; save(); openChar(c, back); };
