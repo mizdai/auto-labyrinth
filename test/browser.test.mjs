@@ -126,10 +126,10 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
     assert.deepEqual(page.errors, []);
   });
 
-  await t.test('パーティ欄のHPは、手当ての基準と同じ半分未満で黄色、瀕死の基準と同じ30%未満で赤になる', async () => {
+  await t.test('パーティ欄のHPは、手当ての基準と同じ半分未満で黄色、瀕死の基準と同じ25%未満で赤になる', async () => {
     const d = JSON.parse(readFileSync(new URL('./fixtures/save-20261226.json', import.meta.url), 'utf8'));
     // 手当てで数字が動かないように、回復の呪文と持ち物をなくしておく
-    d.party.forEach((c, i) => Object.assign(c, { maxhp: 200, hp: [120, 100, 99, 60, 59, 200][i], mp: { mage: Array(7).fill(0), priest: Array(7).fill(0) } }));
+    d.party.forEach((c, i) => Object.assign(c, { maxhp: 200, hp: [120, 100, 99, 50, 49, 200][i], mp: { mage: Array(7).fill(0), priest: Array(7).fill(0) } }));
     d.bag = [];
     await page.send('Page.navigate', { url: `${base}/data/names.json` });
     await page.until("location.pathname === '/data/names.json'", 'ページが開かない');

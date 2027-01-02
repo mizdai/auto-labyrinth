@@ -20,7 +20,7 @@ export const SPELL_USE = {
 };
 
 // 瀕死：HPがこの割合を下回る仲間。戦闘中の薬と回復、野営の薬、帰還の判断で使う。パーティ欄の数字が赤になる境目も同じ
-export const DYING_HP = 0.3;
+export const DYING_HP = 0.25;
 export const policy = (game) => POLICIES[game.settings.policy] || POLICIES.normal;
 const liveUnits = (g) => g.units.filter(u => u.hp > 0);
 
