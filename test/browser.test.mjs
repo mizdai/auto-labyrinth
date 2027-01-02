@@ -9,7 +9,8 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Game, SAVE_KEY, HURT_HP, RED_HP } from '../src/game.js';
+import { Game, SAVE_KEY, HURT_HP } from '../src/game.js';
+import { DYING_HP } from '../src/ai.js';
 import { exportSave, importSave } from '../src/savefile.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -125,7 +126,7 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
     assert.deepEqual(page.errors, []);
   });
 
-  await t.test('パーティ欄のHPは、手当ての基準と同じ半分未満で黄色、3割未満で赤になる', async () => {
+  await t.test('パーティ欄のHPは、手当ての基準と同じ半分未満で黄色、瀕死の基準と同じ30%未満で赤になる', async () => {
     const d = JSON.parse(readFileSync(new URL('./fixtures/save-20261226.json', import.meta.url), 'utf8'));
     // 手当てで数字が動かないように、回復の呪文と持ち物をなくしておく
     d.party.forEach((c, i) => Object.assign(c, { maxhp: 200, hp: [120, 100, 99, 60, 59, 200][i], mp: { mage: Array(7).fill(0), priest: Array(7).fill(0) } }));
@@ -139,7 +140,7 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
     // 読むまでに戦闘で傷つくことがあるので、そのとき出ている数字と色の組で確かめる
     for (const [text, cls] of cells) {
       const [hp, max] = text.split('/').map(Number);
-      assert.equal(cls, `hp ${hp / max < RED_HP ? 'low' : hp / max < HURT_HP ? 'mid' : 'ok'}`, text);
+      assert.equal(cls, `hp ${hp / max < DYING_HP ? 'low' : hp / max < HURT_HP ? 'mid' : 'ok'}`, text);
     }
     assert.ok(cells.some(([, cls]) => cls === 'hp mid'));
     assert.deepEqual(page.errors, []);

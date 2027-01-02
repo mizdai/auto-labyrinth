@@ -17,7 +17,7 @@ import { MONSTERS } from './monsters.js';
 // HPがこの割合を下回ったら、転移装置への寄り道は階段よりこの歩数多いところまで
 const CROSS_GUESS = 44, LOW_HP = 0.4, LIFT_DETOUR = 12;
 import {
-  shouldReturn, healPotion, curePotion, targetFloor, readyFor, campPlan, canCureStone, canCureFallen, partyCondition, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, promoteTarget, recruitAlign, rebuilding,
+  shouldReturn, healPotion, curePotion, targetFloor, readyFor, campPlan, canCureStone, canCureFallen, partyCondition, DYING_HP, policy, partyLevel, recommendedLevel, strengthLevel, classChangePlan, promoteTarget, recruitAlign, rebuilding,
 } from './ai.js';
 
 export const SAVE_KEY = 'autoLabyrinth.save.v1';
@@ -141,7 +141,6 @@ const WHY_GOAL = {
   '持ち物がいっぱい': '持ち物がいっぱいなので', 'レベルアップのため': '十分な経験を積んだので',
 };
 export const HURT_HP = 0.5;   // HPがこの割合を下回る仲間がいれば手当てする。パーティ欄の数字が黄色になる境目も同じ
-export const RED_HP = 0.3;    // パーティ欄の数字が赤になる境目
 // 迷宮の主に挑むのに要る、HPの合計の割合（これを超える）と、呪文の残り（回復・攻撃それぞれの割合）
 const BOSS_HP = 0.9, BOSS_MP = 0.3;
 // 迷宮の主に挑むのに要る、全員の最低レベル（マスターレベル）。転職の回数は足さず、作戦によっても変えない
@@ -1736,7 +1735,7 @@ export class Game {
         const i = curePotion(this, 'poison');
         if (i >= 0) { const nm = ITEMS[this.bag[i].id].name; this.bag.splice(i, 1); c.poison = false; this.log(`${c.name}は${nm}を飲んだ。`, '', FXP([c], 'heal', c)); did = true; yield 1; }
       }
-      if (c.hp < c.maxhp * 0.35) {
+      if (c.hp < c.maxhp * DYING_HP) {
         const i = healPotion(this, c, true);
         if (i >= 0) { this.usePotion(i, c, c); did = true; yield 1; }
       }
