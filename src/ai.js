@@ -19,6 +19,8 @@ export const SPELL_USE = {
   full: { name: '全力', mult: 0.4 },
 };
 
+// 瀕死：HPがこの割合を下回る仲間。戦闘中の薬と回復、野営の薬、帰還の判断で使う。パーティ欄の数字が赤になる境目も同じ
+export const DYING_HP = 0.25;
 export const policy = (game) => POLICIES[game.settings.policy] || POLICIES.normal;
 const liveUnits = (g) => g.units.filter(u => u.hp > 0);
 
@@ -187,10 +189,10 @@ function chooseActionsInner(game, B) {
     if (badlyHurt.length >= 3 && usable(c, SPELL_BY_ID.mimegumi) && !healTargets.has('party')) {
       acts.set(c, { type: 'spell', spell: 'mimegumi' }); healTargets.add('party'); for (const t of badlyHurt) healTargets.add(t); return;
     }
-    const hurt = party.filter(t => isAlive(t) && !healTargets.has(t) && t.hp < t.maxhp * (useMult > 1 ? 0.35 : 0.5)).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
+    const hurt = party.filter(t => isAlive(t) && !healTargets.has(t) && t.hp < t.maxhp * (useMult > 1 ? DYING_HP : 0.5)).sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0];
     if (hurt) {
       const sp = bestHeal(c, hurt.maxhp - hurt.hp);
-      if (sp && (dg > 0.25 || hurt.hp < hurt.maxhp * 0.25)) { acts.set(c, { type: 'spell', spell: sp.id, target: hurt }); healTargets.add(hurt); return; }
+      if (sp && (dg > 0.25 || hurt.hp < hurt.maxhp * DYING_HP)) { acts.set(c, { type: 'spell', spell: sp.id, target: hurt }); healTargets.add(hurt); return; }
     }
     // 麻痺の治療
     const para = party.find(t => t.status === 'paralyzed' && !healTargets.has(t));
@@ -338,7 +340,7 @@ function chooseActionsInner(game, B) {
       acts.set(c, { type: 'fight', group: strike || reach[0], note });
     } else {
       // 後列：回復役がおらず瀕死の味方がいれば傷薬
-      const dying = party.find(t => isAlive(t) && t.hp < t.maxhp * 0.3);
+      const dying = party.find(t => isAlive(t) && t.hp < t.maxhp * DYING_HP);
       const pi = dying ? healPotion(game, dying) : -1;
       if (pi >= 0 && !healTargets.has(dying)) { acts.set(c, { type: 'item', item: game.bag[pi].id, target: dying }); healTargets.add(dying); return; }
       // 手の空いた後列は、麻痺・石化した仲間も薬で治す（危険度の目安は、呪文で治すときと同じ）
@@ -455,7 +457,7 @@ export function shouldReturn(game) {
   const lowLv = partyLevel(game) < 4;
   if (c.hp < (lowLv ? Math.max(P.retreatHp, 0.65) : P.retreatHp)) return '傷が深い';
   const healAvail = game.party.some(x => canAct(x) && bestHeal(x, 1)) || healPotion(game, game.party[0]) >= 0;
-  if (!healAvail && game.party.some(x => isAlive(x) && x.hp < x.maxhp * 0.35)) return '瀕死の仲間がいる';
+  if (!healAvail && game.party.some(x => isAlive(x) && x.hp < x.maxhp * DYING_HP)) return '瀕死の仲間がいる';
   if (c.hasHealer && c.healMP < 0.15 && c.hp < 0.8) return '回復の呪文が尽きた';
   // 残りMPには攻撃の呪文なども混ざるので、癒やしの呪文を実際に唱えられるかも見る
   if (c.hasHealer && c.hp < HEAL_OUT_HP && !canHealInCamp(game)) return '回復の呪文が尽きた';
@@ -511,7 +513,7 @@ function campPlanInner(game, hurtBelow, atInn) {
   if (hurt) {
     const heal = atInn ? innHeal(party, hurt.maxhp - hurt.hp) : campHeal(party, poisoned.length);
     // 〈解毒の祈り〉の回数が毒の仲間の人数に足りなければ、毒も治る〈生命の恩寵〉は毒の仲間へ先に回す（瀕死の仲間がいれば、そちらが先）
-    if (heal && !atInn && heal[1] === SPELL_BY_ID.kaifuku && poisoned.length > cureSlots(party) && hurt.hp >= hurt.maxhp * 0.35)
+    if (heal && !atInn && heal[1] === SPELL_BY_ID.kaifuku && poisoned.length > cureSlots(party) && hurt.hp >= hurt.maxhp * DYING_HP)
       return [...heal, [...poisoned].sort((a, b) => a.hp / a.maxhp - b.hp / b.maxhp)[0]];
     if (heal) return [...heal, hurt];
   }

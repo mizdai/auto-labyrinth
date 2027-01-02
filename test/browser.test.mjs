@@ -9,7 +9,8 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Game, SAVE_KEY } from '../src/game.js';
+import { Game, SAVE_KEY, HURT_HP } from '../src/game.js';
+import { DYING_HP } from '../src/ai.js';
 import { exportSave, importSave } from '../src/savefile.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -122,6 +123,26 @@ test('画面が動く', { skip: !chrome && !process.env.CI && 'Chrome が見つ�
     assert.equal(await page.evaluate("document.querySelector('#cGoal + .goalNote').textContent"), '悪の性格が必要');
     assert.match(await page.evaluate("document.querySelector('.sheetScroll').textContent"), /経歴倒した数 1,234　死亡した回数 3/);
     await page.evaluate("document.querySelector('#cClose').click()");
+    assert.deepEqual(page.errors, []);
+  });
+
+  await t.test('パーティ欄のHPは、手当ての基準と同じ半分未満で黄色、瀕死の基準と同じ25%未満で赤になる', async () => {
+    const d = JSON.parse(readFileSync(new URL('./fixtures/save-20261226.json', import.meta.url), 'utf8'));
+    // 手当てで数字が動かないように、回復の呪文と持ち物をなくしておく
+    d.party.forEach((c, i) => Object.assign(c, { maxhp: 200, hp: [120, 100, 99, 50, 49, 200][i], mp: { mage: Array(7).fill(0), priest: Array(7).fill(0) } }));
+    d.bag = [];
+    await page.send('Page.navigate', { url: `${base}/data/names.json` });
+    await page.until("location.pathname === '/data/names.json'", 'ページが開かない');
+    await page.evaluate(`localStorage.setItem(${JSON.stringify(SAVE_KEY)}, ${JSON.stringify(JSON.stringify(d))})`);
+    await page.send('Page.navigate', { url: `${base}/index.html` });
+    await page.until(`${logText}.includes('（前回の続きから再開）')`, '保存から再開しない');
+    const cells = await page.evaluate("[...document.querySelectorAll('#party tbody tr[data-i] td.hp')].map(e => [e.textContent, e.className])");
+    // 読むまでに戦闘で傷つくことがあるので、そのとき出ている数字と色の組で確かめる
+    for (const [text, cls] of cells) {
+      const [hp, max] = text.split('/').map(Number);
+      assert.equal(cls, `hp ${hp / max < DYING_HP ? 'low' : hp / max < HURT_HP ? 'mid' : 'ok'}`, text);
+    }
+    assert.ok(cells.some(([, cls]) => cls === 'hp mid'));
     assert.deepEqual(page.errors, []);
   });
 
