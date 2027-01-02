@@ -140,6 +140,8 @@ const WHY_GOAL = {
   '倒れた仲間を寺院へ運ぶため': '仲間の治療をするため', '毒を治すため': '仲間の治療をするため', '仲間の毒を治すため': '仲間の治療をするため',
   '持ち物がいっぱい': '持ち物がいっぱいなので', 'レベルアップのため': '十分な経験を積んだので',
 };
+export const HURT_HP = 0.5;   // HPがこの割合を下回る仲間がいれば手当てする。パーティ欄の数字が黄色になる境目も同じ
+export const RED_HP = 0.3;    // パーティ欄の数字が赤になる境目
 // 迷宮の主に挑むのに要る、HPの合計の割合（これを超える）と、呪文の残り（回復・攻撃それぞれの割合）
 const BOSS_HP = 0.9, BOSS_MP = 0.3;
 // 迷宮の主に挑むのに要る、全員の最低レベル（マスターレベル）。転職の回数は足さず、作戦によっても変えない
@@ -1003,7 +1005,7 @@ export class Game {
       // 野営で回復：手当てが要るかは、毎回すぐに判断する（手立てがなければ、野営は何も起こさずに終わる）
       const cond = partyCondition(this);
       // HPが半分未満の仲間が1人でもいれば、全体の傷が浅くても手当てする
-      const someoneHurt = this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp * 0.5);
+      const someoneHurt = this.party.some(c => isAlive(c) && c.status !== 'stoned' && c.hp < c.maxhp * HURT_HP);
       const usualCamp = cond.hp < 0.75 || this.party.some(c => c.poison || c.status === 'paralyzed' || c.status === 'dead') || canCureStone(this);
       // 迷宮の主に挑めるレベルで居場所も分かっているのに、傷だけが足りないとき：挑めるHPになるまで手当てしてから向かう
       if (this.mode !== 'return' && this.bossKnown() && this.bossWorthy() && cond.hp <= BOSS_HP) {

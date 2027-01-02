@@ -1,7 +1,7 @@
 // 画面・入力・メインループ
 import { TEMPERS } from './temper.js';
 import { floorName } from './floorname.js';
-import { Game, SAVE_KEY, FORMATIONS, formationKey, formationText, ALIGN_POLICIES, FRIENDLY_POLICIES, RESERVE_MAX, REST_MAX, JOIN_NAMES, joinOf } from './game.js';
+import { Game, SAVE_KEY, FORMATIONS, formationKey, formationText, ALIGN_POLICIES, FRIENDLY_POLICIES, RESERVE_MAX, REST_MAX, JOIN_NAMES, joinOf, HURT_HP, RED_HP } from './game.js';
 import { POLICIES, SPELL_USE, partyLevel, goalOf, goalReachable } from './ai.js';
 import { drawView, drawMap, drawBattle, drawChest, poseOf, preloadSprites, preloadChest, preloadTown } from './render.js';
 import { MONSTERS } from './monsters.js';
@@ -234,7 +234,7 @@ function render() {
     const fxc = partyFx(r.c);
     const cls = [isAlive(r) ? '' : 'dead', fxc.act ? 'act' : '', fxc.hit ? 'hit-' + fxc.hit : ''].filter(Boolean).join(' ');
     const pct = r.maxhp ? Math.max(0, r.hp / r.maxhp) : 0;
-    const tone = (x) => (x < 0.3 ? 'low' : x < 0.6 ? 'mid' : 'ok');
+    const tone = (x) => (x < RED_HP ? 'low' : x < HURT_HP ? 'mid' : 'ok');
     html += `<tr class="${cls}" data-i="${r.c.id}"><td>${r.c.name}${markHtml(r.c, true)}</td><td>${clsLabel(r)}</td><td>${r.level}</td><td>${r.ac}</td>`
       + `<td class="hp ${tone(pct)}">${r.hp}/${r.maxhp}</td><td class="mp ${tone(r.mp ?? 0)}">${r.mp === null ? '' : Math.round(r.mp * 100) + '%'}</td><td class="${needsCure(r.st) ? 'ill' : ''}">${r.st}</td></tr>`;
   }
