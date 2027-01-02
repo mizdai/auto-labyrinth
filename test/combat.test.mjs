@@ -219,6 +219,33 @@ test('レベル吸収は、迷宮の主も含めて1回に1レベルだけ', () 
   for (const m of drainers) assert.equal(m.flags.drain, 1, m.name);
 });
 
+test('レベルを下げられたログには、下がる前と後のLvを出し、Lv1で下がらないときは出さない', () => {
+  const drains = (level) => {
+    let n = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const { g, grp } = duel(seed, 'wraith', 99999, (g) => { for (const c of g.party) c.level = level; });
+      const lv = new Map(g.party.map(c => [c.name, c.level]));
+      const it = battle(g, [grp], { noRun: true });
+      let from = g.logs.length;
+      while (!it.next().done && g.battle.round <= 3) {
+        for (const l of g.logs.slice(from)) {
+          const text = [l].flat().map(x => x?.text ?? x).find(x => typeof x === 'string' && x.includes('レベルを')) ?? '';
+          const m = /^(.+)はレベルを下げられた！（Lv(\d+)→(\d+)）$/.exec(text);
+          if (!m) continue;
+          assert.equal(+m[2], lv.get(m[1]));
+          assert.equal(+m[3], +m[2] - 1);
+          lv.set(m[1], +m[3]); n++;
+        }
+        from = g.logs.length;
+      }
+      for (const c of g.party) assert.equal(c.level, lv.get(c.name), `${c.name}の下がったレベルがログに出ていない`);
+    }
+    return n;
+  };
+  assert.ok(drains(18) > 0);
+  assert.equal(drains(1), 0);
+});
+
 test('魔物の打撃は、書いてある式（サイコロ＋固定値）の範囲のダメージになる', () => {
   R.s = 1;
   const g = Game.newGame({}, 38);
